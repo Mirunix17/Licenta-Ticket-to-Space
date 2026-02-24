@@ -14,10 +14,12 @@ wwwroot\images\cards\red.png
 wwwroot\images\cards\white.png
 wwwroot\images\cards\yellow.png
 wwwroot\images\map.png
+wwwroot\images\routes.json
 wwwroot\images\space-wallpaper-deep.svg
 wwwroot\images\space-wallpaper-nebula.svg
 wwwroot\images\space-wallpaper-stars.svg
 wwwroot\images\space-wallpaper.png
+wwwroot\images\wrongmap.png
 wwwroot\js\site.js
 wwwroot\lib\bootstrap\dist\css\bootstrap-grid.css
 wwwroot\lib\bootstrap\dist\css\bootstrap-grid.css.map
