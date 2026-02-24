@@ -2,7 +2,6 @@
     ViewData["Title"] = "Play";
 }
 
-<!-- Modal "Launch your mission" -->
 <div id="missionModal" class="mission-modal-overlay">
     <div class="mission-modal-card">
         <h1 class="mission-title">🚀 Launch your mission!</h1>
@@ -22,13 +21,36 @@
     </div>
 </div>
 
-<!-- Game board -->
-<div id="gameBoard" class="game-board-wrapper" style="display:none;">
+<!-- Joker dialog -->
+<div id="jokerDialog" class="joker-dialog" style="display:none;">
+    <div class="joker-inner">
+        <div class="joker-title">⭐ Use Jokers?</div>
+        <div class="joker-msg" id="jokerMsg"></div>
+        <div class="joker-btns">
+            <button class="tb-btn btn-gold" onclick="jokerAnswer(true)">Yes, use them</button>
+            <button class="tb-btn btn-red" onclick="jokerAnswer(false)">No</button>
+        </div>
+    </div>
+</div>
 
+<!-- Confirm panel -->
+<div id="confirmPanel" class="confirm-panel" style="display:none;">
+    <div class="confirm-inner">
+        <div class="confirm-title" id="confirmTitle"></div>
+        <div class="confirm-info" id="confirmInfo"></div>
+        <div class="confirm-cards" id="confirmCards"></div>
+        <div class="confirm-btns">
+            <button class="tb-btn btn-green" id="claimBtn" onclick="claimRoute()">✓ Claim Route</button>
+            <button class="tb-btn btn-red" onclick="cancelClaim()">✕ Cancel</button>
+        </div>
+    </div>
+</div>
+
+<div id="gameBoard" class="game-board-wrapper" style="display:none;">
     <button class="exit-btn" onclick="exitGame()">✕ Exit</button>
 
     <div class="zone-top">
-        <div class="player-zone opponent" id="opponent1">
+        <div class="player-zone opponent">
             <div class="player-label">👾 Opponent 1</div>
             <div class="cards-row">
                 <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
@@ -36,56 +58,62 @@
                 <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
                 <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
             </div>
+            <div class="pieces-counter">🚀 48</div>
         </div>
-        <div class="player-zone opponent" id="opponent2">
+        <div class="player-zone opponent">
             <div class="player-label">👾 Opponent 2</div>
             <div class="cards-row">
                 <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
                 <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
                 <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
             </div>
+            <div class="pieces-counter">🚀 48</div>
         </div>
-        <div class="player-zone opponent" id="opponent3">
+        <div class="player-zone opponent">
             <div class="player-label">👾 Opponent 3</div>
             <div class="cards-row">
                 <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
                 <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
                 <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
             </div>
+            <div class="pieces-counter">🚀 48</div>
         </div>
     </div>
 
     <div class="zone-middle">
         <div class="zone-left">
-            <div class="player-zone opponent vertical" id="opponent4">
+            <div class="player-zone opponent vertical">
                 <div class="player-label">👾 Opp 4</div>
                 <div class="cards-col">
                     <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
                     <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
                     <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
                 </div>
+                <div class="pieces-counter">🚀 48</div>
             </div>
         </div>
-        <div class="zone-map">
-            <img src="/images/map.png" alt="Space Map" class="game-map" />
+        <div class="zone-map" id="zoneMap">
+            <canvas id="mapCanvas" style="display:block;max-width:100%;max-height:100%;cursor:pointer;"></canvas>
         </div>
         <div class="zone-right">
-            <div class="player-zone opponent vertical" id="opponent5">
+            <div class="player-zone opponent vertical">
                 <div class="player-label">👾 Opp 5</div>
                 <div class="cards-col">
                     <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
                     <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
                     <img class="card-back-img" src="/images/cards/backcard.png" alt="back" />
                 </div>
+                <div class="pieces-counter">🚀 48</div>
             </div>
         </div>
     </div>
 
     <div class="zone-bottom">
-
-        <!-- Stanga: cartile mele -->
         <div class="my-hand-zone">
-            <div class="player-label" style="color:#3fe0ff; font-size:0.8rem; margin-bottom:6px;">🧑‍🚀 Your Hand</div>
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
+                <div class="player-label" style="color:#3fe0ff;font-size:0.8rem;">🧑‍🚀 Your Hand</div>
+                <div class="pieces-counter" id="myPiecesDisplay" style="color:#3fe0ff;">🚀 48 pieces</div>
+            </div>
             <div class="my-cards-row" id="myCards">
                 <div class="my-card-slot"><div class="card-count">0</div><img class="card-front empty" src="/images/cards/white.png" alt="white" /></div>
                 <div class="my-card-slot"><div class="card-count">0</div><img class="card-front empty" src="/images/cards/blue.png" alt="blue" /></div>
@@ -98,68 +126,23 @@
                 <div class="my-card-slot"><div class="card-count">0</div><img class="card-front empty" src="/images/cards/joker.png" alt="joker" /></div>
             </div>
         </div>
-
         <div class="bottom-divider"></div>
-
-        <!-- Dreapta: banca -->
         <div class="bank-zone">
-            <div class="player-label" style="color:rgba(255,214,107,0.8); font-size:0.8rem; margin-bottom:6px;">🏦 Bank</div>
+            <div class="player-label" style="color:rgba(255,214,107,0.8);font-size:0.8rem;margin-bottom:6px;">🏦 Bank</div>
             <div class="bank-row">
-
-                <!-- Pile 1: backroute - nu se poate clickui -->
-                <div class="deck-stack no-click" title="Route cards - not drawable">
-                    <img class="deck-img" src="/images/cards/backroute.png" alt="route deck" style="top:0;left:0;" />
-                    <img class="deck-img" src="/images/cards/backroute.png" alt="route deck" style="top:-3px;left:-3px;" />
-                    <img class="deck-img" src="/images/cards/backroute.png" alt="route deck" style="top:-6px;left:-6px;" />
-                    <img class="deck-img" src="/images/cards/backroute.png" alt="route deck" style="top:-9px;left:-9px;" />
-                    <img class="deck-img" src="/images/cards/backroute.png" alt="route deck" style="top:-12px;left:-12px;" />
-                    <div class="deck-label">Routes</div>
-                </div>
-
-                <!-- Pile 2: backroute - se poate clickui, trage 1 ruta -->
-                <div class="deck-stack clickable" id="routeDeckDraw" title="Draw a route card">
-                    <img class="deck-img" src="/images/cards/backroute.png" alt="route deck" style="top:0;left:0;" />
-                    <img class="deck-img" src="/images/cards/backroute.png" alt="route deck" style="top:-3px;left:-3px;" />
-                    <img class="deck-img" src="/images/cards/backroute.png" alt="route deck" style="top:-6px;left:-6px;" />
-                    <img class="deck-img" src="/images/cards/backroute.png" alt="route deck" style="top:-9px;left:-9px;" />
-                    <img class="deck-img" src="/images/cards/backroute.png" alt="route deck" style="top:-12px;left:-12px;" />
-                    <div class="deck-label">Draw</div>
-                </div>
-
+                <div class="deck-stack no-click"><img class="deck-img" src="/images/cards/backroute.png" style="top:0;left:0;" /><img class="deck-img" src="/images/cards/backroute.png" style="top:-3px;left:-3px;" /><img class="deck-img" src="/images/cards/backroute.png" style="top:-6px;left:-6px;" /><img class="deck-img" src="/images/cards/backroute.png" style="top:-9px;left:-9px;" /><img class="deck-img" src="/images/cards/backroute.png" style="top:-12px;left:-12px;" /><div class="deck-label">Routes</div></div>
+                <div class="deck-stack clickable" id="routeDeckDraw"><img class="deck-img" src="/images/cards/backroute.png" style="top:0;left:0;" /><img class="deck-img" src="/images/cards/backroute.png" style="top:-3px;left:-3px;" /><img class="deck-img" src="/images/cards/backroute.png" style="top:-6px;left:-6px;" /><img class="deck-img" src="/images/cards/backroute.png" style="top:-9px;left:-9px;" /><img class="deck-img" src="/images/cards/backroute.png" style="top:-12px;left:-12px;" /><div class="deck-label">Draw</div></div>
                 <div class="bank-inner-divider"></div>
-
-                <!-- 5 carti deschise -->
                 <img class="card-front bank-card" id="bankCard0" src="/images/cards/red.png" alt="bank card" />
                 <img class="card-front bank-card" id="bankCard1" src="/images/cards/blue.png" alt="bank card" />
                 <img class="card-front bank-card" id="bankCard2" src="/images/cards/yellow.png" alt="bank card" />
                 <img class="card-front bank-card" id="bankCard3" src="/images/cards/green.png" alt="bank card" />
                 <img class="card-front bank-card" id="bankCard4" src="/images/cards/joker.png" alt="bank card" />
-
                 <div class="bank-inner-divider"></div>
-
-                <!-- Pile 3: backcard - nu se poate clickui -->
-                <div class="deck-stack no-click" title="Card deck - display only">
-                    <img class="deck-img" src="/images/cards/backcard.png" alt="card deck" style="top:0;left:0;" />
-                    <img class="deck-img" src="/images/cards/backcard.png" alt="card deck" style="top:-3px;left:-3px;" />
-                    <img class="deck-img" src="/images/cards/backcard.png" alt="card deck" style="top:-6px;left:-6px;" />
-                    <img class="deck-img" src="/images/cards/backcard.png" alt="card deck" style="top:-9px;left:-9px;" />
-                    <img class="deck-img" src="/images/cards/backcard.png" alt="card deck" style="top:-12px;left:-12px;" />
-                    <div class="deck-label">Cards</div>
-                </div>
-
-                <!-- Pile 4: backcard - se poate clickui, trage 2 carti random -->
-                <div class="deck-stack clickable" id="cardDeckDraw" title="Draw 2 random cards">
-                    <img class="deck-img" src="/images/cards/backcard.png" alt="card deck" style="top:0;left:0;" />
-                    <img class="deck-img" src="/images/cards/backcard.png" alt="card deck" style="top:-3px;left:-3px;" />
-                    <img class="deck-img" src="/images/cards/backcard.png" alt="card deck" style="top:-6px;left:-6px;" />
-                    <img class="deck-img" src="/images/cards/backcard.png" alt="card deck" style="top:-9px;left:-9px;" />
-                    <img class="deck-img" src="/images/cards/backcard.png" alt="card deck" style="top:-12px;left:-12px;" />
-                    <div class="deck-label">Draw 2</div>
-                </div>
-
+                <div class="deck-stack no-click"><img class="deck-img" src="/images/cards/backcard.png" style="top:0;left:0;" /><img class="deck-img" src="/images/cards/backcard.png" style="top:-3px;left:-3px;" /><img class="deck-img" src="/images/cards/backcard.png" style="top:-6px;left:-6px;" /><img class="deck-img" src="/images/cards/backcard.png" style="top:-9px;left:-9px;" /><img class="deck-img" src="/images/cards/backcard.png" style="top:-12px;left:-12px;" /><div class="deck-label">Cards</div></div>
+                <div class="deck-stack clickable" id="cardDeckDraw"><img class="deck-img" src="/images/cards/backcard.png" style="top:0;left:0;" /><img class="deck-img" src="/images/cards/backcard.png" style="top:-3px;left:-3px;" /><img class="deck-img" src="/images/cards/backcard.png" style="top:-6px;left:-6px;" /><img class="deck-img" src="/images/cards/backcard.png" style="top:-9px;left:-9px;" /><img class="deck-img" src="/images/cards/backcard.png" style="top:-12px;left:-12px;" /><div class="deck-label">Draw 2</div></div>
             </div>
         </div>
-
     </div>
 </div>
 
@@ -177,17 +160,16 @@
         border-radius: 20px;
         padding: 3rem 3.5rem;
         text-align: center;
-        box-shadow: 0 0 60px rgba(63,224,255,0.1), 0 20px 60px rgba(0,0,0,0.6);
+        box-shadow: 0 0 60px rgba(63,224,255,0.1);
         max-width: 520px;
         width: 90%;
     }
 
     .mission-title {
-        font-family: 'Orbitron', sans-serif;
+        font-family: 'Orbitron',sans-serif;
         color: #3fe0ff;
         font-size: 2rem;
         margin-bottom: 0.5rem;
-        text-shadow: 0 0 20px rgba(63,224,255,0.4);
     }
 
     .mission-subtitle {
@@ -213,14 +195,13 @@
         align-items: center;
         gap: 0.4rem;
         min-width: 160px;
-        transition: all 0.2s ease;
+        transition: all 0.2s;
     }
 
         .btn-mission:hover {
             background: rgba(63,224,255,0.1);
             border-color: #3fe0ff;
             transform: translateY(-3px);
-            box-shadow: 0 8px 30px rgba(63,224,255,0.15);
         }
 
     .btn-mission-icon {
@@ -228,7 +209,7 @@
     }
 
     .btn-mission-label {
-        font-family: 'Orbitron', sans-serif;
+        font-family: 'Orbitron',sans-serif;
         font-size: 0.9rem;
         color: #3fe0ff;
     }
@@ -241,9 +222,10 @@
     .game-board-wrapper {
         position: fixed;
         inset: 0;
-        grid-template-rows: 100px 1fr 150px;
+        display: grid;
+        grid-template-rows: 80px 1fr 140px;
         background: #05071a;
-        gap: 3px;
+        gap: 0;
         z-index: 200;
     }
 
@@ -257,10 +239,10 @@
         color: rgba(255,150,150,0.9);
         border-radius: 8px;
         padding: 6px 14px;
-        font-family: 'Orbitron', sans-serif;
+        font-family: 'Orbitron',sans-serif;
         font-size: 0.75rem;
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: all 0.2s;
     }
 
         .exit-btn:hover {
@@ -280,8 +262,9 @@
 
     .zone-middle {
         display: grid;
-        grid-template-columns: 90px 1fr 90px;
+        grid-template-columns: 80px 1fr 80px;
         overflow: hidden;
+        min-height: 0;
     }
 
     .zone-left, .zone-right {
@@ -298,18 +281,21 @@
     .zone-right {
         border-left: 1px solid rgba(63,224,255,0.08);
     }
-
+    /* CHEIA: zone-map e flex centrat */
     .zone-map {
         overflow: hidden;
         display: flex;
         align-items: center;
         justify-content: center;
+        background: #05071a;
+        min-height: 0;
+        min-width: 0;
     }
 
-    .game-map {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
+    #mapCanvas {
+        display: block;
+        max-width: 100%;
+        max-height: 100%;
     }
 
     .zone-bottom {
@@ -349,8 +335,15 @@
     .player-label {
         font-size: 0.65rem;
         color: rgba(255,255,255,0.45);
-        font-family: 'Orbitron', sans-serif;
+        font-family: 'Orbitron',sans-serif;
         white-space: nowrap;
+    }
+
+    .pieces-counter {
+        font-size: 0.58rem;
+        color: rgba(255,255,255,0.45);
+        font-family: 'Orbitron',sans-serif;
+        margin-top: 2px;
     }
 
     .cards-row {
@@ -366,7 +359,6 @@
         align-items: center;
     }
 
-    /* Cartile oponentilor cu PNG */
     .card-back-img {
         width: 30px;
         height: 45px;
@@ -401,7 +393,7 @@
         font-size: 0.85rem;
         font-weight: bold;
         color: #3fe0ff;
-        font-family: 'Orbitron', sans-serif;
+        font-family: 'Orbitron',sans-serif;
         min-height: 18px;
     }
 
@@ -412,10 +404,9 @@
         border: 2px solid rgba(255,255,255,0.15);
         box-shadow: 0 4px 12px rgba(0,0,0,0.5);
         cursor: pointer;
-        transition: transform 0.18s ease, box-shadow 0.18s ease;
+        transition: transform 0.18s,box-shadow 0.18s;
         flex-shrink: 0;
         object-fit: cover;
-        position: relative;
         display: block;
     }
 
@@ -456,7 +447,7 @@
         height: 80px;
         margin-top: 14px;
         flex-shrink: 0;
-        transition: transform 0.18s ease;
+        transition: transform 0.18s;
     }
 
         .deck-stack.clickable {
@@ -464,7 +455,7 @@
         }
 
         .deck-stack.no-click {
-            cursor: not-allowed;
+            cursor: default;
             opacity: 0.7;
         }
 
@@ -489,133 +480,612 @@
         transform: translateX(-50%);
         font-size: 0.55rem;
         color: rgba(255,255,255,0.4);
-        font-family: 'Orbitron', sans-serif;
+        font-family: 'Orbitron',sans-serif;
         white-space: nowrap;
+    }
+    /* Confirm */
+    .confirm-panel {
+        position: fixed;
+        bottom: 165px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 300;
+        min-width: 300px;
+    }
+
+    .confirm-inner {
+        background: rgba(5,7,30,0.97);
+        border: 1px solid rgba(63,224,255,0.3);
+        border-radius: 14px;
+        padding: 16px 22px;
+        box-shadow: 0 0 40px rgba(63,224,255,0.12);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .confirm-title {
+        font-family: 'Orbitron',sans-serif;
+        color: #3fe0ff;
+        font-size: 0.9rem;
+    }
+
+    .confirm-info {
+        font-size: 0.72rem;
+        color: rgba(255,255,255,0.55);
+    }
+
+        .confirm-info.bad {
+            color: #f88;
+        }
+
+    .confirm-cards {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+        justify-content: center;
+        min-height: 32px;
+    }
+
+    .confirm-card-mini {
+        width: 22px;
+        height: 32px;
+        border-radius: 3px;
+        object-fit: cover;
+        border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .confirm-card-gray {
+        width: 22px;
+        height: 32px;
+        border-radius: 3px;
+        background: rgba(140,140,140,0.25);
+        border: 1px dashed rgba(200,200,200,0.3);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        color: rgba(255,255,255,0.4);
+    }
+
+    .confirm-btns {
+        display: flex;
+        gap: 10px;
+    }
+
+    .tb-btn {
+        padding: 6px 14px;
+        border-radius: 6px;
+        border: none;
+        font-size: 0.72rem;
+        font-family: 'Orbitron',sans-serif;
+        cursor: pointer;
+        transition: all 0.15s;
+    }
+
+    .btn-green {
+        background: rgba(0,200,100,0.15);
+        color: #0fc;
+        border: 1px solid rgba(0,200,100,0.3);
+    }
+
+        .btn-green:hover {
+            background: rgba(0,200,100,0.3);
+        }
+
+    .btn-red {
+        background: rgba(200,50,50,0.15);
+        color: #f88;
+        border: 1px solid rgba(200,50,50,0.3);
+    }
+
+        .btn-red:hover {
+            background: rgba(200,50,50,0.3);
+        }
+
+    .btn-gold {
+        background: rgba(255,200,0,0.15);
+        color: #ffd;
+        border: 1px solid rgba(255,200,0,0.3);
+    }
+
+        .btn-gold:hover {
+            background: rgba(255,200,0,0.3);
+        }
+    /* Joker dialog */
+    .joker-dialog {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%,-50%);
+        z-index: 400;
+    }
+
+    .joker-inner {
+        background: rgba(5,7,30,0.98);
+        border: 1px solid rgba(255,214,107,0.4);
+        border-radius: 14px;
+        padding: 20px 28px;
+        box-shadow: 0 0 50px rgba(255,214,107,0.15);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: center;
+    }
+
+    .joker-title {
+        font-family: 'Orbitron',sans-serif;
+        color: #ffd66b;
+        font-size: 1rem;
+    }
+
+    .joker-msg {
+        font-size: 0.75rem;
+        color: rgba(255,255,255,0.6);
+        text-align: center;
+    }
+
+    .joker-btns {
+        display: flex;
+        gap: 10px;
     }
 </style>
 
 @section Scripts {
     <script>
-        var allCards = ['white','blue','purple','magenta','red','orange','yellow','green','joker'];
-        var counts = {};
+        var ROUTES = [{"id":"pluto-pollux-1771600397200","from":"Pluto","to":"Pollux","color":"purple","tunnel":false,"segments":[{"x":271,"y":70,"angle":68,"w":42,"h":16},{"x":291,"y":108,"angle":68,"w":42,"h":16},{"x":312,"y":148,"angle":68,"w":42,"h":16},{"x":333,"y":189,"angle":68,"w":42,"h":16}]},{"id":"pluto-pollux-1771600539492","from":"Pluto","to":"Pollux","color":"orange","tunnel":false,"segments":[{"x":250,"y":78,"angle":68,"w":42,"h":16},{"x":269,"y":115,"angle":68,"w":42,"h":16},{"x":290,"y":155,"angle":68,"w":42,"h":16},{"x":309,"y":195,"angle":68,"w":42,"h":16}]},{"id":"pollux-rigel-1771600591847","from":"Pollux","to":"Rigel","color":"gray","tunnel":false,"segments":[{"x":316,"y":250,"angle":-85,"w":42,"h":16},{"x":312,"y":292,"angle":-85,"w":42,"h":16}]},{"id":"pollux-rigel-1771600656881","from":"Pollux","to":"Rigel","color":"gray","tunnel":false,"segments":[{"x":337,"y":250,"angle":-85,"w":42,"h":16},{"x":333,"y":293,"angle":-85,"w":42,"h":16}]},{"id":"rigel-sirius-1771600744740","from":"Rigel","to":"Sirius","color":"orange","tunnel":false,"segments":[{"x":223,"y":337,"angle":-31,"w":42,"h":16},{"x":274,"y":323,"angle":-2,"w":42,"h":16}]},{"id":"pollux-mars-1771600838994","from":"Pollux","to":"Mars","color":"gray","tunnel":false,"segments":[{"x":378,"y":220,"angle":0,"w":42,"h":16},{"x":430,"y":220,"angle":3,"w":42,"h":16}]},{"id":"sirius-capella-1771600911545","from":"Sirius","to":"Capella","color":"purple","tunnel":false,"segments":[{"x":231,"y":362,"angle":6,"w":42,"h":16},{"x":285,"y":368,"angle":6,"w":42,"h":16},{"x":340,"y":373,"angle":6,"w":42,"h":16}]},{"id":"rigel-capella-1771600987476","from":"Rigel","to":"Capella","color":"magenta","tunnel":false,"segments":[{"x":357,"y":349,"angle":42,"w":42,"h":16}]},{"id":"rigel-hadar-1771601193393","from":"Rigel","to":"Hadar","color":"green","tunnel":false,"segments":[{"x":404,"y":286,"angle":-41,"w":42,"h":16},{"x":362,"y":313,"angle":-34,"w":42,"h":16}]},{"id":"mars-hadar-1771601245866","from":"Mars","to":"Hadar","color":"purple","tunnel":false,"segments":[{"x":463,"y":251,"angle":-67,"w":42,"h":16}]},{"id":"sirius-uranus-1771601306222","from":"Sirius","to":"Uranus","color":"magenta","tunnel":false,"segments":[{"x":291,"y":499,"angle":88,"w":42,"h":16},{"x":287,"y":455,"angle":80,"w":42,"h":16},{"x":268,"y":413,"angle":59,"w":42,"h":16},{"x":225,"y":384,"angle":20,"w":42,"h":16}]},{"id":"capella-uranus-1771601482305","from":"Capella","to":"Uranus","color":"blue","tunnel":false,"segments":[{"x":363,"y":406,"angle":-86,"w":42,"h":16},{"x":356,"y":448,"angle":-86,"w":42,"h":16},{"x":344,"y":491,"angle":-72,"w":42,"h":16},{"x":315,"y":525,"angle":-46,"w":42,"h":16}]},{"id":"capella-uranus-1771601749897","from":"Capella","to":"Uranus","color":"green","tunnel":false,"segments":[{"x":343,"y":534,"angle":-46,"w":42,"h":16},{"x":370,"y":495,"angle":-69,"w":42,"h":16},{"x":379,"y":452,"angle":-85,"w":42,"h":16},{"x":384,"y":412,"angle":-85,"w":42,"h":16}]},{"id":"altair-uranus-1771601819350","from":"Altair","to":"Uranus","color":"white","tunnel":true,"segments":[{"x":273,"y":625,"angle":-76,"w":42,"h":16},{"x":235,"y":620,"angle":37,"w":42,"h":16},{"x":200,"y":638,"angle":-39,"w":42,"h":16}]},{"id":"altair-uranus-1771601925557","from":"Altair","to":"Uranus","color":"purple","tunnel":true,"segments":[{"x":160,"y":620,"angle":70,"w":42,"h":16},{"x":159,"y":578,"angle":-71,"w":42,"h":16},{"x":186,"y":551,"angle":17,"w":42,"h":16}]},{"id":"altair-betelgeuse-1771602060197","from":"Altair","to":"Betelgeuse","color":"yellow","tunnel":false,"segments":[{"x":218,"y":664,"angle":13,"w":42,"h":16},{"x":268,"y":671,"angle":13,"w":42,"h":16}]},{"id":"altair-antares-1771602229710","from":"Altair","to":"Antares","color":"magenta","tunnel":false,"segments":[{"x":127,"y":637,"angle":33,"w":42,"h":16},{"x":78,"y":627,"angle":-4,"w":42,"h":16},{"x":67,"y":658,"angle":85,"w":42,"h":16}]},{"id":"canopus-antares-1771602659935","from":"Canopus","to":"Antares","color":"blue","tunnel":false,"segments":[{"x":84,"y":714,"angle":67,"w":42,"h":16},{"x":121,"y":742,"angle":13,"w":42,"h":16}]},{"id":"canopus-altair-1771602719509","from":"Canopus","to":"Altair","color":"orange","tunnel":false,"segments":[{"x":189,"y":680,"angle":44,"w":42,"h":16},{"x":221,"y":713,"angle":67,"w":42,"h":16},{"x":192,"y":739,"angle":-19,"w":42,"h":16}]},{"id":"uranus-betelgeuse-1771602858674","from":"Uranus","to":"Betelgeuse","color":"gray","tunnel":false,"segments":[{"x":307,"y":602,"angle":87,"w":42,"h":16},{"x":311,"y":645,"angle":87,"w":42,"h":16}]},{"id":"aldebaran-betelgeuse-1771602901196","from":"Aldebaran","to":"Betelgeuse","color":"gray","tunnel":false,"segments":[{"x":486,"y":578,"angle":-24,"w":42,"h":16},{"x":438,"y":596,"angle":-29,"w":42,"h":16},{"x":392,"y":621,"angle":-40,"w":42,"h":16},{"x":354,"y":652,"angle":-47,"w":42,"h":16}]},{"id":"aldebaran-capella-1771603060626","from":"Aldebaran","to":"Capella","color":"gray","tunnel":false,"segments":[{"x":508,"y":526,"angle":54,"w":42,"h":16},{"x":464,"y":496,"angle":29,"w":42,"h":16},{"x":423,"y":467,"angle":54,"w":42,"h":16},{"x":407,"y":425,"angle":90,"w":42,"h":16}]},{"id":"aldebaran-uranus-1771603155129","from":"Aldebaran","to":"Uranus","color":"red","tunnel":false,"segments":[{"x":338,"y":567,"angle":-2,"w":42,"h":16},{"x":384,"y":550,"angle":-43,"w":42,"h":16},{"x":426,"y":529,"angle":2,"w":42,"h":16},{"x":475,"y":541,"angle":31,"w":42,"h":16}]},{"id":"aldebaran-earth-1771603276692","from":"Aldebaran","to":"Earth","color":"gray","tunnel":true,"segments":[{"x":667,"y":572,"angle":61,"w":42,"h":16},{"x":640,"y":535,"angle":61,"w":42,"h":16},{"x":608,"y":518,"angle":-26,"w":42,"h":16},{"x":566,"y":542,"angle":-39,"w":42,"h":16}]},{"id":"capella-spica-1771603443171","from":"Capella","to":"Spica","color":"gray","tunnel":true,"segments":[{"x":527,"y":451,"angle":0,"w":42,"h":16},{"x":475,"y":443,"angle":27,"w":42,"h":16},{"x":434,"y":415,"angle":56,"w":42,"h":16}]},{"id":"aldebaran-spica-1771603554597","from":"Aldebaran","to":"Spica","color":"magenta","tunnel":true,"segments":[{"x":562,"y":477,"angle":-76,"w":42,"h":16},{"x":548,"y":518,"angle":-76,"w":42,"h":16}]},{"id":"vega-spica-1771603650764","from":"Vega","to":"Spica","color":"green","tunnel":true,"segments":[{"x":605,"y":459,"angle":27,"w":42,"h":16},{"x":651,"y":481,"angle":27,"w":42,"h":16}]},{"id":"mimosa-spica-1771603721916","from":"Mimosa","to":"Spica","color":"yellow","tunnel":true,"segments":[{"x":594,"y":423,"angle":-44,"w":42,"h":16},{"x":635,"y":393,"angle":-44,"w":42,"h":16}]},{"id":"mimosa-vega-1771603771899","from":"Mimosa","to":"Vega","color":"blue","tunnel":true,"segments":[{"x":672,"y":410,"angle":78,"w":42,"h":16},{"x":683,"y":453,"angle":78,"w":42,"h":16}]},{"id":"capella-shaula-1771603892059","from":"Capella","to":"Shaula","color":"blue","tunnel":false,"segments":[{"x":456,"y":388,"angle":-20,"w":42,"h":16},{"x":504,"y":371,"angle":-28,"w":42,"h":16},{"x":551,"y":349,"angle":-35,"w":42,"h":16}]},{"id":"capella-shaula-1771604064321","from":"Capella","to":"Shaula","color":"yellow","tunnel":false,"segments":[{"x":539,"y":333,"angle":-35,"w":42,"h":16},{"x":492,"y":356,"angle":-30,"w":42,"h":16},{"x":446,"y":372,"angle":-17,"w":42,"h":16}]},{"id":"capella-hadar-1771604186086","from":"Capella","to":"Hadar","color":"yellow","tunnel":false,"segments":[{"x":424,"y":306,"angle":-62,"w":42,"h":16},{"x":399,"y":341,"angle":-62,"w":42,"h":16}]},{"id":"capella-hadar-1771604273713","from":"Capella","to":"Hadar","color":"red","tunnel":false,"segments":[{"x":446,"y":316,"angle":-62,"w":42,"h":16},{"x":419,"y":350,"angle":-62,"w":42,"h":16}]},{"id":"shaula-hadar-1771604362378","from":"Shaula","to":"Hadar","color":"blue","tunnel":false,"segments":[{"x":532,"y":296,"angle":42,"w":42,"h":16},{"x":486,"y":283,"angle":-15,"w":42,"h":16}]},{"id":"shaula-mars-1771604472436","from":"Shaula","to":"Mars","color":"white","tunnel":false,"segments":[{"x":513,"y":251,"angle":48,"w":42,"h":16},{"x":551,"y":282,"angle":48,"w":42,"h":16}]},{"id":"sarin-mars-1771604562925","from":"Sarin","to":"Mars","color":"yellow","tunnel":false,"segments":[{"x":570,"y":205,"angle":48,"w":42,"h":16},{"x":531,"y":177,"angle":30,"w":42,"h":16},{"x":494,"y":173,"angle":-72,"w":42,"h":16}]},{"id":"sarin-shaula-1771604638915","from":"Sarin","to":"Shaula","color":"green","tunnel":false,"segments":[{"x":604,"y":286,"angle":-23,"w":42,"h":16},{"x":631,"y":263,"angle":65,"w":42,"h":16}]},{"id":"naos-shaula-1771604740595","from":"Naos","to":"Shaula","color":"purple","tunnel":false,"segments":[{"x":613,"y":302,"angle":-23,"w":42,"h":16},{"x":662,"y":285,"angle":-23,"w":42,"h":16},{"x":713,"y":266,"angle":-23,"w":42,"h":16}]},{"id":"naos-shaula-1771604795685","from":"Naos","to":"Shaula","color":"red","tunnel":false,"segments":[{"x":623,"y":320,"angle":-23,"w":42,"h":16},{"x":672,"y":301,"angle":-23,"w":42,"h":16},{"x":720,"y":285,"angle":-23,"w":42,"h":16}]},{"id":"mimosa-shaula-1771604882770","from":"Mimosa","to":"Shaula","color":"gray","tunnel":false,"segments":[{"x":620,"y":372,"angle":-13,"w":42,"h":16},{"x":593,"y":348,"angle":71,"w":42,"h":16}]},{"id":"mimosa-sun-1771604952658","from":"Mimosa","to":"Sun","color":"orange","tunnel":false,"segments":[{"x":750,"y":337,"angle":50,"w":42,"h":16},{"x":707,"y":317,"angle":17,"w":42,"h":16},{"x":674,"y":337,"angle":-70,"w":42,"h":16}]},{"id":"sarin-regulus-1771605123366","from":"Sarin","to":"Regulus","color":"gray","tunnel":false,"segments":[{"x":633,"y":206,"angle":-54,"w":42,"h":16},{"x":665,"y":170,"angle":-54,"w":42,"h":16},{"x":695,"y":136,"angle":-54,"w":42,"h":16}]},{"id":"sarin-regulus-1771605165484","from":"Sarin","to":"Regulus","color":"gray","tunnel":false,"segments":[{"x":617,"y":194,"angle":-54,"w":42,"h":16},{"x":647,"y":159,"angle":-54,"w":42,"h":16},{"x":677,"y":126,"angle":-54,"w":42,"h":16}]},{"id":"jupiter-regulus-1771605207572","from":"Jupiter","to":"Regulus","color":"white","tunnel":false,"segments":[{"x":838,"y":112,"angle":-90,"w":42,"h":16},{"x":800,"y":128,"angle":-7,"w":42,"h":16},{"x":747,"y":122,"angle":20,"w":42,"h":16}]},{"id":"jupiter-regulus-1771605273670","from":"Jupiter","to":"Regulus","color":"yellow","tunnel":false,"segments":[{"x":668,"y":84,"angle":35,"w":42,"h":16},{"x":647,"y":59,"angle":-52,"w":42,"h":16},{"x":691,"y":37,"angle":-9,"w":42,"h":16}]},{"id":"sarin-naos-1771605400003","from":"Sarin","to":"Naos","color":"blue","tunnel":false,"segments":[{"x":657,"y":231,"angle":7,"w":42,"h":16},{"x":710,"y":237,"angle":7,"w":42,"h":16}]},{"id":"venus-naos-1771605505196","from":"Venus","to":"Naos","color":"magenta","tunnel":false,"segments":[{"x":950,"y":231,"angle":7,"w":42,"h":16},{"x":894,"y":227,"angle":-1,"w":42,"h":16},{"x":840,"y":231,"angle":-5,"w":42,"h":16},{"x":788,"y":239,"angle":-19,"w":42,"h":16}]},{"id":"venus-naos-1771605574301","from":"Venus","to":"Naos","color":"yellow","tunnel":false,"segments":[{"x":789,"y":258,"angle":-19,"w":42,"h":16},{"x":844,"y":247,"angle":-5,"w":42,"h":16},{"x":897,"y":245,"angle":0,"w":42,"h":16},{"x":952,"y":248,"angle":7,"w":42,"h":16}]},{"id":"procyon-naos-1771605717985","from":"Procyon","to":"Naos","color":"gray","tunnel":false,"segments":[{"x":882,"y":149,"angle":7,"w":42,"h":16},{"x":826,"y":150,"angle":-10,"w":42,"h":16},{"x":778,"y":172,"angle":-55,"w":42,"h":16},{"x":756,"y":214,"angle":-81,"w":42,"h":16}]},{"id":"procyon-venus-1771605803142","from":"Procyon","to":"Venus","color":"gray","tunnel":false,"segments":[{"x":952,"y":172,"angle":32,"w":42,"h":16},{"x":984,"y":208,"angle":73,"w":42,"h":16}]},{"id":"sun-venus-1771605949139","from":"Sun","to":"Venus","color":"blue","tunnel":false,"segments":[{"x":1012,"y":297,"angle":85,"w":42,"h":16},{"x":976,"y":309,"angle":-5,"w":42,"h":16},{"x":924,"y":301,"angle":29,"w":42,"h":16},{"x":889,"y":321,"angle":-54,"w":42,"h":16}]},{"id":"sun-naos-1771606185514","from":"Sun","to":"Naos","color":"green","tunnel":false,"segments":[{"x":843,"y":309,"angle":-90,"w":42,"h":16},{"x":803,"y":300,"angle":-13,"w":42,"h":16},{"x":761,"y":286,"angle":75,"w":42,"h":16}]},{"id":"sun-deneb-1771606253817","from":"Sun","to":"Deneb","color":"white","tunnel":false,"segments":[{"x":921,"y":425,"angle":31,"w":42,"h":16}]},{"id":"sun-deneb-1771606285999","from":"Sun","to":"Deneb","color":"red","tunnel":false,"segments":[{"x":929,"y":403,"angle":31,"w":42,"h":16}]},{"id":"sun-mercury-1771606337904","from":"Sun","to":"Mercury","color":"gray","tunnel":false,"segments":[{"x":780,"y":475,"angle":32,"w":42,"h":16},{"x":754,"y":449,"angle":-62,"w":42,"h":16}]},{"id":"vega-mercury-1771606393316","from":"Vega","to":"Mercury","color":"gray","tunnel":false,"segments":[{"x":725,"y":498,"angle":37,"w":42,"h":16},{"x":774,"y":507,"angle":-8,"w":42,"h":16}]},{"id":"deneb-mercury-1771606451950","from":"Deneb","to":"Mercury","color":"orange","tunnel":false,"segments":[{"x":857,"y":482,"angle":-22,"w":42,"h":16},{"x":908,"y":464,"angle":-22,"w":42,"h":16}]},{"id":"vega-earth-1771606503944","from":"Vega","to":"Earth","color":"purple","tunnel":false,"segments":[{"x":690,"y":520,"angle":79,"w":42,"h":16},{"x":698,"y":559,"angle":79,"w":42,"h":16}]},{"id":"gacrux-earth-1771606652777","from":"Gacrux","to":"Earth","color":"white","tunnel":true,"segments":[{"x":795,"y":597,"angle":51,"w":42,"h":16},{"x":746,"y":581,"angle":-7,"w":42,"h":16}]},{"id":"gacrux-zaniah-1771606767919","from":"Gacrux","to":"Zaniah","color":"gray","tunnel":false,"segments":[{"x":792,"y":727,"angle":-51,"w":42,"h":16},{"x":823,"y":692,"angle":-58,"w":42,"h":16},{"x":836,"y":650,"angle":66,"w":42,"h":16}]},{"id":"earth-zaniah-1771606905845","from":"Earth","to":"Zaniah","color":"gray","tunnel":false,"segments":[{"x":753,"y":610,"angle":16,"w":42,"h":16},{"x":796,"y":635,"angle":50,"w":42,"h":16},{"x":801,"y":680,"angle":-60,"w":42,"h":16},{"x":774,"y":716,"angle":-49,"w":42,"h":16}]},{"id":"haedi-zaniah-1771606996143","from":"Haedi","to":"Zaniah","color":"gray","tunnel":false,"segments":[{"x":810,"y":739,"angle":-50,"w":42,"h":16},{"x":855,"y":719,"angle":0,"w":42,"h":16},{"x":901,"y":738,"angle":40,"w":42,"h":16},{"x":953,"y":749,"angle":-7,"w":42,"h":16},{"x":1008,"y":749,"angle":4,"w":42,"h":16},{"x":1058,"y":741,"angle":-20,"w":42,"h":16}]},{"id":"haedi-gacrux-1771607124466","from":"Haedi","to":"Gacrux","color":"gray","tunnel":false,"segments":[{"x":971,"y":723,"angle":-5,"w":42,"h":16},{"x":918,"y":716,"angle":28,"w":42,"h":16},{"x":880,"y":685,"angle":66,"w":42,"h":16},{"x":858,"y":644,"angle":66,"w":42,"h":16}]},{"id":"haedi-zosma-1771607249673","from":"Haedi","to":"Zosma","color":"green","tunnel":false,"segments":[{"x":971,"y":700,"angle":0,"w":42,"h":16},{"x":932,"y":685,"angle":-88,"w":42,"h":16},{"x":935,"y":641,"angle":-88,"w":42,"h":16},{"x":939,"y":599,"angle":-88,"w":42,"h":16}]},{"id":"haedi-kraz-1771607307548","from":"Haedi","to":"Kraz","color":"magenta","tunnel":false,"segments":[{"x":1011,"y":597,"angle":-47,"w":42,"h":16},{"x":987,"y":641,"angle":-82,"w":42,"h":16},{"x":1001,"y":684,"angle":59,"w":42,"h":16}]},{"id":"zosma-kraz-1771607372479","from":"Zosma","to":"Kraz","color":"gray","tunnel":true,"segments":[{"x":977,"y":551,"angle":-27,"w":42,"h":16},{"x":1016,"y":550,"angle":60,"w":42,"h":16}]},{"id":"zosma-mercury-1771607430304","from":"Zosma","to":"Mercury","color":"red","tunnel":false,"segments":[{"x":819,"y":535,"angle":85,"w":42,"h":16},{"x":847,"y":568,"angle":36,"w":42,"h":16},{"x":901,"y":574,"angle":-22,"w":42,"h":16}]},{"id":"zosma-deneb-1771607504743","from":"Zosma","to":"Deneb","color":"magenta","tunnel":false,"segments":[{"x":976,"y":483,"angle":82,"w":42,"h":16},{"x":942,"y":502,"angle":-7,"w":42,"h":16},{"x":932,"y":538,"angle":81,"w":42,"h":16}]},{"id":"haedi-saturn-1771607583287","from":"Haedi","to":"Saturn","color":"gray","tunnel":true,"segments":[{"x":1095,"y":692,"angle":54,"w":42,"h":16},{"x":1054,"y":699,"angle":-34,"w":42,"h":16}]},{"id":"furud-saturn-1771607629307","from":"Furud","to":"Saturn","color":"gray","tunnel":true,"segments":[{"x":1179,"y":665,"angle":-14,"w":42,"h":16},{"x":1135,"y":684,"angle":-68,"w":42,"h":16}]},{"id":"furud-alya-1771607664237","from":"Furud","to":"Alya","color":"gray","tunnel":true,"segments":[{"x":1239,"y":664,"angle":24,"w":42,"h":16},{"x":1288,"y":678,"angle":24,"w":42,"h":16}]},{"id":"saturn-alya-1771607706171","from":"Saturn","to":"Alya","color":"orange","tunnel":true,"segments":[{"x":1328,"y":717,"angle":78,"w":42,"h":16},{"x":1324,"y":749,"angle":-3,"w":42,"h":16},{"x":1268,"y":753,"angle":-12,"w":42,"h":16}]},{"id":"nihal-alya-1771607768647","from":"Nihal","to":"Alya","color":"purple","tunnel":false,"segments":[{"x":96,"y":1017,"angle":-12,"w":42,"h":16},{"x":1452,"y":707,"angle":76,"w":42,"h":16},{"x":1415,"y":722,"angle":-12,"w":42,"h":16},{"x":1363,"y":710,"angle":37,"w":42,"h":16}]},{"id":"nihal-auva-1771607872325","from":"Nihal","to":"Auva","color":"red","tunnel":true,"segments":[{"x":1446,"y":654,"angle":-83,"w":42,"h":16},{"x":1454,"y":610,"angle":-83,"w":42,"h":16},{"x":1461,"y":568,"angle":-83,"w":42,"h":16}]},{"id":"miram-auva-1771607951351","from":"Miram","to":"Auva","color":"gray","tunnel":false,"segments":[{"x":1470,"y":507,"angle":-83,"w":42,"h":16},{"x":1474,"y":463,"angle":-90,"w":42,"h":16}]},{"id":"miram-merope-1771608002630","from":"Miram","to":"Merope","color":"green","tunnel":false,"segments":[{"x":1476,"y":400,"angle":-90,"w":42,"h":16},{"x":1457,"y":369,"angle":-2,"w":42,"h":16}]},{"id":"kraz-furud-1771608047046","from":"Kraz","to":"Furud","color":"blue","tunnel":false,"segments":[{"x":1073,"y":595,"angle":29,"w":42,"h":16},{"x":1121,"y":616,"angle":29,"w":42,"h":16},{"x":1169,"y":636,"angle":29,"w":42,"h":16}]},{"id":"kraz-keid-1771608147892","from":"Kraz","to":"Keid","color":"gray","tunnel":false,"segments":[{"x":1076,"y":563,"angle":-12,"w":42,"h":16},{"x":1111,"y":530,"angle":-86,"w":42,"h":16}]},{"id":"furud-keid-1771608269306","from":"Furud","to":"Keid","color":"yellow","tunnel":false,"segments":[{"x":1143,"y":532,"angle":67,"w":42,"h":16},{"x":1164,"y":572,"angle":67,"w":42,"h":16},{"x":1187,"y":611,"angle":67,"w":42,"h":16}]},{"id":"maia-nihal-1771608349317","from":"Maia","to":"Nihal","color":"gray","tunnel":false,"segments":[{"x":1404,"y":668,"angle":33,"w":42,"h":16},{"x":1363,"y":636,"angle":55,"w":42,"h":16},{"x":1343,"y":593,"angle":82,"w":42,"h":16},{"x":1338,"y":548,"angle":90,"w":42,"h":16}]},{"id":"maia-furud-1771608423473","from":"Maia","to":"Furud","color":"gray","tunnel":false,"segments":[{"x":1317,"y":550,"angle":90,"w":42,"h":16},{"x":1301,"y":593,"angle":-53,"w":42,"h":16},{"x":1263,"y":608,"angle":39,"w":42,"h":16},{"x":1229,"y":623,"angle":-51,"w":42,"h":16}]},{"id":"maia-auva-1771608483958","from":"Maia","to":"Auva","color":"gray","tunnel":false,"segments":[{"x":1373,"y":522,"angle":7,"w":42,"h":16},{"x":1426,"y":529,"angle":7,"w":42,"h":16}]},{"id":"maia-miram-1771608521360","from":"Maia","to":"Miram","color":"gray","tunnel":false,"segments":[{"x":1435,"y":425,"angle":7,"w":42,"h":16},{"x":1378,"y":417,"angle":7,"w":42,"h":16},{"x":1355,"y":443,"angle":-82,"w":42,"h":16},{"x":1347,"y":487,"angle":-82,"w":42,"h":16}]},{"id":"maia-keid-1771608631626","from":"Maia","to":"Keid","color":"white","tunnel":true,"segments":[{"x":1166,"y":481,"angle":-44,"w":42,"h":16},{"x":1213,"y":460,"angle":-15,"w":42,"h":16},{"x":1267,"y":463,"angle":25,"w":42,"h":16},{"x":1314,"y":492,"angle":53,"w":42,"h":16}]},{"id":"deneb-keid-1771608809741","from":"Deneb","to":"Keid","color":"gray","tunnel":true,"segments":[{"x":1015,"y":426,"angle":-8,"w":42,"h":16},{"x":1067,"y":431,"angle":13,"w":42,"h":16},{"x":1067,"y":463,"angle":-54,"w":42,"h":16},{"x":1091,"y":489,"angle":30,"w":42,"h":16}]},{"id":"deneb-castor-1771609133067","from":"Deneb","to":"Castor","color":"gray","tunnel":true,"segments":[{"x":1166,"y":326,"angle":-59,"w":42,"h":16},{"x":1139,"y":361,"angle":-46,"w":42,"h":16},{"x":1104,"y":392,"angle":-46,"w":42,"h":16},{"x":1069,"y":377,"angle":57,"w":42,"h":16},{"x":1031,"y":385,"angle":-32,"w":42,"h":16},{"x":989,"y":405,"angle":-19,"w":42,"h":16}]},{"id":"keid-castor-1771609230250","from":"Keid","to":"Castor","color":"gray","tunnel":false,"segments":[{"x":1136,"y":468,"angle":-71,"w":42,"h":16},{"x":1150,"y":426,"angle":-71,"w":42,"h":16},{"x":1168,"y":382,"angle":-71,"w":42,"h":16},{"x":1188,"y":344,"angle":-64,"w":42,"h":16}]},{"id":"merope-castor-1771609297299","from":"Merope","to":"Castor","color":"gray","tunnel":false,"segments":[{"x":1229,"y":336,"angle":68,"w":42,"h":16},{"x":1263,"y":368,"angle":32,"w":42,"h":16},{"x":1318,"y":382,"angle":1,"w":42,"h":16},{"x":1373,"y":377,"angle":-17,"w":42,"h":16}]},{"id":"merope-neptune-1771609407946","from":"Merope","to":"Neptune","color":"gray","tunnel":false,"segments":[{"x":1441,"y":342,"angle":-50,"w":42,"h":16},{"x":1468,"y":306,"angle":-71,"w":42,"h":16},{"x":1473,"y":258,"angle":81,"w":42,"h":16},{"x":1455,"y":217,"angle":64,"w":42,"h":16}]},{"id":"polaris-neptune-1771609536937","from":"Polaris","to":"Neptune","color":"orange","tunnel":false,"segments":[{"x":1404,"y":209,"angle":-39,"w":42,"h":16},{"x":1349,"y":222,"angle":5,"w":42,"h":16}]},{"id":"polaris-castor-1771609591190","from":"Polaris","to":"Castor","color":"red","tunnel":false,"segments":[{"x":1257,"y":308,"angle":5,"w":42,"h":16},{"x":1308,"y":293,"angle":-51,"w":42,"h":16},{"x":1321,"y":250,"angle":74,"w":42,"h":16}]},{"id":"venus-castor-1771609658549","from":"Venus","to":"Castor","color":"gray","tunnel":false,"segments":[{"x":1050,"y":291,"angle":34,"w":42,"h":16},{"x":1083,"y":275,"angle":-54,"w":42,"h":16},{"x":1123,"y":284,"angle":31,"w":42,"h":16},{"x":1172,"y":296,"angle":6,"w":42,"h":16}]},{"id":"zibal-castor-1771609747442","from":"Zibal","to":"Castor","color":"gray","tunnel":false,"segments":[{"x":1196,"y":235,"angle":42,"w":42,"h":16},{"x":1217,"y":273,"angle":87,"w":42,"h":16}]},{"id":"zibal-venus-1771609844541","from":"Zibal","to":"Venus","color":"red","tunnel":false,"segments":[{"x":1115,"y":201,"angle":34,"w":42,"h":16},{"x":1063,"y":183,"angle":15,"w":42,"h":16},{"x":1025,"y":199,"angle":-77,"w":42,"h":16}]},{"id":"zibal-polaris-1771609938740","from":"Zibal","to":"Polaris","color":"yellow","tunnel":false,"segments":[{"x":1194,"y":194,"angle":-54,"w":42,"h":16},{"x":1229,"y":175,"angle":36,"w":42,"h":16},{"x":1273,"y":201,"angle":36,"w":42,"h":16}]},{"id":"zibal-arcturus-1771609987087","from":"Zibal","to":"Arcturus","color":"green","tunnel":false,"segments":[{"x":1127,"y":183,"angle":31,"w":42,"h":16},{"x":1083,"y":162,"angle":31,"w":42,"h":16},{"x":1042,"y":131,"angle":66,"w":42,"h":16},{"x":1038,"y":85,"angle":-85,"w":42,"h":16}]},{"id":"procyon-arcturus-1771610078513","from":"Procyon","to":"Arcturus","color":"purple","tunnel":false,"segments":[{"x":929,"y":130,"angle":-73,"w":42,"h":16},{"x":954,"y":90,"angle":-50,"w":42,"h":16},{"x":1000,"y":65,"angle":-18,"w":42,"h":16}]},{"id":"aldebaran-arcturus-1771610128060","from":"Aldebaran","to":"Arcturus","color":"gray","tunnel":false,"segments":[{"x":1083,"y":54,"angle":0,"w":42,"h":16},{"x":1137,"y":54,"angle":0,"w":42,"h":16},{"x":1193,"y":54,"angle":0,"w":42,"h":16},{"x":1245,"y":53,"angle":0,"w":42,"h":16}]},{"id":"aldebaran-neptune-1771610167493","from":"Aldebaran","to":"Neptune","color":"white","tunnel":false,"segments":[{"x":1331,"y":59,"angle":4,"w":42,"h":16},{"x":1381,"y":65,"angle":10,"w":42,"h":16},{"x":1430,"y":75,"angle":25,"w":42,"h":16},{"x":1461,"y":98,"angle":-66,"w":42,"h":16}]},{"id":"aldebaran-zibal-1771610242994","from":"Aldebaran","to":"Zibal","color":"blue","tunnel":false,"segments":[{"x":1274,"y":81,"angle":-54,"w":42,"h":16},{"x":1242,"y":115,"angle":-54,"w":42,"h":16},{"x":1209,"y":149,"angle":-54,"w":42,"h":16},{"x":1175,"y":183,"angle":-54,"w":42,"h":16}]},{"id":"aldebaran-jupiter-1771610307084","from":"Aldebaran","to":"Jupiter","color":"gray","tunnel":true,"segments":[{"x":876,"y":50,"angle":-8,"w":42,"h":16},{"x":926,"y":37,"angle":-30,"w":42,"h":16},{"x":980,"y":22,"angle":-2,"w":42,"h":16},{"x":1034,"y":24,"angle":-2,"w":42,"h":16},{"x":1089,"y":22,"angle":-2,"w":42,"h":16},{"x":1145,"y":22,"angle":-2,"w":42,"h":16},{"x":1198,"y":21,"angle":-2,"w":42,"h":16},{"x":1251,"y":29,"angle":19,"w":42,"h":16}]}];
+        var MAP_W = 1542;
+        var MAP_H = 1021;
 
-        function randomizeBankCards() {
-            var shuffled = allCards.slice().sort(function() { return Math.random() - 0.5; });
-            for (var i = 0; i < 5; i++) {
-                document.getElementById('bankCard' + i).src = '/images/cards/' + shuffled[i] + '.png';
-            }
-        }
+        var allCards=['white','blue','purple','magenta','red','orange','yellow','green','joker'];
+        var CARD_COLORS={white:'#ccc',blue:'#3399ff',purple:'#9955ff',magenta:'#ff44cc',red:'#ff3322',orange:'#ff8800',yellow:'#ffcc00',green:'#33cc44',gray:'#888',joker:'#ffd66b'};
+        var PLAYER_COLORS=['#3fe0ff','#ff4444','#ffcc00','#44ff88','#cc44ff'];
 
-        function dealStartingHand() {
-            allCards.forEach(function(c) { counts[c] = 0; });
-            for (var i = 0; i < 4; i++) {
-                counts[allCards[Math.floor(Math.random() * allCards.length)]]++;
-            }
-            updateHandUI();
-        }
+        var counts={};
+        var myPieces=48;
+        var claimedRoutes={};
+        var selectedRoute=null;
+        var selectedColor=null;
+        var jokerCallback=null;
 
-        function updateHandUI() {
-            document.querySelectorAll('#myCards .my-card-slot').forEach(function(slot) {
-                var img = slot.querySelector('img');
-                if (img) {
-                    var card = img.alt;
-                    slot.querySelector('.card-count').textContent = counts[card];
-                    if (counts[card] === 0) img.classList.add('empty');
-                    else img.classList.remove('empty');
-                }
-            });
-        }
+        // Canvas globals
+        var mapImage = new Image();
+        var canvasReady = false;
+        var gameStarted = false;
+        var hoveredRoute = null;
+        mapImage.src = '/images/map.png';
+        mapImage.onload = function(){ canvasReady = true; if(gameStarted) renderRoutes(); };
 
-        function flyCard(srcEl, cardName, onComplete) {
-            var srcRect = srcEl.getBoundingClientRect();
-            var targetSlot = null;
-            document.querySelectorAll('#myCards .my-card-slot').forEach(function(slot) {
-                var img = slot.querySelector('img');
-                if (img && img.alt === cardName) targetSlot = slot;
-            });
-            var targetRect = targetSlot
-                ? targetSlot.getBoundingClientRect()
-                : { left: window.innerWidth / 2, top: window.innerHeight - 100, width: 54 };
-
-            var flying = document.createElement('img');
-            flying.src = '/images/cards/' + cardName + '.png';
-            flying.style.cssText =
-                'position:fixed;left:' + srcRect.left + 'px;top:' + srcRect.top + 'px;' +
-                'width:' + srcRect.width + 'px;height:' + srcRect.height + 'px;' +
-                'border-radius:8px;z-index:999;pointer-events:none;object-fit:cover;' +
-                'transition:left 0.5s cubic-bezier(0.25,0.46,0.45,0.94),' +
-                'top 0.5s cubic-bezier(0.25,0.46,0.45,0.94),transform 0.5s ease,opacity 0.5s ease;' +
-                'box-shadow:0 0 30px rgba(63,224,255,0.6);';
-            document.body.appendChild(flying);
-
-            requestAnimationFrame(function() {
-                requestAnimationFrame(function() {
-                    flying.style.left = (targetRect.left + targetRect.width / 2 - srcRect.width / 2) + 'px';
-                    flying.style.top = targetRect.top + 'px';
-                    flying.style.transform = 'scale(1.2)';
-                });
-            });
-
-            setTimeout(function() {
-                flying.style.opacity = '0';
-                setTimeout(function() { document.body.removeChild(flying); }, 200);
-                if (onComplete) onComplete();
-            }, 520);
-        }
-
-        function pickBankCard(index) {
-            var bankCard = document.getElementById('bankCard' + index);
-            var cardName = bankCard.src.split('/').pop().replace('.png', '');
-
-            flyCard(bankCard, cardName, function() {
-                counts[cardName]++;
-                updateHandUI();
-                var newCard = allCards[Math.floor(Math.random() * allCards.length)];
-                bankCard.src = '/images/cards/' + newCard + '.png';
-            });
-        }
-
-        function drawFromDeck() {
-            // Trage 2 carti random, una dupa alta
-            var card1 = allCards[Math.floor(Math.random() * allCards.length)];
-            var card2 = allCards[Math.floor(Math.random() * allCards.length)];
-            var deckEl = document.getElementById('cardDeckDraw');
-
-            flyCard(deckEl, card1, function() {
-                counts[card1]++;
-                updateHandUI();
-                // A doua carte zboara la 300ms dupa prima
-                setTimeout(function() {
-                    flyCard(deckEl, card2, function() {
-                        counts[card2]++;
-                        updateHandUI();
-                    });
-                }, 300);
-            });
-        }
-
-        function startGame(mode) {
-            document.getElementById('missionModal').style.display = 'none';
-            document.getElementById('gameBoard').style.display = 'grid';
+        function startGame(mode){
+            document.getElementById('missionModal').style.display='none';
+            document.getElementById('gameBoard').style.display='grid';
+            gameStarted = true;
             randomizeBankCards();
             dealStartingHand();
-
-            // Click pe cartile expuse din banca
-            for (var i = 0; i < 5; i++) {
-                (function(idx) {
-                    document.getElementById('bankCard' + idx).addEventListener('click', function() {
-                        pickBankCard(idx);
-                    });
-                })(i);
+            for(var i=0;i<5;i++){
+                (function(idx){document.getElementById('bankCard'+idx).addEventListener('click',function(){pickBankCard(idx);});})(i);
             }
-
-            // Click pe pile-ul de carti normale (draw 2)
-            document.getElementById('cardDeckDraw').addEventListener('click', drawFromDeck);
+            document.getElementById('cardDeckDraw').addEventListener('click',drawFromDeck);
+            // Asteptam un frame ca grid-ul sa se stabilizeze inainte de a masura
+            requestAnimationFrame(function(){
+                requestAnimationFrame(function(){
+                    setupCanvas();
+                });
+            });
+            window.addEventListener('resize', setupCanvas);
         }
 
-        function exitGame() {
-            document.getElementById('gameBoard').style.display = 'none';
-            document.getElementById('missionModal').style.display = 'flex';
+        function setupCanvas(){
+            if(!gameStarted) return;
+            var canvas = document.getElementById('mapCanvas');
+            var zone = document.getElementById('zoneMap');
+            var zw = zone.clientWidth;
+            var zh = zone.clientHeight;
+            var aspect = MAP_W / MAP_H;
+            var cw, ch;
+            if(zw / zh > aspect){ ch = zh; cw = Math.round(zh * aspect); }
+            else { cw = zw; ch = Math.round(zw / aspect); }
+
+            // Suport HiDPI / Retina: buffer canvas mai mare decat CSS
+            // Fara asta, pe ecrane cu DPR > 1, sc e calculat gresit
+            var dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.round(cw * dpr);
+            canvas.height = Math.round(ch * dpr);
+            canvas.style.width = cw + 'px';
+            canvas.style.height = ch + 'px';
+
+            canvas.onclick = function(e){ handleCanvasClick(e, canvas); };
+            canvas.onmousemove = function(e){ handleCanvasHover(e, canvas); };
+            canvas.onmouseleave = function(){ hoveredRoute = null; renderRoutes(); };
+            renderRoutes();
+        }
+
+        function exitGame(){
+            document.getElementById('gameBoard').style.display='none';
+            document.getElementById('missionModal').style.display='flex';
+            cancelClaim();
+        }
+
+        function randomizeBankCards(){
+            var sh=allCards.slice().sort(function(){return Math.random()-0.5;});
+            for(var i=0;i<5;i++) document.getElementById('bankCard'+i).src='/images/cards/'+sh[i]+'.png';
+        }
+        function dealStartingHand(){
+            allCards.forEach(function(c){counts[c]=0;});
+            for(var i=0;i<4;i++) counts[allCards[Math.floor(Math.random()*allCards.length)]]++;
+            updateHandUI();
+        }
+        function updateHandUI(){
+            document.querySelectorAll('#myCards .my-card-slot').forEach(function(slot){
+                var img=slot.querySelector('img');if(!img)return;
+                var c=img.alt;
+                slot.querySelector('.card-count').textContent=counts[c]||0;
+                if((counts[c]||0)===0)img.classList.add('empty');else img.classList.remove('empty');
+            });
+            document.getElementById('myPiecesDisplay').textContent='🚀 '+myPieces+' pieces';
+        }
+
+        function flyCard(srcEl,cardName,onComplete){
+            var sr=srcEl.getBoundingClientRect();
+            var tSlot=null;
+            document.querySelectorAll('#myCards .my-card-slot').forEach(function(s){var i=s.querySelector('img');if(i&&i.alt===cardName)tSlot=s;});
+            var tr=tSlot?tSlot.getBoundingClientRect():{left:window.innerWidth/2,top:window.innerHeight-100,width:54};
+            var f=document.createElement('img');
+            f.src='/images/cards/'+cardName+'.png';
+            f.style.cssText='position:fixed;left:'+sr.left+'px;top:'+sr.top+'px;width:'+sr.width+'px;height:'+sr.height+'px;border-radius:8px;z-index:999;pointer-events:none;object-fit:cover;transition:left 0.5s cubic-bezier(0.25,0.46,0.45,0.94),top 0.5s cubic-bezier(0.25,0.46,0.45,0.94),transform 0.5s,opacity 0.5s;box-shadow:0 0 30px rgba(63,224,255,0.6);';
+            document.body.appendChild(f);
+            requestAnimationFrame(function(){requestAnimationFrame(function(){
+                f.style.left=(tr.left+tr.width/2-sr.width/2)+'px';f.style.top=tr.top+'px';f.style.transform='scale(1.2)';
+            });});
+            setTimeout(function(){f.style.opacity='0';setTimeout(function(){if(f.parentNode)document.body.removeChild(f);},200);if(onComplete)onComplete();},520);
+        }
+        function flyCardToDiscard(cardName,onComplete){
+            var tSlot=null;
+            document.querySelectorAll('#myCards .my-card-slot').forEach(function(s){var i=s.querySelector('img');if(i&&i.alt===cardName)tSlot=s;});
+            if(!tSlot){if(onComplete)onComplete();return;}
+            var sr=tSlot.getBoundingClientRect();
+            var de=document.querySelector('.bank-row .deck-stack.no-click');
+            var tr=de?de.getBoundingClientRect():{left:200,top:window.innerHeight-120};
+            var f=document.createElement('img');
+            f.src='/images/cards/'+cardName+'.png';
+            f.style.cssText='position:fixed;left:'+sr.left+'px;top:'+sr.top+'px;width:54px;height:80px;border-radius:8px;z-index:999;pointer-events:none;object-fit:cover;transition:left 0.5s ease,top 0.5s ease,transform 0.5s,opacity 0.5s;';
+            document.body.appendChild(f);
+            requestAnimationFrame(function(){requestAnimationFrame(function(){
+                f.style.left=tr.left+'px';f.style.top=tr.top+'px';f.style.transform='scale(0.4)';f.style.opacity='0.1';
+            });});
+            setTimeout(function(){if(f.parentNode)document.body.removeChild(f);if(onComplete)onComplete();},550);
+        }
+        function pickBankCard(idx){
+            var bc=document.getElementById('bankCard'+idx);
+            var cn=bc.src.split('/').pop().replace('.png','');
+            flyCard(bc,cn,function(){counts[cn]++;updateHandUI();bc.src='/images/cards/'+allCards[Math.floor(Math.random()*allCards.length)]+'.png';});
+        }
+        function drawFromDeck(){
+            var c1=allCards[Math.floor(Math.random()*allCards.length)];
+            var c2=allCards[Math.floor(Math.random()*allCards.length)];
+            var de=document.getElementById('cardDeckDraw');
+            flyCard(de,c1,function(){counts[c1]++;updateHandUI();
+                setTimeout(function(){flyCard(de,c2,function(){counts[c2]++;updateHandUI();});},300);
+            });
+        }
+
+        // ===== CANVAS RENDERING =====
+        function getCanvasScale(canvas){
+            // Folosim dimensiunea CSS (afisata), nu buffer-ul intern (care e marit pt HiDPI)
+            // parseFloat(canvas.style.width) = latimea reala in pixeli CSS pe ecran
+            var cssW = parseFloat(canvas.style.width) || canvas.width;
+            return cssW / MAP_W;
+        }
+
+        function drawRoundedRect(ctx, x, y, w, h, r){
+            ctx.beginPath();
+            ctx.moveTo(x+r, y);
+            ctx.lineTo(x+w-r, y);
+            ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+            ctx.lineTo(x+w, y+h-r);
+            ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+            ctx.lineTo(x+r, y+h);
+            ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+            ctx.lineTo(x, y+r);
+            ctx.quadraticCurveTo(x, y, x+r, y);
+            ctx.closePath();
+        }
+
+        function renderRoutes(){
+            var canvas = document.getElementById('mapCanvas');
+            if(!canvas) return;
+            var ctx = canvas.getContext('2d');
+            var sc = getCanvasScale(canvas);
+
+            // Resetam si aplicam DPR transform pentru ecrane HiDPI
+            var dpr = window.devicePixelRatio || 1;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Desenam harta de fundal (in coordonate CSS, nu buffer)
+            var cssW = parseFloat(canvas.style.width) || canvas.width;
+            var cssH = parseFloat(canvas.style.height) || canvas.height;
+            ctx.clearRect(0, 0, cssW, cssH);
+            if(canvasReady){
+                ctx.drawImage(mapImage, 0, 0, cssW, cssH);
+            } else {
+                ctx.fillStyle = '#05071a';
+                ctx.fillRect(0, 0, cssW, cssH);
+            }
+
+            // Desenam fiecare ruta
+            ROUTES.forEach(function(route){
+                var claimed = claimedRoutes[route.id];
+                var isClaimed = (claimed !== undefined);
+                var affordable = !isClaimed && canAfford(route);
+                var isHovered = (hoveredRoute === route.id);
+                var isGray = route.color === 'gray';
+                var fillCol = isClaimed ? PLAYER_COLORS[claimed] : (CARD_COLORS[route.color] || '#888');
+                var fillOp = isClaimed ? 0.92 : (isHovered ? (affordable ? 0.95 : 0.55) : (affordable ? 0.72 : 0.35));
+
+                route.segments.forEach(function(seg){
+                    var sx = seg.x * sc;
+                    var sy = seg.y * sc;
+                    var sw = seg.w * sc;
+                    var sh = seg.h * sc;
+                    var angle = seg.angle * Math.PI / 180;
+
+                    ctx.save();
+                    ctx.translate(sx, sy);
+                    ctx.rotate(angle);
+
+                    // Fill
+                    ctx.globalAlpha = fillOp;
+                    ctx.fillStyle = fillCol;
+                    drawRoundedRect(ctx, -sw/2, -sh/2, sw, sh, 3 * sc);
+                    ctx.fill();
+
+                    // Stroke
+                    ctx.globalAlpha = isHovered ? 0.9 : 0.4;
+                    ctx.strokeStyle = isClaimed ? 'rgba(255,255,255,0.6)' : (isHovered ? 'rgba(255,255,255,0.9)' : (route.tunnel ? '#444' : 'rgba(255,255,255,0.25)'));
+                    ctx.lineWidth = (route.tunnel ? 2 : 1) * sc;
+                    if(route.tunnel){
+                        ctx.setLineDash([4*sc, 2*sc]);
+                    } else {
+                        ctx.setLineDash([]);
+                    }
+                    drawRoundedRect(ctx, -sw/2, -sh/2, sw, sh, 3 * sc);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    // '?' pentru gri neclaimate
+                    if(isGray && !isClaimed){
+                        ctx.globalAlpha = 0.5;
+                        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+                        ctx.font = (9*sc) + 'px sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('?', 0, 0);
+                    }
+
+                    // Nava mica pentru rute claimate
+                    if(isClaimed){
+                        var col = PLAYER_COLORS[claimed];
+                        ctx.globalAlpha = 1;
+                        ctx.rotate(Math.PI/2);
+                        ctx.fillStyle = col;
+                        ctx.beginPath();
+                        ctx.moveTo(0, -7*sc); ctx.lineTo(4*sc, 2*sc);
+                        ctx.lineTo(0, 5*sc); ctx.lineTo(-4*sc, 2*sc);
+                        ctx.closePath(); ctx.fill();
+                        ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                        ctx.lineWidth = 0.5*sc;
+                        ctx.stroke();
+                        // Flacara motor
+                        ctx.fillStyle = 'rgba(255,180,50,0.95)';
+                        ctx.beginPath();
+                        ctx.ellipse(0, 6*sc, 2*sc, 1.5*sc, 0, 0, Math.PI*2);
+                        ctx.fill();
+                    }
+
+                    ctx.restore();
+                });
+            });
+        }
+
+        // Hit-test: gasim ruta pe care a dat click / hover userul
+        function routeAtPoint(canvas, ex, ey){
+            var rect = canvas.getBoundingClientRect();
+            // Convertim coordonatele ecranului in coordonate de harta originala
+            // rect.width/height = dimensiunea CSS a canvas-ului pe ecran
+            // MAP_W/MAP_H = dimensiunea logica a hartii (coordonatele rutelor)
+            var mx = (ex - rect.left) * (MAP_W / rect.width);
+            var my = (ey - rect.top) * (MAP_H / rect.height);
+
+            for(var ri = ROUTES.length-1; ri >= 0; ri--){
+                var route = ROUTES[ri];
+                if(claimedRoutes[route.id] !== undefined) continue;
+                for(var si = 0; si < route.segments.length; si++){
+                    var seg = route.segments[si];
+                    var dx = mx - seg.x;
+                    var dy = my - seg.y;
+                    var angle = seg.angle * Math.PI / 180;
+                    var lx = dx * Math.cos(angle) + dy * Math.sin(angle);
+                    var ly = -dx * Math.sin(angle) + dy * Math.cos(angle);
+                    if(Math.abs(lx) <= seg.w/2 + 2 && Math.abs(ly) <= seg.h/2 + 2){
+                        return route;
+                    }
+                }
+            }
+            return null;
+        }
+
+        function handleCanvasClick(e, canvas){
+            var route = routeAtPoint(canvas, e.clientX, e.clientY);
+            if(route) onRouteClick(route);
+        }
+
+        function handleCanvasHover(e, canvas){
+            var route = routeAtPoint(canvas, e.clientX, e.clientY);
+            var newId = route ? route.id : null;
+            if(newId !== hoveredRoute){
+                hoveredRoute = newId;
+                canvas.style.cursor = route ? (canAfford(route) ? 'pointer' : 'not-allowed') : 'default';
+                renderRoutes();
+            }
+        }
+
+        // ===== CLAIM =====
+        function canAfford(route){
+            var n=route.segments.length;
+            if(route.color==='gray'){
+                var j=counts['joker']||0;
+                return allCards.some(function(c){return c!=='joker'&&(counts[c]||0)+j>=n;});
+            }
+            return (counts[route.color]||0)+(counts['joker']||0)>=n;
+        }
+
+        function onRouteClick(route){
+            if(claimedRoutes[route.id]!==undefined)return;
+            selectedRoute=route;
+            showConfirmPanel(route);
+        }
+
+        function showConfirmPanel(route){
+            var n=route.segments.length;
+            var isGray=route.color==='gray';
+            var panel=document.getElementById('confirmPanel');
+            document.getElementById('confirmTitle').textContent=route.from+' → '+route.to;
+            var cardsDiv=document.getElementById('confirmCards');
+            cardsDiv.innerHTML='';
+            var infoEl=document.getElementById('confirmInfo');
+            var claimBtn=document.getElementById('claimBtn');
+
+            if(isGray){
+                // Gasim cea mai buna culoare fara jokeri intai
+                var bestColor=null, bestHave=0;
+                allCards.forEach(function(c){
+                    if(c==='joker')return;
+                    var h=counts[c]||0;
+                    if(h>bestHave){bestHave=h;bestColor=c;}
+                });
+                selectedColor=bestColor;
+
+                if(bestColor && bestHave>=n){
+                    // Avem suficiente fara joker
+                    infoEl.textContent='Needs '+n+' × '+bestColor;
+                    infoEl.className='confirm-info';
+                    for(var i=0;i<n;i++){var img=document.createElement('img');img.className='confirm-card-mini';img.src='/images/cards/'+bestColor+'.png';cardsDiv.appendChild(img);}
+                    claimBtn.style.display='inline-block';
+                } else {
+                    // Verificam cu jokeri
+                    var j=counts['joker']||0;
+                    var bestWithJoker=null, bestHaveJ=0;
+                    allCards.forEach(function(c){
+                        if(c==='joker')return;
+                        var h=(counts[c]||0);
+                        if(h+j>=n && h>bestHaveJ){bestHaveJ=h;bestWithJoker=c;}
+                    });
+                    selectedColor=bestWithJoker;
+
+                    if(bestWithJoker){
+                        var useColor=counts[bestWithJoker]||0;
+                        infoEl.textContent='Needs '+n+' × '+bestWithJoker+' (will need jokers)';
+                        infoEl.className='confirm-info';
+                        for(var i=0;i<useColor;i++){var img=document.createElement('img');img.className='confirm-card-mini';img.src='/images/cards/'+bestWithJoker+'.png';cardsDiv.appendChild(img);}
+                        // Nu aratam jokerii inca - ii aratam la confirmare
+                        claimBtn.style.display='inline-block';
+                    } else {
+                        infoEl.textContent='Not enough cards for any color! Need '+n+' cards.';
+                        infoEl.className='confirm-info bad';
+                        for(var i=0;i<n;i++){var ph=document.createElement('div');ph.className='confirm-card-gray';ph.textContent='?';cardsDiv.appendChild(ph);}
+                        claimBtn.style.display='none';
+                    }
+                }
+            } else {
+                var color=route.color;
+                selectedColor=color;
+                var have=counts[color]||0;
+                var j=counts['joker']||0;
+
+                if(have>=n){
+                    // Suficiente fara joker - aratam doar cartile de culoare
+                    infoEl.textContent='Needs '+n+' × '+color;
+                    infoEl.className='confirm-info';
+                    for(var i=0;i<n;i++){var img=document.createElement('img');img.className='confirm-card-mini';img.src='/images/cards/'+color+'.png';cardsDiv.appendChild(img);}
+                    claimBtn.style.display='inline-block';
+                } else if(have+j>=n){
+                    // Cu jokeri - aratam doar cartile de culoare (jokerii apar la confirmare)
+                    infoEl.textContent='Needs '+n+' × '+color+' (will need '+( n-have)+' joker(s))';
+                    infoEl.className='confirm-info';
+                    for(var i=0;i<have;i++){var img=document.createElement('img');img.className='confirm-card-mini';img.src='/images/cards/'+color+'.png';cardsDiv.appendChild(img);}
+                    claimBtn.style.display='inline-block';
+                } else {
+                    infoEl.textContent='Not enough cards! Need '+n+' × '+color+', have '+have+(j>0?' + '+j+' joker(s)':'')+'.';
+                    infoEl.className='confirm-info bad';
+                    for(var i=0;i<have;i++){var img=document.createElement('img');img.className='confirm-card-mini';img.src='/images/cards/'+color+'.png';cardsDiv.appendChild(img);}
+                    for(var i=0;i<j;i++){var img=document.createElement('img');img.className='confirm-card-mini';img.src='/images/cards/joker.png';cardsDiv.appendChild(img);}
+                    claimBtn.style.display='none';
+                }
+            }
+            panel.style.display='flex';
+        }
+
+        function cancelClaim(){
+            selectedRoute=null;selectedColor=null;jokerCallback=null;
+            document.getElementById('confirmPanel').style.display='none';
+            document.getElementById('jokerDialog').style.display='none';
+        }
+
+        function claimRoute(){
+            if(!selectedRoute||!selectedColor)return;
+            var route=selectedRoute;
+            var n=route.segments.length;
+            var color=selectedColor;
+            var have=counts[color]||0;
+            var useColor=Math.min(have,n);
+            var useJoker=n-useColor;
+
+            if(myPieces<n){showToast('Not enough pieces! ('+myPieces+' left)');cancelClaim();return;}
+
+            if(useJoker>0){
+                document.getElementById('jokerMsg').textContent='You need '+useJoker+' Joker(s) in addition to '+useColor+' '+color+' card(s). Use them?';
+                document.getElementById('jokerDialog').style.display='flex';
+                jokerCallback=function(yes){
+                    document.getElementById('jokerDialog').style.display='none';
+                    if(yes){doDiscard(color,useColor,useJoker,route);}
+                    else{showToast('Not enough '+color+' cards without jokers!');cancelClaim();}
+                };
+            } else {
+                cancelClaim();
+                doDiscard(color,useColor,0,route);
+            }
+        }
+
+        function jokerAnswer(yes){if(jokerCallback)jokerCallback(yes);jokerCallback=null;}
+
+        function doDiscard(color,useColor,useJoker,route){
+            cancelClaim();
+            var toDiscard=[];
+            for(var i=0;i<useColor;i++)toDiscard.push(color);
+            for(var i=0;i<useJoker;i++)toDiscard.push('joker');
+            function next(idx){
+                if(idx>=toDiscard.length){finalizeClaim(route);return;}
+                var c=toDiscard[idx];counts[c]=Math.max(0,(counts[c]||0)-1);updateHandUI();
+                flyCardToDiscard(c,function(){setTimeout(function(){next(idx+1);},120);});
+            }
+            next(0);
+        }
+
+        function finalizeClaim(route){
+            claimedRoutes[route.id]=0;
+            myPieces-=route.segments.length;
+            updateHandUI();
+            renderRoutes();
+            showToast('✓ '+route.from+' → '+route.to+' claimed! ('+myPieces+' pieces left)');
+        }
+
+        function showToast(msg){
+            var t=document.createElement('div');
+            t.textContent=msg;
+            t.style.cssText='position:fixed;bottom:200px;left:50%;transform:translateX(-50%);background:rgba(5,7,30,0.95);border:1px solid rgba(63,224,255,0.3);color:#3fe0ff;padding:10px 22px;border-radius:8px;font-family:Orbitron,sans-serif;font-size:0.72rem;z-index:500;pointer-events:none;transition:opacity 0.4s;white-space:nowrap;';
+            document.body.appendChild(t);
+            setTimeout(function(){t.style.opacity='0';setTimeout(function(){if(t.parentNode)document.body.removeChild(t);},400);},2500);
         }
     </script>
 }
