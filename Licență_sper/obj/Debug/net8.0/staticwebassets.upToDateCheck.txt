@@ -13,13 +13,13 @@ wwwroot\images\cards\purple.png
 wwwroot\images\cards\red.png
 wwwroot\images\cards\white.png
 wwwroot\images\cards\yellow.png
-wwwroot\images\map.png
+wwwroot\images\diagnostic.html
 wwwroot\images\routes.json
 wwwroot\images\space-wallpaper-deep.svg
 wwwroot\images\space-wallpaper-nebula.svg
 wwwroot\images\space-wallpaper-stars.svg
 wwwroot\images\space-wallpaper.png
-wwwroot\images\wrongmap.png
+wwwroot\images\wmap.png
 wwwroot\js\site.js
 wwwroot\lib\bootstrap\dist\css\bootstrap-grid.css
 wwwroot\lib\bootstrap\dist\css\bootstrap-grid.css.map
@@ -78,3 +78,4 @@ wwwroot\lib\jquery\dist\jquery.js
 wwwroot\lib\jquery\dist\jquery.min.js
 wwwroot\lib\jquery\dist\jquery.min.map
 wwwroot\lib\jquery\LICENSE.txt
+wwwroot\images\map.png
