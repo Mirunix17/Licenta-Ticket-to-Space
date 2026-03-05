@@ -16,7 +16,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Licență_sper")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+deb9f77b4894e455569b453df06fb791c18b18b1")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+51a2587164040b68bdf2e81abb9aa896befd9bcc")]
 [assembly: System.Reflection.AssemblyProductAttribute("Licență_sper")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Licență_sper")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
