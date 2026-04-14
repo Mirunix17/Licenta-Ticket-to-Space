@@ -1779,11 +1779,17 @@
             renderLobbyPlayers(data.players, data.vipConnectionId);
             updateLobbyTimer(data.timeLeft);
 
-            var me = data.players.find(function(p){ return p.username === myUsername; });
+            // Un singur „YOU”: id-ul de conexiune SignalR, nu emailul (două tab-uri = același username)
+            var myConn = (hubConnection && hubConnection.connectionId) ? hubConnection.connectionId : '';
+            var me = data.players && myConn
+                ? data.players.find(function(p){ return p.id === myConn; })
+                : null;
             if(me){ myPlayerId = me.id; myPlayerColor = me.color; }
 
             var hostBtn = document.getElementById('hostStartBtn');
-            var canHost = (data.vipConnectionId === myPlayerId) && data.players.length >= 2 && (data.timeLeft > 0);
+            var canHost = (String(data.vipConnectionId || '').trim() === String(myPlayerId || '').trim())
+                && myPlayerId !== ''
+                && data.players.length >= 2 && (data.timeLeft > 0);
             hostBtn.style.display = canHost ? 'inline-flex' : 'none';
 
             var readyCount = data.players.filter(function(p){ return p.isReady; }).length;
@@ -1793,14 +1799,16 @@
         }
 
         function renderLobbyPlayers(players, vipConnectionId){
-            vipConnectionId = vipConnectionId || '';
+            var vipId = String(vipConnectionId || '').trim();
+            var myConn = (hubConnection && hubConnection.connectionId) ? String(hubConnection.connectionId).trim() : '';
             var list = document.getElementById('lobbyPlayersList');
             list.innerHTML = '';
             players.forEach(function(p){
-                var isMe = p.username === myUsername;
+                var pid = String(p.id || '').trim();
+                var isMe = myConn !== '' && pid === myConn;
                 var row  = document.createElement('div');
                 row.className = 'lobby-player-row' + (p.isReady ? ' is-ready' : '');
-                var vipTag = (p.id === vipConnectionId) ? '<span class="lobby-vip-tag">VIP</span>' : '';
+                var vipTag = (vipId !== '' && pid === vipId) ? '<span class="lobby-vip-tag">VIP</span>' : '';
                 row.innerHTML =
                     '<div class="lobby-player-dot" style="background:' + p.color + '"></div>' +
                     '<div class="lobby-player-name">' +
@@ -1938,8 +1946,9 @@
 
             // Actualizează scorul și piesele mele
             if(data.players){
+                var myId = myPlayerId || ((hubConnection && hubConnection.connectionId) ? hubConnection.connectionId : '');
                 data.players.forEach(function(p){
-                    if(p.username === myUsername){
+                    if(myId && p.id === myId){
                         playerScores['me'] = p.score;
                         myPieces           = p.pieces;
                     }
@@ -2027,7 +2036,8 @@
         // ── Opponents display ────────────────────────────────────
 
         function updateOpponentDisplay(players){
-            var opponents = players.filter(function(p){ return p.username !== myUsername; });
+            var myId = myPlayerId || ((hubConnection && hubConnection.connectionId) ? hubConnection.connectionId : '');
+            var opponents = players.filter(function(p){ return !myId || p.id !== myId; });
             var zones = [
                 document.querySelector('.zone-top .player-zone.opponent:first-child'),
                 document.querySelector('.zone-top .player-zone.opponent:last-child'),
