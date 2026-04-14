@@ -8,6 +8,9 @@ namespace Licență_sper.Hubs
     [Authorize]
     public class GameHub : Hub
     {
+        /// <summary>Durata unei ture (secunde); trebuie să coincidă cu timer-ul din client.</summary>
+        private const int TurnDurationSeconds = 120;
+
         private readonly GameService _game;
         private readonly IHubContext<GameHub> _hubContext; // ← necesar pentru background tasks
 
@@ -19,19 +22,93 @@ namespace Licență_sper.Hubs
 
         // ── Lobby ────────────────────────────────────────────────────────────
 
-        public async Task JoinLobby()
+        private async Task LeavePreviousLobbyGroup()
+        {
+            _game.LeaveActiveGame(Context.ConnectionId);
+            var left = _game.RemovePlayer(Context.ConnectionId);
+            if (left == null) return;
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, left.Id);
+            if (left.Players.Count > 0)
+                await BroadcastLobbyState(left);
+        }
+
+        private static bool NeedAddToNewGroup(string? oldGroupId, string joinedId) =>
+            oldGroupId == null || !string.Equals(oldGroupId, joinedId, StringComparison.Ordinal);
+
+        public async Task CreatePrivateLobby()
         {
             var username = Context.User?.Identity?.Name?.Trim();
             if (string.IsNullOrEmpty(username))
                 username = "Player";
 
-            var (lobby, player, shouldStartTimer) = _game.JoinLobby(Context.ConnectionId, username);
+            await LeavePreviousLobbyGroup();
 
-            await Groups.AddToGroupAsync(Context.ConnectionId, lobby.Id);
+            var (lobby, _, shouldStartTimer) = _game.CreatePrivateLobby(Context.ConnectionId, username);
+
+            if (NeedAddToNewGroup(null, lobby.Id))
+                await Groups.AddToGroupAsync(Context.ConnectionId, lobby.Id);
             await BroadcastLobbyState(lobby);
 
             if (shouldStartTimer)
                 _ = RunLobbyTimer(lobby.Id);
+        }
+
+        public async Task JoinLobbyByCode(string? joinCode)
+        {
+            var username = Context.User?.Identity?.Name?.Trim();
+            if (string.IsNullOrEmpty(username))
+                username = "Player";
+
+            var (oldGid, broadcastOld, joined, err) =
+                _game.TrySwitchToLobbyByCode(Context.ConnectionId, username, joinCode);
+            if (err != null || joined == null)
+            {
+                await Clients.Caller.SendAsync("Error", err ?? "Nu te poți alătura lobby-ului.");
+                return;
+            }
+
+            if (oldGid != null)
+            {
+                await Groups.RemoveFromGroupAsync(Context.ConnectionId, oldGid);
+                if (broadcastOld != null)
+                    await BroadcastLobbyState(broadcastOld);
+            }
+
+            if (NeedAddToNewGroup(oldGid, joined.Id))
+                await Groups.AddToGroupAsync(Context.ConnectionId, joined.Id);
+            await BroadcastLobbyState(joined);
+        }
+
+        public async Task JoinRandomPublicLobby()
+        {
+            var username = Context.User?.Identity?.Name?.Trim();
+            if (string.IsNullOrEmpty(username))
+                username = "Player";
+
+            await LeavePreviousLobbyGroup();
+
+            var (lobby, _, shouldStartTimer) = _game.JoinRandomPublicLobby(Context.ConnectionId, username);
+
+            if (NeedAddToNewGroup(null, lobby.Id))
+                await Groups.AddToGroupAsync(Context.ConnectionId, lobby.Id);
+            await BroadcastLobbyState(lobby);
+
+            if (shouldStartTimer)
+                _ = RunLobbyTimer(lobby.Id);
+        }
+
+        public async Task HostStartGame()
+        {
+            var lobby = _game.TryGetLobbyForHostStart(Context.ConnectionId);
+            if (lobby == null)
+            {
+                await Clients.Caller.SendAsync("Error",
+                    "Doar primul intrat (VIP) poate da start, cu minim 2 jucători gata (Ready), în timpul lobby-ului.");
+                return;
+            }
+
+            if (!await StartGame(lobby))
+                await Clients.Caller.SendAsync("Error", "Sunt necesari minim 2 jucători cu Ready.");
         }
 
         public async Task SetReady(bool isReady)
@@ -47,6 +124,7 @@ namespace Licență_sper.Hubs
 
         public async Task LeaveLobby()
         {
+            _game.LeaveActiveGame(Context.ConnectionId);
             var lobby = _game.RemovePlayer(Context.ConnectionId);
             if (lobby != null)
             {
@@ -72,7 +150,11 @@ namespace Licență_sper.Hubs
         public async Task DrawFaceUpCard(int slotIndex)
         {
             var result = _game.DrawFaceUpCard(Context.ConnectionId, slotIndex);
-            if (result == null) { await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return; }
+            if (result == null)
+            {
+                await Clients.Caller.SendAsync("Error", "Nu poți trage această carte acum.");
+                return;
+            }
 
             await Clients.Caller.SendAsync("ActionResult",
                 new { type = "DrawCards", cards = result.DrawnCards });
@@ -84,7 +166,11 @@ namespace Licență_sper.Hubs
         public async Task DrawBlindCards()
         {
             var result = _game.DrawBlindCards(Context.ConnectionId);
-            if (result == null) { await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return; }
+            if (result == null)
+            {
+                await Clients.Caller.SendAsync("Error", "Nu poți trage din pachet acum (rândul tău sau altă acțiune activă).");
+                return;
+            }
 
             await Clients.Caller.SendAsync("ActionResult",
                 new { type = "DrawCards", cards = result.DrawnCards });
@@ -94,7 +180,11 @@ namespace Licență_sper.Hubs
         public async Task ClaimRoute(string routeId, string color, int useColor, int useJoker)
         {
             var result = _game.ClaimRoute(Context.ConnectionId, routeId, color, useColor, useJoker);
-            if (result == null) { await Clients.Caller.SendAsync("Error", "Nu poți revendica această rută."); return; }
+            if (result == null)
+            {
+                await Clients.Caller.SendAsync("Error", "Nu poți revendica această rută acum.");
+                return;
+            }
 
             await Clients.Caller.SendAsync("ActionResult", new { type = "ClaimRoute", routeId, color });
             await BroadcastGameState(result.Game);
@@ -104,7 +194,11 @@ namespace Licență_sper.Hubs
         public async Task DrawRouteCards()
         {
             var result = _game.DrawRouteCards(Context.ConnectionId);
-            if (result == null) { await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return; }
+            if (result == null)
+            {
+                await Clients.Caller.SendAsync("Error", "Nu poți trage rute acum (nu e rândul tău sau ai deja o acțiune în curs).");
+                return;
+            }
 
             await Clients.Caller.SendAsync("ActionResult", new
             {
@@ -116,7 +210,11 @@ namespace Licență_sper.Hubs
         public async Task ConfirmRoutes(List<string> keptRouteIds)
         {
             var game = _game.ConfirmRoutes(Context.ConnectionId, keptRouteIds);
-            if (game == null) return;
+            if (game == null)
+            {
+                await Clients.Caller.SendAsync("Error", "Nu poți confirma rutele (minim 1 păstrată, sau nu e rândul tău).");
+                return;
+            }
             await AdvanceTurn(game);
         }
 
@@ -129,6 +227,7 @@ namespace Licență_sper.Hubs
 
         public override async Task OnDisconnectedAsync(Exception? exception)
         {
+            _game.LeaveActiveGame(Context.ConnectionId);
             var lobby = _game.RemovePlayer(Context.ConnectionId);
             if (lobby != null && lobby.Players.Count > 0)
                 await BroadcastLobbyState(lobby);
@@ -149,7 +248,10 @@ namespace Licență_sper.Hubs
                     color = p.Color,
                     isReady = p.IsReady
                 }),
-                timeLeft = lobby.TimeLeftSeconds
+                timeLeft = lobby.TimeLeftSeconds,
+                joinCode = lobby.JoinCode,
+                isPublic = lobby.JoinCode == null,
+                vipConnectionId = lobby.VipConnectionId
             });
         }
 
@@ -174,11 +276,20 @@ namespace Licență_sper.Hubs
             });
         }
 
-        private async Task StartGame(Lobby lobby)
+        private async Task<bool> StartGame(Lobby lobby)
         {
+            var (game, kicked) = _game.CreateGame(lobby);
+            if (game == null)
+                return false;
+
             _game.MarkLobbyStarted(lobby.Id);
 
-            var game = _game.CreateGame(lobby);
+            foreach (var cid in kicked)
+            {
+                await Groups.RemoveFromGroupAsync(cid, lobby.Id);
+                await _hubContext.Clients.Client(cid).SendAsync("RemovedFromLobby",
+                    new { reason = "Nu erai gata (Ready) la startul meciului." });
+            }
 
             await _hubContext.Clients.Group(lobby.Id).SendAsync("GameStarting");
 
@@ -191,12 +302,15 @@ namespace Licență_sper.Hubs
                     timeSeconds = 120
                 });
             }
+
+            return true;
         }
 
         private async Task BeginTurnPhase(GameState game)
         {
             await BroadcastGameState(game);
             await NotifyCurrentPlayer(game);
+            _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId);
         }
 
         private async Task AdvanceTurn(GameState game)
@@ -210,6 +324,7 @@ namespace Licență_sper.Hubs
                 return;
             }
 
+            _game.CleanupIncompleteForLeavingTurn(game);
             game.AdvanceTurn();
             await BroadcastGameState(game);
             await NotifyCurrentPlayer(game);
@@ -222,26 +337,32 @@ namespace Licență_sper.Hubs
             if (current == null) return;
 
             await _hubContext.Clients.Client(current.ConnectionId)
-                .SendAsync("YourTurn", new { timeSeconds = 120 });
+                .SendAsync("YourTurn", new { timeSeconds = TurnDurationSeconds });
 
             await _hubContext.Clients.GroupExcept(game.LobbyId, current.ConnectionId)
                 .SendAsync("TurnChanged", new
                 {
                     currentPlayerId = current.ConnectionId,
                     currentPlayerName = current.Username,
-                    timeSeconds = 120
+                    timeSeconds = TurnDurationSeconds
                 });
         }
 
         private async Task EndGame(GameState game)
         {
+            var lobbyId = game.LobbyId;
             var rankings = game.Players
                 .OrderByDescending(p => p.Score)
                 .Select(p => new { username = p.Username, score = p.Score, color = p.Color })
                 .ToList();
 
-            await _hubContext.Clients.Group(game.LobbyId).SendAsync("GameOver", new { rankings });
-            _game.RemoveGame(game.LobbyId);
+            await _hubContext.Clients.Group(lobbyId).SendAsync("GameOver", new { rankings });
+
+            foreach (var p in game.Players)
+                await Groups.RemoveFromGroupAsync(p.ConnectionId, lobbyId);
+
+            _game.RemoveGame(lobbyId);
+            _game.DisbandLobbyAfterMatch(lobbyId);
         }
 
         // ── Background timers ────────────────────────────────────────────────
@@ -268,9 +389,13 @@ namespace Licență_sper.Hubs
             var finalLobby = _game.GetLobby(lobbyId);
             if (finalLobby == null || finalLobby.GameStarted) return;
 
-            if (finalLobby.Players.Count >= 2)
+            if (finalLobby.Players.Count(p => p.IsReady) >= 2)
             {
-                await StartGame(finalLobby);
+                if (!await StartGame(finalLobby))
+                {
+                    finalLobby.TimeLeftSeconds = 180;
+                    _ = RunLobbyTimer(lobbyId);
+                }
             }
             else
             {
@@ -281,7 +406,7 @@ namespace Licență_sper.Hubs
 
         private async Task RunTurnTimeout(GameState game, string? expectedPlayerId)
         {
-            await Task.Delay(TimeSpan.FromMinutes(2));
+            await Task.Delay(TimeSpan.FromSeconds(TurnDurationSeconds));
             if (game.CurrentPlayer?.ConnectionId == expectedPlayerId)
                 await AdvanceTurn(game);
         }
