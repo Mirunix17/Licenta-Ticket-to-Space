@@ -564,6 +564,8 @@
         grid-template-columns: 200px 1fr 200px;
         overflow: hidden;
         min-height: 0;
+        /* Cărți identice: mână, bank, deck-uri (lățime fixă în coloana 200px) */
+        --unified-card-tile: 152px;
     }
 
     /* ── SHARED SIDE PANEL ── */
@@ -680,7 +682,9 @@
     }
 
         .my-card-slot .card-row-ls {
-            flex: 1;
+            flex: 0 0 var(--unified-card-tile);
+            width: var(--unified-card-tile);
+            max-width: calc(100% - 26px);
             min-width: 0;
         }
 
@@ -705,7 +709,13 @@
         flex-direction: column;
         gap: 4px;
         width: 100%;
+        align-items: center;
     }
+
+        .bank-color-list .card-row-ls {
+            width: var(--unified-card-tile);
+            max-width: 100%;
+        }
 
         .bank-color-list .card-row-ls:hover {
             transform: translateX(-4px) scale(1.04);
@@ -723,7 +733,10 @@
     }
 
         .deck-single .card-row-ls {
-            width: 100%;
+            width: var(--unified-card-tile);
+            max-width: 100%;
+            margin-left: auto;
+            margin-right: auto;
             cursor: default;
             border-color: rgba(255,214,107,0.35);
             background: transparent;
@@ -2058,22 +2071,20 @@
             if(data.type === 'DrawCards' && data.cards){
                 if(isMultiplayer && data.cards.length === 2){
                     var drawn = data.cards.slice();
-                    showBlindDrawReveal(drawn, function(){
-                        var de = document.getElementById('cardDeckDraw');
-                        function flyNext(i){
-                            if(i >= drawn.length){
-                                showToast('🃏 Tras: ' + drawn.join(', '));
-                                return;
-                            }
-                            var cn = drawn[i];
-                            flyCard(de, cn, function(){
-                                counts[cn] = (counts[cn] || 0) + 1;
-                                updateHandUI();
-                                setTimeout(function(){ flyNext(i + 1); }, 300);
-                            });
+                    var de = document.getElementById('cardDeckDraw');
+                    function flyNext(i){
+                        if(i >= drawn.length){
+                            showToast('🃏 Tras: ' + drawn.join(', '));
+                            return;
                         }
-                        flyNext(0);
-                    });
+                        var cn = drawn[i];
+                        flyCard(de, cn, function(){
+                            counts[cn] = (counts[cn] || 0) + 1;
+                            updateHandUI();
+                            setTimeout(function(){ flyNext(i + 1); }, 300);
+                        });
+                    }
+                    flyNext(0);
                 } else {
                     data.cards.forEach(function(c){ counts[c] = (counts[c] || 0) + 1; });
                     updateHandUI();
@@ -2300,21 +2311,23 @@
         }
 
         function flyCard(srcEl, cardName, onComplete){
-            var sr = srcEl.getBoundingClientRect();
+            var srcInner = (srcEl && srcEl.querySelector) ? (srcEl.querySelector('.card-row-ls') || srcEl) : srcEl;
+            var sr = srcInner.getBoundingClientRect();
             var tSlot = null;
             document.querySelectorAll('#myCards .my-card-slot').forEach(function(s){
                 var i = s.querySelector('img');
                 if(i && i.alt === cardName) tSlot = s;
             });
-            var tr = tSlot ? tSlot.getBoundingClientRect() : {left: window.innerWidth/2, top: window.innerHeight-100, width: 54};
+            var tWrap = tSlot ? tSlot.querySelector('.card-row-ls') : null;
+            var tr = tWrap ? tWrap.getBoundingClientRect() : {left: window.innerWidth/2, top: window.innerHeight-100, width: 54, height: 40};
             var f = document.createElement('img');
             f.src = '/images/cards/' + cardName + '.png';
-            f.style.cssText = 'position:fixed;left:'+sr.left+'px;top:'+sr.top+'px;width:'+sr.width+'px;height:'+sr.height+'px;border-radius:8px;z-index:999;pointer-events:none;object-fit:cover;transition:left 0.5s cubic-bezier(0.25,0.46,0.45,0.94),top 0.5s cubic-bezier(0.25,0.46,0.45,0.94),transform 0.5s,opacity 0.5s;box-shadow:0 0 30px rgba(63,224,255,0.6);';
+            f.style.cssText = 'position:fixed;left:'+sr.left+'px;top:'+sr.top+'px;width:'+sr.width+'px;height:'+sr.height+'px;border-radius:8px;z-index:999;pointer-events:none;object-fit:contain;transition:left 0.5s cubic-bezier(0.25,0.46,0.45,0.94),top 0.5s cubic-bezier(0.25,0.46,0.45,0.94),transform 0.5s,opacity 0.5s;box-shadow:0 0 30px rgba(63,224,255,0.6);';
             document.body.appendChild(f);
             requestAnimationFrame(function(){ requestAnimationFrame(function(){
                 f.style.left = (tr.left + tr.width/2 - sr.width/2) + 'px';
                 f.style.top  = tr.top + 'px';
-                f.style.transform = 'scale(1.2)';
+                f.style.transform = 'none';
             }); });
             setTimeout(function(){
                 f.style.opacity = '0';
@@ -2338,9 +2351,11 @@
                 if(i && i.alt === cardName) tSlot = s;
             });
             if(!tSlot){ if(onComplete) onComplete(); return; }
-            var sr = tSlot.getBoundingClientRect();
-            var tw = Math.max(sr.width, 44);
-            var th = Math.max(sr.height, 33);
+            var wrap = tSlot.querySelector('.card-row-ls');
+            if(!wrap){ if(onComplete) onComplete(); return; }
+            var sr = wrap.getBoundingClientRect();
+            var tw = sr.width;
+            var th = sr.height;
             var tr = getDiscardPileCenter();
 
             var f = document.createElement('img');
@@ -2357,7 +2372,7 @@
             requestAnimationFrame(function(){ requestAnimationFrame(function(){
                 f.style.left = tx + 'px';
                 f.style.top  = ty + 'px';
-                f.style.transform = 'scale(0.38) rotate(-10deg)';
+                f.style.transform = 'rotate(-6deg)';
             }); });
 
             setTimeout(function(){
@@ -2367,37 +2382,6 @@
                     if(onComplete) onComplete();
                 }, 220);
             }, 640);
-        }
-
-        /** Tragere oarbă: arată culorile 1s în centru, apoi apelează thenFn (fără a modifica încă counts). */
-        function showBlindDrawReveal(cardNames, thenFn){
-            var ov = document.createElement('div');
-            ov.className = 'draw-reveal-overlay';
-            ov.style.cssText = 'position:fixed;inset:0;z-index:1150;background:rgba(5,7,26,0.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;pointer-events:auto;';
-            var title = document.createElement('div');
-            title.textContent = '🃏 Cărți trase';
-            title.style.cssText = 'color:#3fe0ff;font-family:Orbitron,sans-serif;font-size:clamp(0.75rem,2.5vw,1rem);letter-spacing:3px;text-transform:uppercase;';
-            var row = document.createElement('div');
-            row.style.cssText = 'display:flex;gap:clamp(12px,4vw,32px);justify-content:center;align-items:center;flex-wrap:wrap;';
-            cardNames.forEach(function(cn){
-                var im = document.createElement('img');
-                im.src = '/images/cards/' + cn + '.png';
-                im.alt = cn;
-                im.style.cssText = 'width:min(42vw,220px);aspect-ratio:4/3;object-fit:contain;border-radius:12px;'
-                    + 'box-shadow:0 0 48px rgba(63,224,255,0.35),0 12px 40px rgba(0,0,0,0.5);border:1px solid rgba(63,224,255,0.25);';
-                row.appendChild(im);
-            });
-            ov.appendChild(title);
-            ov.appendChild(row);
-            document.body.appendChild(ov);
-            setTimeout(function(){
-                ov.style.transition = 'opacity 0.28s ease';
-                ov.style.opacity = '0';
-                setTimeout(function(){
-                    if(ov.parentNode) document.body.removeChild(ov);
-                    if(thenFn) thenFn();
-                }, 280);
-            }, 1000);
         }
         function pickBankCard(idx){
             var bc = document.getElementById('bankCard'+idx);
@@ -2413,14 +2397,12 @@
             var c1 = allCards[Math.floor(Math.random()*allCards.length)];
             var c2 = allCards[Math.floor(Math.random()*allCards.length)];
             var de = document.getElementById('cardDeckDraw');
-            showBlindDrawReveal([c1, c2], function(){
-                flyCard(de, c1, function(){
-                    counts[c1]++;
-                    updateHandUI();
-                    setTimeout(function(){
-                        flyCard(de, c2, function(){ counts[c2]++; updateHandUI(); });
-                    }, 320);
-                });
+            flyCard(de, c1, function(){
+                counts[c1]++;
+                updateHandUI();
+                setTimeout(function(){
+                    flyCard(de, c2, function(){ counts[c2]++; updateHandUI(); });
+                }, 320);
             });
         }
 
