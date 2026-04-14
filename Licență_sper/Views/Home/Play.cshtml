@@ -21,17 +21,61 @@
     </div>
 </div>
 
+<!-- Multiplayer: choose how to join -->
+<div id="mpMenuModal" class="mission-modal-overlay" style="display:none;">
+    <div class="mission-modal-card" style="max-width:520px;">
+        <h1 class="mission-title">👥 Multiplayer</h1>
+        <p class="mission-subtitle" style="margin-bottom:1rem;">Alege cum vrei să intri în lobby.</p>
+        <div class="mp-mode-grid">
+            <button type="button" class="btn-mission mp-mode-btn" onclick="mpCreateLobby()">
+                <span class="btn-mission-icon">🛰️</span>
+                <span class="btn-mission-label">Creează lobby</span>
+                <span class="btn-mission-desc">Cod unic · tu ești VIP · Start când vrei (min. 2 jucători)</span>
+            </button>
+            <div class="mp-friends-row">
+                <label class="mp-friends-label" for="mpFriendsCodeInput">Joacă cu prietenii</label>
+                <div class="mp-friends-input-row">
+                    <input type="text" id="mpFriendsCodeInput" class="mp-code-input" maxlength="8" autocomplete="off" placeholder="Cod (6 caractere)" />
+                    <button type="button" class="btn-mission" style="min-width:120px;padding:0.65rem 1rem;" onclick="mpJoinWithCode()">
+                        <span class="btn-mission-label">Intră</span>
+                    </button>
+                </div>
+            </div>
+            <button type="button" class="btn-mission mp-mode-btn" onclick="mpJoinRandom()">
+                <span class="btn-mission-icon">🎲</span>
+                <span class="btn-mission-label">Join random</span>
+                <span class="btn-mission-desc">Lobby public, fără cod · primul intrat = VIP</span>
+            </button>
+        </div>
+        <div class="mission-buttons" style="justify-content:center;margin-top:1.25rem;">
+            <button type="button" class="btn-mission" onclick="mpBackToMission()">
+                <span class="btn-mission-icon">↩</span>
+                <span class="btn-mission-label">Înapoi</span>
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- Lobby Modal -->
 <div id="lobbyModal" class="mission-modal-overlay" style="display:none;">
     <div class="mission-modal-card" style="max-width:560px;">
         <h1 class="mission-title">👥 Space Lobby</h1>
+        <div id="lobbyCodeBanner" class="lobby-code-banner" style="display:none;">
+            <span class="lobby-code-label">Cod lobby</span>
+            <span id="lobbyCodeText" class="lobby-code-text"></span>
+            <button type="button" class="lobby-code-copy" id="copyLobbyCodeBtn" onclick="copyLobbyCode()" title="Copiază">📋</button>
+        </div>
         <div class="lobby-timer-wrap">
             <div class="lobby-timer-label">Game starts in</div>
             <div class="lobby-timer" id="lobbyTimer">3:00</div>
         </div>
         <div class="lobby-players-list" id="lobbyPlayersList"></div>
         <div class="lobby-status" id="lobbyStatus">Waiting for commanders...</div>
-        <div class="mission-buttons" style="justify-content:center;margin-top:1rem;">
+        <div class="mission-buttons" style="justify-content:center;margin-top:1rem;flex-wrap:wrap;gap:0.5rem;">
+            <button type="button" class="btn-mission btn-host" id="hostStartBtn" onclick="hostStartGame()" style="min-width:200px;display:none;">
+                <span class="btn-mission-icon">▶</span>
+                <span class="btn-mission-label" id="hostStartLabel">Start game (primul intrat)</span>
+            </button>
             <button class="btn-mission btn-ready" id="readyBtn" onclick="toggleReady()" style="min-width:180px;">
                 <span class="btn-mission-icon" id="readyBtnIcon">✅</span>
                 <span class="btn-mission-label" id="readyBtnLabel">Ready</span>
@@ -207,8 +251,8 @@
 
             <div class="side-divider"></div>
 
-            <!-- Card deck: Cards pile (display only) -->
-            <div class="deck-single no-click">
+            <!-- Card deck: Cards pile (display only) — țintă vizuală pentru discard -->
+            <div class="deck-single no-click" id="discardPileDisplay">
                 <div class="card-row-ls deck-card-wrap">
                     <img class="deck-img layer3" src="/images/cards/backcard.png" />
                     <img class="deck-img layer2" src="/images/cards/backcard.png" />
@@ -387,15 +431,21 @@
 
     .cards-row {
         display: flex;
-        gap: 3px;
-        align-items: flex-end;
+        gap: 4px;
+        align-items: center;
+        justify-content: center;
     }
 
+    /* Cărți pe orizontală (landscape), ca în design — încadrare în casetă */
     .card-back-img {
-        width: 24px;
-        height: 36px;
-        border-radius: 3px;
-        object-fit: cover;
+        width: 40px;
+        aspect-ratio: 4 / 3;
+        height: auto;
+        border-radius: 4px;
+        object-fit: contain;
+        object-position: center;
+        background: rgba(5, 7, 26, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.12);
         flex-shrink: 0;
     }
 
@@ -590,14 +640,20 @@
         transition: transform 0.18s, box-shadow 0.18s;
     }
 
+        /* Doar cărțile din mână + bank (nu deck-urile) */
+        .side-color-list .card-row-ls,
+        .bank-color-list .card-row-ls {
+            border-color: rgba(255,255,255,0.22);
+            background: radial-gradient(ellipse at center, rgba(45, 20, 80, 0.35) 0%, rgba(5, 7, 26, 0.98) 100%);
+        }
+
         .card-row-ls img.card-ls {
             position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 75%;
-            height: 133.33%;
-            transform: translate(-50%, -50%) rotate(-90deg);
-            object-fit: cover;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            object-position: center;
             border: none;
             box-shadow: none;
             border-radius: 0;
@@ -670,6 +726,7 @@
             width: 100%;
             cursor: default;
             border-color: rgba(255,214,107,0.35);
+            background: transparent;
         }
 
         .deck-single.no-click .card-row-ls {
@@ -1191,6 +1248,106 @@
         letter-spacing: 1px;
     }
 
+    .lobby-code-banner {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 0 0 12px;
+        padding: 10px 14px;
+        background: rgba(255,214,107,0.08);
+        border: 1px solid rgba(255,214,107,0.35);
+        border-radius: 12px;
+    }
+
+    .lobby-code-label {
+        font-size: 0.6rem;
+        font-family: 'Orbitron',sans-serif;
+        color: rgba(255,214,107,0.85);
+        text-transform: uppercase;
+        letter-spacing: 2px;
+    }
+
+    .lobby-code-text {
+        font-family: 'Orbitron',monospace;
+        font-size: 1.35rem;
+        letter-spacing: 6px;
+        color: #ffd66b;
+    }
+
+    .lobby-code-copy {
+        background: rgba(255,255,255,0.08);
+        border: 1px solid rgba(255,255,255,0.15);
+        border-radius: 8px;
+        padding: 4px 10px;
+        cursor: pointer;
+        color: #fff;
+    }
+
+    .lobby-vip-tag {
+        font-size: 0.55rem;
+        font-family: 'Orbitron',sans-serif;
+        color: #ffd66b;
+        border: 1px solid rgba(255,214,107,0.4);
+        border-radius: 6px;
+        padding: 1px 6px;
+        margin-right: 4px;
+    }
+
+    .mp-mode-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        width: 100%;
+    }
+
+    .mp-mode-btn .btn-mission-desc {
+        font-size: 0.65rem;
+    }
+
+    .mp-friends-row {
+        background: rgba(63,224,255,0.06);
+        border: 1px solid rgba(63,224,255,0.18);
+        border-radius: 14px;
+        padding: 12px 14px;
+    }
+
+    .mp-friends-label {
+        display: block;
+        font-size: 0.65rem;
+        font-family: 'Orbitron',sans-serif;
+        color: rgba(255,255,255,0.65);
+        letter-spacing: 1px;
+        margin-bottom: 8px;
+    }
+
+    .mp-friends-input-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .mp-code-input {
+        flex: 1;
+        min-width: 160px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(63,224,255,0.35);
+        background: rgba(0,0,0,0.35);
+        color: #e8f4ff;
+        font-family: 'Orbitron',monospace;
+        font-size: 0.95rem;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+    }
+
+    .btn-host {
+        border-color: rgba(255,214,107,0.45) !important;
+        background: rgba(255,214,107,0.1) !important;
+    }
+
     .btn-ready.is-ready {
         border-color: rgba(0,200,100,0.6) !important;
         background: rgba(0,200,100,0.15) !important;
@@ -1368,11 +1525,14 @@
         }
 
         function exitGame(){
+            mpPendingDiscard = null;
             if(isMultiplayer && hubConnection){
+                clearMpReconnectHints();
                 hubConnection.invoke('LeaveLobby').catch(function(){});
             }
             document.getElementById('gameBoard').style.display='none';
             document.getElementById('missionModal').style.display='flex';
+            document.getElementById('mpMenuModal').style.display='none';
             cancelClaim();
             isMultiplayer = false;
             myIsReady = false;
@@ -1413,6 +1573,27 @@
         var isMyTurn        = false;
         var lobbyTimerInterval = null;
         var turnTimerInterval  = null;
+        var lastLobbyMeta   = { joinCode: null, isPublic: false, vipConnectionId: '', timeLeft: 180 };
+        var mpPendingDiscard = null;
+
+        function clearMpReconnectHints(){
+            try{
+                sessionStorage.removeItem('mpJoinCode');
+                sessionStorage.removeItem('mpWasPublic');
+            }catch(e){}
+        }
+
+        function saveMpReconnectHints(joinCode, isPublic){
+            try{
+                if(joinCode){
+                    sessionStorage.setItem('mpJoinCode', joinCode);
+                    sessionStorage.removeItem('mpWasPublic');
+                } else if(isPublic){
+                    sessionStorage.setItem('mpWasPublic', '1');
+                    sessionStorage.removeItem('mpJoinCode');
+                }
+            }catch(e){}
+        }
 
         // myUsername este injectat din Razor (User.Identity.Name) sus în pagină
 
@@ -1422,48 +1603,111 @@
                 window.location.href = '/Identity/Account/Login?ReturnUrl=' + encodeURIComponent(window.location.pathname + window.location.search);
                 return;
             }
-            document.getElementById('missionModal').style.display = 'none';
-            document.getElementById('lobbyModal').style.display   = 'flex';
-            connectAndJoin();
+            document.getElementById('missionModal').style.display  = 'none';
+            document.getElementById('mpMenuModal').style.display    = 'flex';
         }
 
-        function connectAndJoin(){
-            if(!hubConnection){
-                hubConnection = new signalR.HubConnectionBuilder()
-                    .withUrl('/gameHub')
-                    .withAutomaticReconnect()
-                    .build();
+        function mpBackToMission(){
+            document.getElementById('mpMenuModal').style.display   = 'none';
+            document.getElementById('missionModal').style.display    = 'flex';
+        }
 
-                hubConnection.on('LobbyUpdated',       onLobbyUpdated);
-                hubConnection.on('GameStarting',       onGameStarting);
-                hubConnection.on('RouteSelectionPhase',onRouteSelectionPhase);
-                hubConnection.on('GameState',          onGameState);
-                hubConnection.on('YourTurn',           onYourTurn);
-                hubConnection.on('TurnChanged',        onTurnChanged);
-                hubConnection.on('ActionResult',       onActionResult);
-                hubConnection.on('GameOver',           onGameOver);
-                hubConnection.on('Error', function(msg){ showToast('⚠️ ' + msg); });
+        function initHubIfNeeded(){
+            if(hubConnection) return;
+            hubConnection = new signalR.HubConnectionBuilder()
+                .withUrl('/gameHub')
+                .withAutomaticReconnect()
+                .build();
 
-                hubConnection.onreconnected(function(){
-                    hubConnection.invoke('JoinLobby');
+            hubConnection.on('LobbyUpdated',       onLobbyUpdated);
+            hubConnection.on('GameStarting',       onGameStarting);
+            hubConnection.on('RouteSelectionPhase',onRouteSelectionPhase);
+            hubConnection.on('GameState',          onGameState);
+            hubConnection.on('YourTurn',           onYourTurn);
+            hubConnection.on('TurnChanged',        onTurnChanged);
+            hubConnection.on('ActionResult',       onActionResult);
+            hubConnection.on('GameOver',           onGameOver);
+            hubConnection.on('Error', function(msg){ mpPendingDiscard = null; showToast('⚠️ ' + msg); });
+            hubConnection.on('RemovedFromLobby', function(data){
+                var r = (data && data.reason) ? data.reason : 'Ai fost scos din lobby.';
+                showToast('⚠️ ' + r);
+                document.getElementById('lobbyModal').style.display   = 'none';
+                document.getElementById('gameBoard').style.display     = 'none';
+                document.getElementById('mpMenuModal').style.display  = 'none';
+                document.getElementById('missionModal').style.display  = 'flex';
+                clearMpReconnectHints();
+                myIsReady = false;
+                document.getElementById('hostStartBtn').style.display = 'none';
+            });
+
+            hubConnection.onreconnected(function(){
+                var jc = sessionStorage.getItem('mpJoinCode');
+                if(jc){
+                    hubConnection.invoke('JoinLobbyByCode', jc).catch(function(){});
+                } else if(sessionStorage.getItem('mpWasPublic') === '1'){
+                    hubConnection.invoke('JoinRandomPublicLobby').catch(function(){});
+                }
+            });
+        }
+
+        function ensureHubConnected(){
+            initHubIfNeeded();
+            if(hubConnection.state === signalR.HubConnectionState.Connected)
+                return Promise.resolve();
+            return hubConnection.start().then(function(){ isMultiplayer = true; });
+        }
+
+        function handleHubConnectError(err){
+            console.error(err);
+            var msg = (err && err.message) ? String(err.message) : '';
+            if(msg.indexOf('401') >= 0 || msg.indexOf('Unauthorized') >= 0){
+                showToast('🔐 Sesiune expirată sau neautentificat. Redirecționare la login…');
+                window.location.href = '/Identity/Account/Login?ReturnUrl=' + encodeURIComponent(window.location.pathname + window.location.search);
+            } else {
+                showToast('❌ Nu mă pot conecta la serverul multiplayer.');
+            }
+            document.getElementById('lobbyModal').style.display   = 'none';
+            document.getElementById('mpMenuModal').style.display  = 'none';
+            document.getElementById('missionModal').style.display = 'flex';
+        }
+
+        function mpCreateLobby(){
+            ensureHubConnected().then(function(){
+                return hubConnection.invoke('CreatePrivateLobby');
+            }).catch(handleHubConnectError);
+        }
+
+        function mpJoinWithCode(){
+            var raw = document.getElementById('mpFriendsCodeInput').value || '';
+            var norm = raw.replace(/[^a-zA-Z0-9]/g,'').toUpperCase();
+            if(norm.length < 6){
+                showToast('Introdu un cod de 6 caractere.');
+                return;
+            }
+            ensureHubConnected().then(function(){
+                return hubConnection.invoke('JoinLobbyByCode', norm);
+            }).catch(handleHubConnectError);
+        }
+
+        function mpJoinRandom(){
+            ensureHubConnected().then(function(){
+                return hubConnection.invoke('JoinRandomPublicLobby');
+            }).catch(handleHubConnectError);
+        }
+
+        function hostStartGame(){
+            if(!hubConnection) return;
+            hubConnection.invoke('HostStartGame').catch(function(){});
+        }
+
+        function copyLobbyCode(){
+            var t = document.getElementById('lobbyCodeText').textContent.replace(/\s/g,'');
+            if(!t) return;
+            if(navigator.clipboard && navigator.clipboard.writeText){
+                navigator.clipboard.writeText(t).then(function(){
+                    showToast('📋 Cod copiat!');
                 });
             }
-
-            hubConnection.start().then(function(){
-                isMultiplayer = true;
-                hubConnection.invoke('JoinLobby'); // server ia username din Identity
-            }).catch(function(err){
-                console.error(err);
-                var msg = (err && err.message) ? String(err.message) : '';
-                if(msg.indexOf('401') >= 0 || msg.indexOf('Unauthorized') >= 0){
-                    showToast('🔐 Sesiune expirată sau neautentificat. Redirecționare la login…');
-                    window.location.href = '/Identity/Account/Login?ReturnUrl=' + encodeURIComponent(window.location.pathname + window.location.search);
-                } else {
-                    showToast('❌ Nu mă pot conecta la serverul multiplayer.');
-                }
-                document.getElementById('lobbyModal').style.display = 'none';
-                document.getElementById('missionModal').style.display = 'flex';
-            });
         }
 
         function toggleReady(){
@@ -1484,44 +1728,75 @@
         }
 
         function leaveLobby(){
+            clearMpReconnectHints();
             if(hubConnection) hubConnection.invoke('LeaveLobby').catch(function(){});
             document.getElementById('lobbyModal').style.display   = 'none';
+            document.getElementById('mpMenuModal').style.display  = 'none';
             document.getElementById('missionModal').style.display = 'flex';
             isMultiplayer = false;
             myIsReady     = false;
+            document.getElementById('hostStartBtn').style.display = 'none';
             stopLobbyTimer();
         }
 
         // ── Lobby events ────────────────────────────────────────
 
         function onLobbyUpdated(data){
-            // data: { players:[{id,username,color,isReady}], timeLeft:seconds }
-            renderLobbyPlayers(data.players);
+            document.getElementById('lobbyModal').style.display    = 'flex';
+            document.getElementById('mpMenuModal').style.display    = 'none';
+
+            lastLobbyMeta = {
+                joinCode: data.joinCode || null,
+                isPublic: !!data.isPublic,
+                vipConnectionId: data.vipConnectionId || '',
+                timeLeft: data.timeLeft != null ? data.timeLeft : 180
+            };
+            saveMpReconnectHints(lastLobbyMeta.joinCode, lastLobbyMeta.isPublic);
+
+            var banner = document.getElementById('lobbyCodeBanner');
+            var codeEl = document.getElementById('lobbyCodeText');
+            if(data.joinCode){
+                banner.style.display = 'flex';
+                codeEl.textContent = data.joinCode;
+            } else {
+                banner.style.display = 'none';
+                codeEl.textContent = '';
+            }
+
+            renderLobbyPlayers(data.players, data.vipConnectionId);
             updateLobbyTimer(data.timeLeft);
 
             var me = data.players.find(function(p){ return p.username === myUsername; });
             if(me){ myPlayerId = me.id; myPlayerColor = me.color; }
 
+            var hostBtn = document.getElementById('hostStartBtn');
+            var canHost = (data.vipConnectionId === myPlayerId) && data.players.length >= 2 && (data.timeLeft > 0);
+            hostBtn.style.display = canHost ? 'inline-flex' : 'none';
+
             var readyCount = data.players.filter(function(p){ return p.isReady; }).length;
+            var pub = data.isPublic ? ' · lobby public' : ' · lobby cu cod';
             document.getElementById('lobbyStatus').textContent =
-                readyCount + '/' + data.players.length + ' ready  ·  ' + data.players.length + '/5 players';
+                readyCount + '/' + data.players.length + ' gata  ·  ' + data.players.length + '/5 jucători' + pub;
         }
 
-        function renderLobbyPlayers(players){
+        function renderLobbyPlayers(players, vipConnectionId){
+            vipConnectionId = vipConnectionId || '';
             var list = document.getElementById('lobbyPlayersList');
             list.innerHTML = '';
             players.forEach(function(p){
                 var isMe = p.username === myUsername;
                 var row  = document.createElement('div');
                 row.className = 'lobby-player-row' + (p.isReady ? ' is-ready' : '');
+                var vipTag = (p.id === vipConnectionId) ? '<span class="lobby-vip-tag">VIP</span>' : '';
                 row.innerHTML =
                     '<div class="lobby-player-dot" style="background:' + p.color + '"></div>' +
                     '<div class="lobby-player-name">' +
+                        vipTag +
                         (isMe ? '<span class="lobby-player-me-tag">YOU</span>' : '') +
                         escHtml(p.username) +
                     '</div>' +
                     '<div class="lobby-player-ready-badge' + (p.isReady ? '' : ' waiting') + '">' +
-                        (p.isReady ? '✓ Ready' : 'Waiting') +
+                        (p.isReady ? '✓ Ready' : 'Aștept…') +
                     '</div>';
                 list.appendChild(row);
             });
@@ -1781,9 +2056,29 @@
 
         function onActionResult(data){
             if(data.type === 'DrawCards' && data.cards){
-                data.cards.forEach(function(c){ counts[c] = (counts[c] || 0) + 1; });
-                updateHandUI();
-                showToast('🃏 Tras: ' + data.cards.join(', '));
+                if(isMultiplayer && data.cards.length === 2){
+                    var drawn = data.cards.slice();
+                    showBlindDrawReveal(drawn, function(){
+                        var de = document.getElementById('cardDeckDraw');
+                        function flyNext(i){
+                            if(i >= drawn.length){
+                                showToast('🃏 Tras: ' + drawn.join(', '));
+                                return;
+                            }
+                            var cn = drawn[i];
+                            flyCard(de, cn, function(){
+                                counts[cn] = (counts[cn] || 0) + 1;
+                                updateHandUI();
+                                setTimeout(function(){ flyNext(i + 1); }, 300);
+                            });
+                        }
+                        flyNext(0);
+                    });
+                } else {
+                    data.cards.forEach(function(c){ counts[c] = (counts[c] || 0) + 1; });
+                    updateHandUI();
+                    showToast('🃏 Tras: ' + data.cards.join(', '));
+                }
             }
             else if(data.type === 'ClaimRoute' && data.routeId){
                 var route = ROUTES.find(function(r){ return r.id === data.routeId; });
@@ -1795,6 +2090,22 @@
                     updateHandUI();
                     renderRoutes();
                     showToast('✓ ' + route.from + ' → ' + route.to + ' revendicată! +' + pts + ' pts');
+                    if(mpPendingDiscard && mpPendingDiscard.length){
+                        var seq = mpPendingDiscard;
+                        mpPendingDiscard = null;
+                        function discardNext(i){
+                            if(i >= seq.length) return;
+                            var c = seq[i];
+                            flyCardToDiscard(c, function(){
+                                counts[c] = Math.max(0, (counts[c]||0) - 1);
+                                updateHandUI();
+                                setTimeout(function(){ discardNext(i + 1); }, 130);
+                            });
+                        }
+                        discardNext(0);
+                    }
+                } else {
+                    mpPendingDiscard = null;
                 }
             }
             else if(data.type === 'DrawRoutes' && data.routes){
@@ -1875,9 +2186,6 @@
         function mpDrawBlind(){
             if(!isMyTurn){ showToast('Nu e rândul tău!'); return; }
             hubConnection.invoke('DrawBlindCards');
-            var de = document.getElementById('cardDeckDraw');
-            flyCard(de, 'backcard', function(){});
-            flyCard(de, 'backcard', function(){});
         }
 
         function mpDrawRoutes(){
@@ -1913,6 +2221,9 @@
             if(myPieces < n){ showToast('Not enough pieces! (' + myPieces + ' left)'); cancelClaim(); return; }
 
             if(isMultiplayer){
+                mpPendingDiscard = [];
+                for(var pi = 0; pi < useColor; pi++) mpPendingDiscard.push(color);
+                for(var pj = 0; pj < useJoker; pj++) mpPendingDiscard.push('joker');
                 if(useJoker > 0){
                     document.getElementById('jokerMsg').textContent =
                         'Ai nevoie de ' + useJoker + ' Joker(s) în plus față de ' + useColor + ' × ' + color + '. Folosești?';
@@ -1923,6 +2234,7 @@
                             cancelClaim();
                             hubConnection.invoke('ClaimRoute', route.id, color, useColor, useJoker);
                         } else {
+                            mpPendingDiscard = null;
                             showToast('Nu ai suficiente cărți ' + color + ' fără jokers!');
                             cancelClaim();
                         }
@@ -2010,8 +2322,16 @@
                 if(onComplete) onComplete();
             }, 520);
         }
+        function getDiscardPileCenter(){
+            var el = document.getElementById('discardPileDisplay');
+            if(!el){
+                return { left: window.innerWidth - 100, top: window.innerHeight * 0.42, w: 80, h: 60 };
+            }
+            var dr = el.getBoundingClientRect();
+            return { left: dr.left + dr.width / 2, top: dr.top + dr.height / 2, w: dr.width, h: dr.height };
+        }
+
         function flyCardToDiscard(cardName, onComplete){
-            // Find source slot in hand
             var tSlot = null;
             document.querySelectorAll('#myCards .my-card-slot').forEach(function(s){
                 var i = s.querySelector('img');
@@ -2019,40 +2339,65 @@
             });
             if(!tSlot){ if(onComplete) onComplete(); return; }
             var sr = tSlot.getBoundingClientRect();
-
-            // Target: the "Cards" no-click deck pile in zone-right
-            var discardPile = null;
-            document.querySelectorAll('.zone-right .deck-single.no-click').forEach(function(d){
-                var lbl = d.querySelector('.deck-ls-label');
-                if(lbl && lbl.textContent.trim() === 'Cards') discardPile = d;
-            });
-            var tr;
-            if(discardPile){
-                var dr = discardPile.getBoundingClientRect();
-                tr = { left: dr.left + dr.width/2, top: dr.top + dr.height/2 };
-            } else {
-                tr = { left: window.innerWidth - 120, top: window.innerHeight / 2 };
-            }
+            var tw = Math.max(sr.width, 44);
+            var th = Math.max(sr.height, 33);
+            var tr = getDiscardPileCenter();
 
             var f = document.createElement('img');
             f.src = '/images/cards/' + cardName + '.png';
-            f.style.cssText = 'position:fixed;left:'+sr.left+'px;top:'+sr.top+'px;width:'+sr.width+'px;height:'+sr.height+'px;'
-                + 'border-radius:7px;z-index:999;pointer-events:none;object-fit:cover;'
-                + 'transition:left 0.55s cubic-bezier(0.4,0,0.2,1),top 0.55s cubic-bezier(0.4,0,0.2,1),transform 0.55s,opacity 0.4s;'
-                + 'box-shadow:0 0 18px rgba(255,214,107,0.5);';
+            f.style.cssText = 'position:fixed;left:' + sr.left + 'px;top:' + sr.top + 'px;width:' + tw + 'px;height:' + th + 'px;'
+                + 'border-radius:7px;z-index:1100;pointer-events:none;object-fit:contain;'
+                + 'transition:left 0.62s cubic-bezier(0.34,1.06,0.64,1),top 0.62s cubic-bezier(0.34,1.06,0.64,1),transform 0.62s,opacity 0.25s ease-out;'
+                + 'box-shadow:0 8px 28px rgba(255,214,107,0.65);opacity:1;';
             document.body.appendChild(f);
 
+            var tx = tr.left - tw / 2;
+            var ty = tr.top - th / 2;
+
             requestAnimationFrame(function(){ requestAnimationFrame(function(){
-                f.style.left    = (tr.left - sr.width/2) + 'px';
-                f.style.top     = (tr.top  - sr.height/2) + 'px';
-                f.style.transform = 'scale(0.4) rotate(-15deg)';
-                f.style.opacity = '0';
+                f.style.left = tx + 'px';
+                f.style.top  = ty + 'px';
+                f.style.transform = 'scale(0.38) rotate(-10deg)';
             }); });
 
             setTimeout(function(){
-                if(f.parentNode) document.body.removeChild(f);
-                if(onComplete) onComplete();
-            }, 600);
+                f.style.opacity = '0';
+                setTimeout(function(){
+                    if(f.parentNode) document.body.removeChild(f);
+                    if(onComplete) onComplete();
+                }, 220);
+            }, 640);
+        }
+
+        /** Tragere oarbă: arată culorile 1s în centru, apoi apelează thenFn (fără a modifica încă counts). */
+        function showBlindDrawReveal(cardNames, thenFn){
+            var ov = document.createElement('div');
+            ov.className = 'draw-reveal-overlay';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:1150;background:rgba(5,7,26,0.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;pointer-events:auto;';
+            var title = document.createElement('div');
+            title.textContent = '🃏 Cărți trase';
+            title.style.cssText = 'color:#3fe0ff;font-family:Orbitron,sans-serif;font-size:clamp(0.75rem,2.5vw,1rem);letter-spacing:3px;text-transform:uppercase;';
+            var row = document.createElement('div');
+            row.style.cssText = 'display:flex;gap:clamp(12px,4vw,32px);justify-content:center;align-items:center;flex-wrap:wrap;';
+            cardNames.forEach(function(cn){
+                var im = document.createElement('img');
+                im.src = '/images/cards/' + cn + '.png';
+                im.alt = cn;
+                im.style.cssText = 'width:min(42vw,220px);aspect-ratio:4/3;object-fit:contain;border-radius:12px;'
+                    + 'box-shadow:0 0 48px rgba(63,224,255,0.35),0 12px 40px rgba(0,0,0,0.5);border:1px solid rgba(63,224,255,0.25);';
+                row.appendChild(im);
+            });
+            ov.appendChild(title);
+            ov.appendChild(row);
+            document.body.appendChild(ov);
+            setTimeout(function(){
+                ov.style.transition = 'opacity 0.28s ease';
+                ov.style.opacity = '0';
+                setTimeout(function(){
+                    if(ov.parentNode) document.body.removeChild(ov);
+                    if(thenFn) thenFn();
+                }, 280);
+            }, 1000);
         }
         function pickBankCard(idx){
             var bc = document.getElementById('bankCard'+idx);
@@ -2065,11 +2410,17 @@
             });
         }
         function drawFromDeck(){
-            var c1=allCards[Math.floor(Math.random()*allCards.length)];
-            var c2=allCards[Math.floor(Math.random()*allCards.length)];
-            var de=document.getElementById('cardDeckDraw');
-            flyCard(de,c1,function(){counts[c1]++;updateHandUI();
-                setTimeout(function(){flyCard(de,c2,function(){counts[c2]++;updateHandUI();});},300);
+            var c1 = allCards[Math.floor(Math.random()*allCards.length)];
+            var c2 = allCards[Math.floor(Math.random()*allCards.length)];
+            var de = document.getElementById('cardDeckDraw');
+            showBlindDrawReveal([c1, c2], function(){
+                flyCard(de, c1, function(){
+                    counts[c1]++;
+                    updateHandUI();
+                    setTimeout(function(){
+                        flyCard(de, c2, function(){ counts[c2]++; updateHandUI(); });
+                    }, 320);
+                });
             });
         }
 
@@ -2235,7 +2586,15 @@
             var toDiscard=[];
             for(var i=0;i<useColor;i++)toDiscard.push(color);
             for(var i=0;i<useJoker;i++)toDiscard.push('joker');
-            function next(idx){ if(idx>=toDiscard.length){finalizeClaim(route);return;} var c=toDiscard[idx];counts[c]=Math.max(0,(counts[c]||0)-1);updateHandUI(); flyCardToDiscard(c,function(){setTimeout(function(){next(idx+1);},120);}); }
+            function next(idx){
+                if(idx >= toDiscard.length){ finalizeClaim(route); return; }
+                var c = toDiscard[idx];
+                flyCardToDiscard(c, function(){
+                    counts[c] = Math.max(0, (counts[c]||0) - 1);
+                    updateHandUI();
+                    setTimeout(function(){ next(idx + 1); }, 130);
+                });
+            }
             next(0);
         }
 
