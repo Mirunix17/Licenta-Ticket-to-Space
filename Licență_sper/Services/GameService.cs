@@ -1,0 +1,622 @@
+using Licență_sper.Models;
+
+namespace Licență_sper.Services
+{
+    public class GameService
+    {
+        private readonly object _lock = new();
+
+        private readonly Dictionary<string, Lobby> _lobbies = new();
+        /// <summary>cod normalizat (fără spații, upper) → lobbyId</summary>
+        private readonly Dictionary<string, string> _joinCodeToLobbyId = new();
+
+        private readonly Dictionary<string, GameState> _games = new();
+        private readonly Dictionary<string, string> _connToLobby = new();
+        private readonly Dictionary<string, string> _connToGame = new();
+
+        private static readonly string[] PlayerColors =
+            { "#3fe0ff", "#ff4444", "#ffcc00", "#44ff88", "#cc44ff" };
+
+        private static readonly string[] CardColors =
+            { "white", "blue", "purple", "magenta", "red", "orange", "yellow", "green" };
+
+        private static List<string> BuildDrawDeck()
+        {
+            var deck = new List<string>();
+            foreach (var c in CardColors)
+                for (int i = 0; i < 12; i++) deck.Add(c);
+            for (int i = 0; i < 14; i++) deck.Add("joker");
+            return deck.OrderBy(_ => Guid.NewGuid()).ToList();
+        }
+
+        private static readonly List<DestinationCard> AllDestCards = new()
+        {
+            new() { Id="sc1",  From="Sirius",    To="Canopus",  Points=3,  Type="small", Image="smallroute_1.png"  },
+            new() { Id="sc2",  From="Mars",      To="Shaula",   Points=4,  Type="small", Image="smallroute_2.png"  },
+            new() { Id="sc3",  From="Regulus",   To="Venus",    Points=4,  Type="small", Image="smallroute_3.png"  },
+            new() { Id="sc4",  From="Vega",      To="Deneb",    Points=3,  Type="small", Image="smallroute_4.png"  },
+            new() { Id="sc5",  From="Mercury",   To="Earth",    Points=3,  Type="small", Image="smallroute_5.png"  },
+            new() { Id="sc6",  From="Sun",       To="Naos",     Points=4,  Type="small", Image="smallroute_6.png"  },
+            new() { Id="sc7",  From="Kraz",      To="Saturn",   Points=4,  Type="small", Image="smallroute_7.png"  },
+            new() { Id="sc8",  From="Maia",      To="Furud",    Points=3,  Type="small", Image="smallroute_8.png"  },
+            new() { Id="sc9",  From="Polaris",   To="Merope",   Points=4,  Type="small", Image="smallroute_9.png"  },
+            new() { Id="sc10", From="Aldebaran", To="Zibal",    Points=3,  Type="small", Image="smallroute_10.png" },
+            new() { Id="sc11", From="Jupiter",   To="Arcturus", Points=4,  Type="small", Image="smallroute_11.png" },
+            new() { Id="sc12", From="Neptune",   To="Castor",   Points=3,  Type="small", Image="smallroute_12.png" },
+            new() { Id="sc13", From="Haedi",     To="Zaniah",   Points=4,  Type="small", Image="smallroute_13.png" },
+            new() { Id="sc14", From="Uranus",    To="Altair",   Points=3,  Type="small", Image="smallroute_14.png" },
+            new() { Id="lc1",  From="Pluto",     To="Saturn",   Points=20, Type="long",  Image="longroute_1.png"   },
+        };
+
+        private static readonly Dictionary<int, int> ScoreMap = new()
+        {
+            {1,1},{2,2},{3,4},{4,7},{5,10},{6,15},{7,18},{8,21}
+        };
+        private static int Pts(int n) =>
+            ScoreMap.TryGetValue(n, out var p) ? p : (n > 8 ? 21 + (n - 8) * 3 : 0);
+
+        // ── Lobby ──────────────────────────────────────────────────────────────
+
+        public static string NormalizeJoinCode(string? code)
+        {
+            if (string.IsNullOrWhiteSpace(code)) return "";
+            var chars = code.Trim().ToUpperInvariant()
+                .Where(c => c != '-' && !char.IsWhiteSpace(c));
+            return new string(chars.ToArray());
+        }
+
+        private string GenerateUniqueJoinCodeUnlocked()
+        {
+            const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            for (var attempt = 0; attempt < 300; attempt++)
+            {
+                var chars = new char[6];
+                for (var i = 0; i < 6; i++)
+                    chars[i] = alphabet[Random.Shared.Next(alphabet.Length)];
+                var code = new string(chars);
+                if (!_joinCodeToLobbyId.ContainsKey(code))
+                    return code;
+            }
+            return Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        }
+
+        private LobbyPlayer AddPlayerToLobby(Lobby lobby, string connectionId, string username)
+        {
+            var player = new LobbyPlayer
+            {
+                ConnectionId = connectionId,
+                Username = username,
+                Color = PlayerColors[lobby.Players.Count % PlayerColors.Length]
+            };
+            lobby.Players.Add(player);
+            _connToLobby[connectionId] = lobby.Id;
+            return player;
+        }
+
+        /// <summary>Lobby privat cu cod; creator = VIP.</summary>
+        public (Lobby lobby, LobbyPlayer player, bool shouldStartTimer) CreatePrivateLobby(string connectionId, string username)
+        {
+            lock (_lock)
+            {
+                var code = GenerateUniqueJoinCodeUnlocked();
+                var lobby = new Lobby
+                {
+                    JoinCode = code,
+                    VipConnectionId = connectionId,
+                    TimeLeftSeconds = 180
+                };
+                _lobbies[lobby.Id] = lobby;
+                _joinCodeToLobbyId[code] = lobby.Id;
+
+                var player = AddPlayerToLobby(lobby, connectionId, username);
+                var startTimer = !lobby.LobbyTimerStarted;
+                if (startTimer) lobby.LobbyTimerStarted = true;
+                return (lobby, player, startTimer);
+            }
+        }
+
+        /// <summary>
+        /// Validează codul, apoi părăsește lobby-ul vechi și intră în cel țintă (atomic în lock).
+        /// </summary>
+        public (string? oldGroupId, Lobby? broadcastOld, Lobby? joined, string? error) TrySwitchToLobbyByCode(
+            string connectionId, string username, string? codeRaw)
+        {
+            var norm = NormalizeJoinCode(codeRaw);
+            if (norm.Length < 6)
+                return (null, null, null, "Cod invalid (6 caractere).");
+
+            lock (_lock)
+            {
+                if (!_joinCodeToLobbyId.TryGetValue(norm, out var targetLobbyId))
+                    return (null, null, null, "Nu există lobby cu acest cod.");
+
+                if (!_lobbies.TryGetValue(targetLobbyId, out var target))
+                    return (null, null, null, "Lobby indisponibil.");
+
+                if (target.GameStarted)
+                    return (null, null, null, "Jocul a început deja.");
+
+                if (target.Players.Count >= 5)
+                    return (null, null, null, "Lobby plin.");
+
+                if (_connToLobby.TryGetValue(connectionId, out var curId) && curId == targetLobbyId
+                                                                          && target.Players.Any(p =>
+                                                                              p.ConnectionId ==
+                                                                              connectionId))
+                    return (null, null, target, null);
+
+                string? oldGroupId = null;
+                Lobby? broadcastOld = null;
+                if (_connToLobby.TryGetValue(connectionId, out var oldId))
+                {
+                    oldGroupId = oldId;
+                    _connToLobby.Remove(connectionId);
+                    if (_lobbies.TryGetValue(oldId, out var oldLobby))
+                    {
+                        oldLobby.Players.RemoveAll(p => p.ConnectionId == connectionId);
+
+                        if (oldLobby.Players.Count == 0)
+                        {
+                            if (oldLobby.JoinCode != null)
+                                _joinCodeToLobbyId.Remove(NormalizeJoinCode(oldLobby.JoinCode));
+                            _lobbies.Remove(oldId);
+                        }
+                        else
+                            broadcastOld = oldLobby;
+                    }
+                }
+
+                AddPlayerToLobby(target, connectionId, username);
+                return (oldGroupId, broadcastOld, target, null);
+            }
+        }
+
+        /// <summary>Un singur lobby public cu loc sau lobby nou; primul jucător = VIP.</summary>
+        public (Lobby lobby, LobbyPlayer player, bool shouldStartTimer) JoinRandomPublicLobby(string connectionId, string username)
+        {
+            lock (_lock)
+            {
+                var target = _lobbies.Values.FirstOrDefault(l =>
+                    l.JoinCode == null && !l.GameStarted && l.Players.Count < 5);
+
+                if (target != null)
+                {
+                    if (target.Players.Any(p => p.ConnectionId == connectionId))
+                        return (target, target.Players.First(p => p.ConnectionId == connectionId), false);
+
+                    var pl = AddPlayerToLobby(target, connectionId, username);
+                    return (target, pl, false);
+                }
+
+                var lobby = new Lobby
+                {
+                    JoinCode = null,
+                    VipConnectionId = connectionId,
+                    TimeLeftSeconds = 180
+                };
+                _lobbies[lobby.Id] = lobby;
+                var player = AddPlayerToLobby(lobby, connectionId, username);
+                var startTimer = !lobby.LobbyTimerStarted;
+                if (startTimer) lobby.LobbyTimerStarted = true;
+                return (lobby, player, startTimer);
+            }
+        }
+
+        public Lobby? TryGetLobbyForHostStart(string connectionId)
+        {
+            lock (_lock)
+            {
+                if (!_connToLobby.TryGetValue(connectionId, out var lobbyId)) return null;
+                if (!_lobbies.TryGetValue(lobbyId, out var lobby)) return null;
+                if (lobby.GameStarted) return null;
+                if (lobby.VipConnectionId != connectionId) return null;
+                if (lobby.Players.Count(p => p.IsReady) < 2) return null;
+                if (lobby.TimeLeftSeconds <= 0) return null;
+                return lobby;
+            }
+        }
+
+        public Lobby? SetReady(string connectionId, bool isReady)
+        {
+            lock (_lock)
+            {
+                if (!_connToLobby.TryGetValue(connectionId, out var lobbyId)) return null;
+                var lobby = GetLobby(lobbyId);
+                var player = lobby?.Players.FirstOrDefault(p => p.ConnectionId == connectionId);
+                if (player == null) return null;
+                player.IsReady = isReady;
+                return lobby;
+            }
+        }
+
+        public Lobby? RemovePlayer(string connectionId)
+        {
+            lock (_lock)
+            {
+                if (!_connToLobby.TryGetValue(connectionId, out var lobbyId)) return null;
+                _connToLobby.Remove(connectionId);
+                if (!_lobbies.TryGetValue(lobbyId, out var lobby)) return null;
+
+                lobby.Players.RemoveAll(p => p.ConnectionId == connectionId);
+
+                if (lobby.Players.Count == 0)
+                {
+                    if (lobby.JoinCode != null)
+                        _joinCodeToLobbyId.Remove(NormalizeJoinCode(lobby.JoinCode));
+                    _lobbies.Remove(lobbyId);
+                }
+
+                return lobby;
+            }
+        }
+
+        public Lobby? GetLobby(string lobbyId) =>
+            _lobbies.TryGetValue(lobbyId, out var l) ? l : null;
+
+        public void MarkLobbyStarted(string lobbyId)
+        {
+            lock (_lock)
+            {
+                if (_lobbies.TryGetValue(lobbyId, out var lobby))
+                    lobby.GameStarted = true;
+            }
+        }
+
+        // ── Creare joc ─────────────────────────────────────────────────────────
+
+        /// <summary>Intră în meci doar jucătorii cu Ready; ceilalți sunt scoși din lobby.</summary>
+        public (GameState? game, List<string> KickedConnectionIds) CreateGame(Lobby lobby)
+        {
+            lock (_lock)
+            {
+                var kicked = new List<string>();
+                if (lobby.Players.Count(p => p.IsReady) < 2)
+                    return (null, kicked);
+
+                foreach (var p in lobby.Players.Where(x => !x.IsReady).ToList())
+                {
+                    kicked.Add(p.ConnectionId);
+                    _connToLobby.Remove(p.ConnectionId);
+                    lobby.Players.RemoveAll(x => x.ConnectionId == p.ConnectionId);
+                }
+
+                var deck = BuildDrawDeck();
+                var game = new GameState { LobbyId = lobby.Id };
+
+                foreach (var lp in lobby.Players)
+                {
+                    var gp = new GamePlayer
+                    {
+                        ConnectionId = lp.ConnectionId,
+                        Username = lp.Username,
+                        Color = lp.Color
+                    };
+                    for (int i = 0; i < 4 && deck.Count > 0; i++)
+                    {
+                        gp.Hand.Add(deck[^1]);
+                        deck.RemoveAt(deck.Count - 1);
+                    }
+                    game.Players.Add(gp);
+                    _connToGame[lp.ConnectionId] = lobby.Id;
+                }
+
+                game.DrawDeck = deck;
+
+                for (int i = 0; i < 5 && game.DrawDeck.Count > 0; i++)
+                {
+                    game.FaceUpCards.Add(game.DrawDeck[^1]);
+                    game.DrawDeck.RemoveAt(game.DrawDeck.Count - 1);
+                }
+
+                var routePool = AllDestCards.OrderBy(_ => Guid.NewGuid()).ToList();
+                foreach (var gp in game.Players)
+                {
+                    var hand = routePool.Take(3).ToList();
+                    routePool.RemoveRange(0, Math.Min(3, routePool.Count));
+                    game.PendingInitialRoutes[gp.ConnectionId] = hand;
+                }
+                game.RouteDeck = routePool;
+
+                _games[lobby.Id] = game;
+                return (game, kicked);
+            }
+        }
+
+        public void LeaveActiveGame(string connectionId)
+        {
+            lock (_lock)
+            {
+                if (!_connToGame.TryGetValue(connectionId, out var lobbyId)) return;
+                if (!_games.TryGetValue(lobbyId, out var game))
+                {
+                    _connToGame.Remove(connectionId);
+                    return;
+                }
+
+                game.Players.RemoveAll(p => p.ConnectionId == connectionId);
+                _connToGame.Remove(connectionId);
+                if (game.Players.Count == 0)
+                    _games.Remove(lobbyId);
+            }
+        }
+
+        /// <summary>Șterge lobby-ul după meci; apelat după RemoveGame.</summary>
+        public void DisbandLobbyAfterMatch(string lobbyId)
+        {
+            lock (_lock)
+            {
+                if (!_lobbies.TryGetValue(lobbyId, out var lobby)) return;
+                foreach (var p in lobby.Players.ToList())
+                    _connToLobby.Remove(p.ConnectionId);
+                if (lobby.JoinCode != null)
+                    _joinCodeToLobbyId.Remove(NormalizeJoinCode(lobby.JoinCode));
+                _lobbies.Remove(lobbyId);
+            }
+        }
+
+        // ── Confirmare rute inițiale ───────────────────────────────────────────
+
+        public GameState? ConfirmInitialRoutes(string connectionId, List<string> keptIds)
+        {
+            lock (_lock)
+            {
+                var game = GetGameByConnection(connectionId);
+                if (game == null) return null;
+                if (!game.PendingInitialRoutes.TryGetValue(connectionId, out var offered)) return null;
+
+                var player = game.Players.First(p => p.ConnectionId == connectionId);
+                foreach (var card in offered)
+                {
+                    if (keptIds.Contains(card.Id)) player.DestinationCards.Add(card);
+                    else game.RouteDiscard.Add(card);
+                }
+
+                game.PendingInitialRoutes.Remove(connectionId);
+                game.PlayersConfirmedRoutes.Add(connectionId);
+                return game;
+            }
+        }
+
+        // ── Acțiuni de tură ───────────────────────────────────────────────────
+
+        /// <summary>
+        /// Apelat înainte de schimbarea jucătorului curent: anulează alegerea neterminată de rute
+        /// (cele 3 cărți merg la discard) și resetează contorul de trageri față-sus.
+        /// </summary>
+        public void CleanupIncompleteForLeavingTurn(GameState game)
+        {
+            lock (_lock)
+            {
+                var p = game.CurrentPlayer;
+                if (p == null) return;
+                p.CardDrawsThisTurn = 0;
+                if (game.PendingTurnRoutes.Remove(p.ConnectionId, out var offered))
+                {
+                    foreach (var c in offered)
+                        game.RouteDiscard.Add(c);
+                }
+            }
+        }
+
+        private static bool HasPendingRouteChoice(GameState game, string connectionId) =>
+            game.PendingTurnRoutes.ContainsKey(connectionId);
+
+        private static bool MidFaceUpDraw(GamePlayer player) => player.CardDrawsThisTurn > 0;
+
+        public DrawResult? DrawFaceUpCard(string connectionId, int slotIndex)
+        {
+            lock (_lock)
+            {
+                var (game, player) = ValidateTurn(connectionId);
+                if (game == null || player == null) return null;
+                if (HasPendingRouteChoice(game, connectionId)) return null;
+                if (player.CardDrawsThisTurn >= 2) return null;
+                if (slotIndex < 0 || slotIndex >= game.FaceUpCards.Count) return null;
+
+                var card = game.FaceUpCards[slotIndex];
+                player.Hand.Add(card);
+                player.CardDrawsThisTurn++;
+
+                if (game.DrawDeck.Count > 0)
+                {
+                    game.FaceUpCards[slotIndex] = game.DrawDeck[^1];
+                    game.DrawDeck.RemoveAt(game.DrawDeck.Count - 1);
+                }
+                else game.FaceUpCards.RemoveAt(slotIndex);
+
+                bool turnEnded = card == "joker" || player.CardDrawsThisTurn >= 2;
+                if (turnEnded) player.CardDrawsThisTurn = 0;
+
+                return new DrawResult { Game = game, DrawnCards = new() { card }, TurnEnded = turnEnded };
+            }
+        }
+
+        public DrawResult? DrawBlindCards(string connectionId)
+        {
+            lock (_lock)
+            {
+                var (game, player) = ValidateTurn(connectionId);
+                if (game == null || player == null) return null;
+                if (MidFaceUpDraw(player) || HasPendingRouteChoice(game, connectionId)) return null;
+
+                var drawn = new List<string>();
+                for (int i = 0; i < 2 && game.DrawDeck.Count > 0; i++)
+                {
+                    var card = game.DrawDeck[^1];
+                    game.DrawDeck.RemoveAt(game.DrawDeck.Count - 1);
+                    player.Hand.Add(card);
+                    drawn.Add(card);
+                }
+
+                player.CardDrawsThisTurn = 0;
+                return new DrawResult { Game = game, DrawnCards = drawn, TurnEnded = true };
+            }
+        }
+
+        public ClaimResult? ClaimRoute(string connectionId, string routeId, string color, int useColor, int useJoker)
+        {
+            lock (_lock)
+            {
+                var (game, player) = ValidateTurn(connectionId);
+                if (game == null || player == null) return null;
+                if (MidFaceUpDraw(player) || HasPendingRouteChoice(game, connectionId)) return null;
+                if (game.ClaimedRoutes.ContainsKey(routeId)) return null;
+
+                if (player.Hand.Count(c => c == color) < useColor) return null;
+                if (player.Hand.Count(c => c == "joker") < useJoker) return null;
+
+                int segments = GetRouteSegments(routeId);
+                if (useColor + useJoker != segments) return null;
+                if (player.Pieces < segments) return null;
+
+                for (int i = 0; i < useColor; i++) player.Hand.Remove(color);
+                for (int i = 0; i < useJoker; i++) player.Hand.Remove("joker");
+
+                player.Pieces -= segments;
+                player.Score += Pts(segments);
+
+                game.ClaimedRoutes[routeId] = new ClaimInfo
+                {
+                    PlayerId = connectionId,
+                    Color = player.Color
+                };
+
+                player.CardDrawsThisTurn = 0;
+                return new ClaimResult { Game = game };
+            }
+        }
+
+        public RouteDrawResult? DrawRouteCards(string connectionId)
+        {
+            lock (_lock)
+            {
+                var (game, player) = ValidateTurn(connectionId);
+                if (game == null || player == null) return null;
+                if (MidFaceUpDraw(player) || HasPendingRouteChoice(game, connectionId)) return null;
+
+                if (game.RouteDeck.Count < 3)
+                {
+                    game.RouteDeck.AddRange(game.RouteDiscard.OrderBy(_ => Guid.NewGuid()));
+                    game.RouteDiscard.Clear();
+                }
+
+                var drawn = game.RouteDeck.Take(3).ToList();
+                game.RouteDeck.RemoveRange(0, Math.Min(3, game.RouteDeck.Count));
+                game.PendingTurnRoutes[connectionId] = drawn;
+
+                return new RouteDrawResult { Game = game, Routes = drawn };
+            }
+        }
+
+        public GameState? ConfirmRoutes(string connectionId, List<string> keptIds)
+        {
+            lock (_lock)
+            {
+                var game = GetGameByConnection(connectionId);
+                if (game == null) return null;
+                if (game.CurrentPlayer?.ConnectionId != connectionId) return null;
+                if (!game.PendingTurnRoutes.TryGetValue(connectionId, out var offered)) return null;
+                if (keptIds == null || keptIds.Count == 0) return null;
+
+                var player = game.Players.FirstOrDefault(p => p.ConnectionId == connectionId);
+                if (player == null) return null;
+
+                foreach (var card in offered)
+                {
+                    if (keptIds.Contains(card.Id)) player.DestinationCards.Add(card);
+                    else game.RouteDiscard.Add(card);
+                }
+
+                game.PendingTurnRoutes.Remove(connectionId);
+                player.CardDrawsThisTurn = 0;
+                return game;
+            }
+        }
+
+        // ── Helpers ────────────────────────────────────────────────────────────
+
+        public GameState? GetGameByConnection(string connectionId)
+        {
+            if (!_connToGame.TryGetValue(connectionId, out var lobbyId)) return null;
+            return _games.TryGetValue(lobbyId, out var g) ? g : null;
+        }
+
+        public void RemoveGame(string lobbyId)
+        {
+            lock (_lock)
+            {
+                if (_games.TryGetValue(lobbyId, out var game))
+                {
+                    foreach (var p in game.Players) _connToGame.Remove(p.ConnectionId);
+                    _games.Remove(lobbyId);
+                }
+            }
+        }
+
+        private (GameState? game, GamePlayer? player) ValidateTurn(string connectionId)
+        {
+            var game = GetGameByConnection(connectionId);
+            var player = game?.CurrentPlayer;
+            if (player?.ConnectionId != connectionId) return (null, null);
+            return (game, player);
+        }
+
+        private static readonly Dictionary<string, int> RouteSegs = new()
+        {
+            {"pluto-pollux-1771600397200",4},{"pluto-pollux-1771600539492",4},
+            {"pollux-rigel-1771600591847",2},{"pollux-rigel-1771600656881",2},
+            {"rigel-sirius-1771600744740",2},{"pollux-mars-1771600838994",2},
+            {"sirius-capella-1771600911545",3},{"rigel-capella-1771600987476",1},
+            {"rigel-hadar-1771601193393",2},{"mars-hadar-1771601245866",1},
+            {"sirius-uranus-1771601306222",4},{"capella-uranus-1771601482305",4},
+            {"capella-uranus-1771601749897",4},{"altair-uranus-1771601819350",3},
+            {"altair-uranus-1771601925557",3},{"altair-betelgeuse-1771602060197",2},
+            {"altair-antares-1771602229710",3},{"canopus-antares-1771602659935",2},
+            {"canopus-altair-1771602719509",3},{"uranus-betelgeuse-1771602858674",2},
+            {"aldebaran-betelgeuse-1771602901196",4},{"aldebaran-capella-1771603060626",4},
+            {"aldebaran-uranus-1771603155129",4},{"aldebaran-earth-1771603276692",4},
+            {"capella-spica-1771603443171",3},{"aldebaran-spica-1771603554597",2},
+            {"vega-spica-1771603650764",2},{"mimosa-spica-1771603721916",2},
+            {"mimosa-vega-1771603771899",2},{"capella-shaula-1771603892059",3},
+            {"capella-shaula-1771604064321",3},{"capella-hadar-1771604186086",2},
+            {"capella-hadar-1771604273713",2},{"shaula-hadar-1771604362378",2},
+            {"shaula-mars-1771604472436",2},{"sarin-mars-1771604562925",3},
+            {"sarin-shaula-1771604638915",2},{"naos-shaula-1771604740595",3},
+            {"naos-shaula-1771604795685",3},{"mimosa-shaula-1771604882770",2},
+            {"mimosa-sun-1771604952658",3},{"sarin-regulus-1771605123366",3},
+            {"sarin-regulus-1771605165484",3},{"jupiter-regulus-1771605207572",3},
+            {"jupiter-regulus-1771605273670",3},{"sarin-naos-1771605400003",2},
+            {"venus-naos-1771605505196",4},{"venus-naos-1771605574301",4},
+            {"procyon-naos-1771605717985",4},{"procyon-venus-1771605803142",2},
+            {"sun-venus-1771605949139",4},{"sun-naos-1771606185514",3},
+            {"sun-deneb-1771606253817",1},{"sun-deneb-1771606285999",1},
+            {"sun-mercury-1771606337904",2},{"vega-mercury-1771606393316",2},
+            {"deneb-mercury-1771606451950",2},{"vega-earth-1771606503944",2},
+            {"gacrux-earth-1771606652777",2},{"gacrux-zaniah-1771606767919",3},
+            {"earth-zaniah-1771606905845",4},{"haedi-zaniah-1771606996143",6},
+            {"haedi-gacrux-1771607124466",4},{"haedi-zosma-1771607249673",4},
+            {"haedi-kraz-1771607307548",3},{"zosma-kraz-1771607372479",2},
+            {"zosma-mercury-1771607430304",3},{"zosma-deneb-1771607504743",3},
+            {"haedi-saturn-1771607583287",2},{"furud-saturn-1771607629307",2},
+            {"furud-alya-1771607664237",2},{"saturn-alya-1771607706171",3},
+            {"nihal-alya-1771607768647",4},{"nihal-auva-1771607872325",3},
+            {"miram-auva-1771607951351",2},{"miram-merope-1771608002630",2},
+            {"kraz-furud-1771608047046",3},{"kraz-keid-1771608147892",2},
+            {"furud-keid-1771608269306",3},{"maia-nihal-1771608349317",4},
+            {"maia-furud-1771608423473",4},{"maia-auva-1771608483958",2},
+            {"maia-miram-1771608521360",4},{"maia-keid-1771608631626",4},
+            {"deneb-keid-1771608809741",4},{"deneb-castor-1771609133067",6},
+            {"keid-castor-1771609230250",4},{"merope-castor-1771609297299",4},
+            {"merope-neptune-1771609407946",4},{"polaris-neptune-1771609536937",2},
+            {"polaris-castor-1771609591190",3},{"venus-castor-1771609658549",4},
+            {"zibal-castor-1771609747442",2},{"zibal-venus-1771609844541",3},
+            {"zibal-polaris-1771609938740",3},{"zibal-arcturus-1771609987087",4},
+            {"procyon-arcturus-1771610078513",3},{"aldebaran-arcturus-1771610128060",4},
+            {"aldebaran-neptune-1771610167493",4},{"aldebaran-zibal-1771610242994",4},
+            {"aldebaran-jupiter-1771610307084",8},
+        };
+
+        private static int GetRouteSegments(string routeId) =>
+            RouteSegs.TryGetValue(routeId, out var n) ? n : 1;
+    }
+}
