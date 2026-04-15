@@ -8,9 +8,6 @@ namespace Licență_sper.Hubs
     [Authorize]
     public class GameHub : Hub
     {
-        /// <summary>Durata unei ture (secunde); trebuie să coincidă cu timer-ul din client.</summary>
-        private const int TurnDurationSeconds = 120;
-
         private readonly GameService _game;
         private readonly IHubContext<GameHub> _hubContext; // ← necesar pentru background tasks
 
@@ -61,6 +58,33 @@ namespace Licență_sper.Hubs
 
             var (oldGid, broadcastOld, joined, err) =
                 _game.TrySwitchToLobbyByCode(Context.ConnectionId, username, joinCode);
+            if (err != null || joined == null)
+            {
+                await Clients.Caller.SendAsync("Error", err ?? "Nu te poți alătura lobby-ului.");
+                return;
+            }
+
+            if (oldGid != null)
+            {
+                await Groups.RemoveFromGroupAsync(Context.ConnectionId, oldGid);
+                if (broadcastOld != null)
+                    await BroadcastLobbyState(broadcastOld);
+            }
+
+            if (NeedAddToNewGroup(oldGid, joined.Id))
+                await Groups.AddToGroupAsync(Context.ConnectionId, joined.Id);
+            await BroadcastLobbyState(joined);
+        }
+
+        /// <summary>Reintrare după refresh în același lobby (în special lobby public, după lobbyId).</summary>
+        public async Task JoinLobbyById(string? lobbyId)
+        {
+            var username = Context.User?.Identity?.Name?.Trim();
+            if (string.IsNullOrEmpty(username))
+                username = "Player";
+
+            var (oldGid, broadcastOld, joined, err) =
+                _game.TryJoinLobbyById(Context.ConnectionId, username, lobbyId);
             if (err != null || joined == null)
             {
                 await Clients.Caller.SendAsync("Error", err ?? "Nu te poți alătura lobby-ului.");
@@ -150,11 +174,7 @@ namespace Licență_sper.Hubs
         public async Task DrawFaceUpCard(int slotIndex)
         {
             var result = _game.DrawFaceUpCard(Context.ConnectionId, slotIndex);
-            if (result == null)
-            {
-                await Clients.Caller.SendAsync("Error", "Nu poți trage această carte acum.");
-                return;
-            }
+            if (result == null) { await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return; }
 
             await Clients.Caller.SendAsync("ActionResult",
                 new { type = "DrawCards", cards = result.DrawnCards });
@@ -166,11 +186,7 @@ namespace Licență_sper.Hubs
         public async Task DrawBlindCards()
         {
             var result = _game.DrawBlindCards(Context.ConnectionId);
-            if (result == null)
-            {
-                await Clients.Caller.SendAsync("Error", "Nu poți trage din pachet acum (rândul tău sau altă acțiune activă).");
-                return;
-            }
+            if (result == null) { await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return; }
 
             await Clients.Caller.SendAsync("ActionResult",
                 new { type = "DrawCards", cards = result.DrawnCards });
@@ -180,11 +196,7 @@ namespace Licență_sper.Hubs
         public async Task ClaimRoute(string routeId, string color, int useColor, int useJoker)
         {
             var result = _game.ClaimRoute(Context.ConnectionId, routeId, color, useColor, useJoker);
-            if (result == null)
-            {
-                await Clients.Caller.SendAsync("Error", "Nu poți revendica această rută acum.");
-                return;
-            }
+            if (result == null) { await Clients.Caller.SendAsync("Error", "Nu poți revendica această rută."); return; }
 
             await Clients.Caller.SendAsync("ActionResult", new { type = "ClaimRoute", routeId, color });
             await BroadcastGameState(result.Game);
@@ -194,11 +206,7 @@ namespace Licență_sper.Hubs
         public async Task DrawRouteCards()
         {
             var result = _game.DrawRouteCards(Context.ConnectionId);
-            if (result == null)
-            {
-                await Clients.Caller.SendAsync("Error", "Nu poți trage rute acum (nu e rândul tău sau ai deja o acțiune în curs).");
-                return;
-            }
+            if (result == null) { await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return; }
 
             await Clients.Caller.SendAsync("ActionResult", new
             {
@@ -210,11 +218,7 @@ namespace Licență_sper.Hubs
         public async Task ConfirmRoutes(List<string> keptRouteIds)
         {
             var game = _game.ConfirmRoutes(Context.ConnectionId, keptRouteIds);
-            if (game == null)
-            {
-                await Clients.Caller.SendAsync("Error", "Nu poți confirma rutele (minim 1 păstrată, sau nu e rândul tău).");
-                return;
-            }
+            if (game == null) return;
             await AdvanceTurn(game);
         }
 
@@ -241,6 +245,7 @@ namespace Licență_sper.Hubs
         {
             await _hubContext.Clients.Group(lobby.Id).SendAsync("LobbyUpdated", new
             {
+                lobbyId = lobby.Id,
                 players = lobby.Players.Select(p => new
                 {
                     id = p.ConnectionId,
@@ -310,7 +315,6 @@ namespace Licență_sper.Hubs
         {
             await BroadcastGameState(game);
             await NotifyCurrentPlayer(game);
-            _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId);
         }
 
         private async Task AdvanceTurn(GameState game)
@@ -324,7 +328,6 @@ namespace Licență_sper.Hubs
                 return;
             }
 
-            _game.CleanupIncompleteForLeavingTurn(game);
             game.AdvanceTurn();
             await BroadcastGameState(game);
             await NotifyCurrentPlayer(game);
@@ -337,14 +340,14 @@ namespace Licență_sper.Hubs
             if (current == null) return;
 
             await _hubContext.Clients.Client(current.ConnectionId)
-                .SendAsync("YourTurn", new { timeSeconds = TurnDurationSeconds });
+                .SendAsync("YourTurn", new { timeSeconds = 120 });
 
             await _hubContext.Clients.GroupExcept(game.LobbyId, current.ConnectionId)
                 .SendAsync("TurnChanged", new
                 {
                     currentPlayerId = current.ConnectionId,
                     currentPlayerName = current.Username,
-                    timeSeconds = TurnDurationSeconds
+                    timeSeconds = 120
                 });
         }
 
@@ -406,7 +409,7 @@ namespace Licență_sper.Hubs
 
         private async Task RunTurnTimeout(GameState game, string? expectedPlayerId)
         {
-            await Task.Delay(TimeSpan.FromSeconds(TurnDurationSeconds));
+            await Task.Delay(TimeSpan.FromMinutes(2));
             if (game.CurrentPlayer?.ConnectionId == expectedPlayerId)
                 await AdvanceTurn(game);
         }

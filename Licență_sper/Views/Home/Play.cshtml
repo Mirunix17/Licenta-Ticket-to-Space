@@ -251,8 +251,8 @@
 
             <div class="side-divider"></div>
 
-            <!-- Card deck: Cards pile (display only) — țintă vizuală pentru discard -->
-            <div class="deck-single no-click" id="discardPileDisplay">
+            <!-- Card deck: Cards pile (display only) -->
+            <div class="deck-single no-click">
                 <div class="card-row-ls deck-card-wrap">
                     <img class="deck-img layer3" src="/images/cards/backcard.png" />
                     <img class="deck-img layer2" src="/images/cards/backcard.png" />
@@ -431,21 +431,15 @@
 
     .cards-row {
         display: flex;
-        gap: 4px;
-        align-items: center;
-        justify-content: center;
+        gap: 3px;
+        align-items: flex-end;
     }
 
-    /* Cărți pe orizontală (landscape), ca în design — încadrare în casetă */
     .card-back-img {
-        width: 40px;
-        aspect-ratio: 4 / 3;
-        height: auto;
-        border-radius: 4px;
-        object-fit: contain;
-        object-position: center;
-        background: rgba(5, 7, 26, 0.9);
-        border: 1px solid rgba(255, 255, 255, 0.12);
+        width: 24px;
+        height: 36px;
+        border-radius: 3px;
+        object-fit: cover;
         flex-shrink: 0;
     }
 
@@ -564,8 +558,6 @@
         grid-template-columns: 200px 1fr 200px;
         overflow: hidden;
         min-height: 0;
-        /* Cărți identice: mână, bank, deck-uri (lățime fixă în coloana 200px) */
-        --unified-card-tile: 152px;
     }
 
     /* ── SHARED SIDE PANEL ── */
@@ -642,20 +634,14 @@
         transition: transform 0.18s, box-shadow 0.18s;
     }
 
-        /* Doar cărțile din mână + bank (nu deck-urile) */
-        .side-color-list .card-row-ls,
-        .bank-color-list .card-row-ls {
-            border-color: rgba(255,255,255,0.22);
-            background: radial-gradient(ellipse at center, rgba(45, 20, 80, 0.35) 0%, rgba(5, 7, 26, 0.98) 100%);
-        }
-
         .card-row-ls img.card-ls {
             position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            object-position: center;
+            top: 50%;
+            left: 50%;
+            width: 75%;
+            height: 133.33%;
+            transform: translate(-50%, -50%) rotate(-90deg);
+            object-fit: cover;
             border: none;
             box-shadow: none;
             border-radius: 0;
@@ -682,9 +668,7 @@
     }
 
         .my-card-slot .card-row-ls {
-            flex: 0 0 var(--unified-card-tile);
-            width: var(--unified-card-tile);
-            max-width: calc(100% - 26px);
+            flex: 1;
             min-width: 0;
         }
 
@@ -709,13 +693,7 @@
         flex-direction: column;
         gap: 4px;
         width: 100%;
-        align-items: center;
     }
-
-        .bank-color-list .card-row-ls {
-            width: var(--unified-card-tile);
-            max-width: 100%;
-        }
 
         .bank-color-list .card-row-ls:hover {
             transform: translateX(-4px) scale(1.04);
@@ -733,13 +711,9 @@
     }
 
         .deck-single .card-row-ls {
-            width: var(--unified-card-tile);
-            max-width: 100%;
-            margin-left: auto;
-            margin-right: auto;
+            width: 100%;
             cursor: default;
             border-color: rgba(255,214,107,0.35);
-            background: transparent;
         }
 
         .deck-single.no-click .card-row-ls {
@@ -1538,7 +1512,6 @@
         }
 
         function exitGame(){
-            mpPendingDiscard = null;
             if(isMultiplayer && hubConnection){
                 clearMpReconnectHints();
                 hubConnection.invoke('LeaveLobby').catch(function(){});
@@ -1586,18 +1559,23 @@
         var isMyTurn        = false;
         var lobbyTimerInterval = null;
         var turnTimerInterval  = null;
-        var lastLobbyMeta   = { joinCode: null, isPublic: false, vipConnectionId: '', timeLeft: 180 };
-        var mpPendingDiscard = null;
+        var lastLobbyMeta   = { joinCode: null, isPublic: false, vipConnectionId: '', lobbyId: '', timeLeft: 180 };
+        var mpAutoLobbyRestore = false;
 
         function clearMpReconnectHints(){
             try{
                 sessionStorage.removeItem('mpJoinCode');
                 sessionStorage.removeItem('mpWasPublic');
+                sessionStorage.removeItem('mpLobbyId');
             }catch(e){}
         }
 
-        function saveMpReconnectHints(joinCode, isPublic){
+        function saveMpReconnectHints(joinCode, isPublic, lobbyId){
             try{
+                if(lobbyId)
+                    sessionStorage.setItem('mpLobbyId', lobbyId);
+                else
+                    sessionStorage.removeItem('mpLobbyId');
                 if(joinCode){
                     sessionStorage.setItem('mpJoinCode', joinCode);
                     sessionStorage.removeItem('mpWasPublic');
@@ -1640,7 +1618,13 @@
             hubConnection.on('TurnChanged',        onTurnChanged);
             hubConnection.on('ActionResult',       onActionResult);
             hubConnection.on('GameOver',           onGameOver);
-            hubConnection.on('Error', function(msg){ mpPendingDiscard = null; showToast('⚠️ ' + msg); });
+            hubConnection.on('Error', function(msg){
+                if(mpAutoLobbyRestore){
+                    clearMpReconnectHints();
+                    mpAutoLobbyRestore = false;
+                }
+                showToast('⚠️ ' + msg);
+            });
             hubConnection.on('RemovedFromLobby', function(data){
                 var r = (data && data.reason) ? data.reason : 'Ai fost scos din lobby.';
                 showToast('⚠️ ' + r);
@@ -1654,8 +1638,11 @@
             });
 
             hubConnection.onreconnected(function(){
-                var jc = sessionStorage.getItem('mpJoinCode');
-                if(jc){
+                var lid = sessionStorage.getItem('mpLobbyId');
+                var jc  = sessionStorage.getItem('mpJoinCode');
+                if(lid){
+                    hubConnection.invoke('JoinLobbyById', lid).catch(function(){});
+                } else if(jc){
                     hubConnection.invoke('JoinLobbyByCode', jc).catch(function(){});
                 } else if(sessionStorage.getItem('mpWasPublic') === '1'){
                     hubConnection.invoke('JoinRandomPublicLobby').catch(function(){});
@@ -1762,9 +1749,11 @@
                 joinCode: data.joinCode || null,
                 isPublic: !!data.isPublic,
                 vipConnectionId: data.vipConnectionId || '',
+                lobbyId: data.lobbyId || '',
                 timeLeft: data.timeLeft != null ? data.timeLeft : 180
             };
-            saveMpReconnectHints(lastLobbyMeta.joinCode, lastLobbyMeta.isPublic);
+            saveMpReconnectHints(lastLobbyMeta.joinCode, lastLobbyMeta.isPublic, lastLobbyMeta.lobbyId);
+            mpAutoLobbyRestore = false;
 
             var banner = document.getElementById('lobbyCodeBanner');
             var codeEl = document.getElementById('lobbyCodeText');
@@ -1779,11 +1768,9 @@
             renderLobbyPlayers(data.players, data.vipConnectionId);
             updateLobbyTimer(data.timeLeft);
 
-            // Un singur „YOU”: id-ul de conexiune SignalR, nu emailul (două tab-uri = același username)
-            var myConn = (hubConnection && hubConnection.connectionId) ? hubConnection.connectionId : '';
-            var me = data.players && myConn
-                ? data.players.find(function(p){ return p.id === myConn; })
-                : null;
+            var myConn = (hubConnection && hubConnection.connectionId) ? String(hubConnection.connectionId).trim() : '';
+            var me = myConn && data.players ? data.players.find(function(p){ return String(p.id).trim() === myConn; }) : null;
+            if(!me && data.players) me = data.players.find(function(p){ return p.username === myUsername; });
             if(me){ myPlayerId = me.id; myPlayerColor = me.color; }
 
             var hostBtn = document.getElementById('hostStartBtn');
@@ -1851,6 +1838,7 @@
 
         function onGameStarting(){
             stopLobbyTimer();
+            clearMpReconnectHints();
             document.getElementById('lobbyModal').style.display = 'none';
             showToast('🚀 Game starting!');
         }
@@ -1946,9 +1934,8 @@
 
             // Actualizează scorul și piesele mele
             if(data.players){
-                var myId = myPlayerId || ((hubConnection && hubConnection.connectionId) ? hubConnection.connectionId : '');
                 data.players.forEach(function(p){
-                    if(myId && p.id === myId){
+                    if(p.username === myUsername){
                         playerScores['me'] = p.score;
                         myPieces           = p.pieces;
                     }
@@ -2036,8 +2023,7 @@
         // ── Opponents display ────────────────────────────────────
 
         function updateOpponentDisplay(players){
-            var myId = myPlayerId || ((hubConnection && hubConnection.connectionId) ? hubConnection.connectionId : '');
-            var opponents = players.filter(function(p){ return !myId || p.id !== myId; });
+            var opponents = players.filter(function(p){ return p.username !== myUsername; });
             var zones = [
                 document.querySelector('.zone-top .player-zone.opponent:first-child'),
                 document.querySelector('.zone-top .player-zone.opponent:last-child'),
@@ -2079,27 +2065,9 @@
 
         function onActionResult(data){
             if(data.type === 'DrawCards' && data.cards){
-                if(isMultiplayer && data.cards.length === 2){
-                    var drawn = data.cards.slice();
-                    var de = document.getElementById('cardDeckDraw');
-                    function flyNext(i){
-                        if(i >= drawn.length){
-                            showToast('🃏 Tras: ' + drawn.join(', '));
-                            return;
-                        }
-                        var cn = drawn[i];
-                        flyCard(de, cn, function(){
-                            counts[cn] = (counts[cn] || 0) + 1;
-                            updateHandUI();
-                            setTimeout(function(){ flyNext(i + 1); }, 300);
-                        });
-                    }
-                    flyNext(0);
-                } else {
-                    data.cards.forEach(function(c){ counts[c] = (counts[c] || 0) + 1; });
-                    updateHandUI();
-                    showToast('🃏 Tras: ' + data.cards.join(', '));
-                }
+                data.cards.forEach(function(c){ counts[c] = (counts[c] || 0) + 1; });
+                updateHandUI();
+                showToast('🃏 Tras: ' + data.cards.join(', '));
             }
             else if(data.type === 'ClaimRoute' && data.routeId){
                 var route = ROUTES.find(function(r){ return r.id === data.routeId; });
@@ -2111,22 +2079,6 @@
                     updateHandUI();
                     renderRoutes();
                     showToast('✓ ' + route.from + ' → ' + route.to + ' revendicată! +' + pts + ' pts');
-                    if(mpPendingDiscard && mpPendingDiscard.length){
-                        var seq = mpPendingDiscard;
-                        mpPendingDiscard = null;
-                        function discardNext(i){
-                            if(i >= seq.length) return;
-                            var c = seq[i];
-                            flyCardToDiscard(c, function(){
-                                counts[c] = Math.max(0, (counts[c]||0) - 1);
-                                updateHandUI();
-                                setTimeout(function(){ discardNext(i + 1); }, 130);
-                            });
-                        }
-                        discardNext(0);
-                    }
-                } else {
-                    mpPendingDiscard = null;
                 }
             }
             else if(data.type === 'DrawRoutes' && data.routes){
@@ -2207,6 +2159,9 @@
         function mpDrawBlind(){
             if(!isMyTurn){ showToast('Nu e rândul tău!'); return; }
             hubConnection.invoke('DrawBlindCards');
+            var de = document.getElementById('cardDeckDraw');
+            flyCard(de, 'backcard', function(){});
+            flyCard(de, 'backcard', function(){});
         }
 
         function mpDrawRoutes(){
@@ -2242,9 +2197,6 @@
             if(myPieces < n){ showToast('Not enough pieces! (' + myPieces + ' left)'); cancelClaim(); return; }
 
             if(isMultiplayer){
-                mpPendingDiscard = [];
-                for(var pi = 0; pi < useColor; pi++) mpPendingDiscard.push(color);
-                for(var pj = 0; pj < useJoker; pj++) mpPendingDiscard.push('joker');
                 if(useJoker > 0){
                     document.getElementById('jokerMsg').textContent =
                         'Ai nevoie de ' + useJoker + ' Joker(s) în plus față de ' + useColor + ' × ' + color + '. Folosești?';
@@ -2255,7 +2207,6 @@
                             cancelClaim();
                             hubConnection.invoke('ClaimRoute', route.id, color, useColor, useJoker);
                         } else {
-                            mpPendingDiscard = null;
                             showToast('Nu ai suficiente cărți ' + color + ' fără jokers!');
                             cancelClaim();
                         }
@@ -2321,23 +2272,21 @@
         }
 
         function flyCard(srcEl, cardName, onComplete){
-            var srcInner = (srcEl && srcEl.querySelector) ? (srcEl.querySelector('.card-row-ls') || srcEl) : srcEl;
-            var sr = srcInner.getBoundingClientRect();
+            var sr = srcEl.getBoundingClientRect();
             var tSlot = null;
             document.querySelectorAll('#myCards .my-card-slot').forEach(function(s){
                 var i = s.querySelector('img');
                 if(i && i.alt === cardName) tSlot = s;
             });
-            var tWrap = tSlot ? tSlot.querySelector('.card-row-ls') : null;
-            var tr = tWrap ? tWrap.getBoundingClientRect() : {left: window.innerWidth/2, top: window.innerHeight-100, width: 54, height: 40};
+            var tr = tSlot ? tSlot.getBoundingClientRect() : {left: window.innerWidth/2, top: window.innerHeight-100, width: 54};
             var f = document.createElement('img');
             f.src = '/images/cards/' + cardName + '.png';
-            f.style.cssText = 'position:fixed;left:'+sr.left+'px;top:'+sr.top+'px;width:'+sr.width+'px;height:'+sr.height+'px;border-radius:8px;z-index:999;pointer-events:none;object-fit:contain;transition:left 0.5s cubic-bezier(0.25,0.46,0.45,0.94),top 0.5s cubic-bezier(0.25,0.46,0.45,0.94),transform 0.5s,opacity 0.5s;box-shadow:0 0 30px rgba(63,224,255,0.6);';
+            f.style.cssText = 'position:fixed;left:'+sr.left+'px;top:'+sr.top+'px;width:'+sr.width+'px;height:'+sr.height+'px;border-radius:8px;z-index:999;pointer-events:none;object-fit:cover;transition:left 0.5s cubic-bezier(0.25,0.46,0.45,0.94),top 0.5s cubic-bezier(0.25,0.46,0.45,0.94),transform 0.5s,opacity 0.5s;box-shadow:0 0 30px rgba(63,224,255,0.6);';
             document.body.appendChild(f);
             requestAnimationFrame(function(){ requestAnimationFrame(function(){
                 f.style.left = (tr.left + tr.width/2 - sr.width/2) + 'px';
                 f.style.top  = tr.top + 'px';
-                f.style.transform = 'none';
+                f.style.transform = 'scale(1.2)';
             }); });
             setTimeout(function(){
                 f.style.opacity = '0';
@@ -2345,53 +2294,49 @@
                 if(onComplete) onComplete();
             }, 520);
         }
-        function getDiscardPileCenter(){
-            var el = document.getElementById('discardPileDisplay');
-            if(!el){
-                return { left: window.innerWidth - 100, top: window.innerHeight * 0.42, w: 80, h: 60 };
-            }
-            var dr = el.getBoundingClientRect();
-            return { left: dr.left + dr.width / 2, top: dr.top + dr.height / 2, w: dr.width, h: dr.height };
-        }
-
         function flyCardToDiscard(cardName, onComplete){
+            // Find source slot in hand
             var tSlot = null;
             document.querySelectorAll('#myCards .my-card-slot').forEach(function(s){
                 var i = s.querySelector('img');
                 if(i && i.alt === cardName) tSlot = s;
             });
             if(!tSlot){ if(onComplete) onComplete(); return; }
-            var wrap = tSlot.querySelector('.card-row-ls');
-            if(!wrap){ if(onComplete) onComplete(); return; }
-            var sr = wrap.getBoundingClientRect();
-            var tw = sr.width;
-            var th = sr.height;
-            var tr = getDiscardPileCenter();
+            var sr = tSlot.getBoundingClientRect();
+
+            // Target: the "Cards" no-click deck pile in zone-right
+            var discardPile = null;
+            document.querySelectorAll('.zone-right .deck-single.no-click').forEach(function(d){
+                var lbl = d.querySelector('.deck-ls-label');
+                if(lbl && lbl.textContent.trim() === 'Cards') discardPile = d;
+            });
+            var tr;
+            if(discardPile){
+                var dr = discardPile.getBoundingClientRect();
+                tr = { left: dr.left + dr.width/2, top: dr.top + dr.height/2 };
+            } else {
+                tr = { left: window.innerWidth - 120, top: window.innerHeight / 2 };
+            }
 
             var f = document.createElement('img');
             f.src = '/images/cards/' + cardName + '.png';
-            f.style.cssText = 'position:fixed;left:' + sr.left + 'px;top:' + sr.top + 'px;width:' + tw + 'px;height:' + th + 'px;'
-                + 'border-radius:7px;z-index:1100;pointer-events:none;object-fit:contain;'
-                + 'transition:left 0.62s cubic-bezier(0.34,1.06,0.64,1),top 0.62s cubic-bezier(0.34,1.06,0.64,1),transform 0.62s,opacity 0.25s ease-out;'
-                + 'box-shadow:0 8px 28px rgba(255,214,107,0.65);opacity:1;';
+            f.style.cssText = 'position:fixed;left:'+sr.left+'px;top:'+sr.top+'px;width:'+sr.width+'px;height:'+sr.height+'px;'
+                + 'border-radius:7px;z-index:999;pointer-events:none;object-fit:cover;'
+                + 'transition:left 0.55s cubic-bezier(0.4,0,0.2,1),top 0.55s cubic-bezier(0.4,0,0.2,1),transform 0.55s,opacity 0.4s;'
+                + 'box-shadow:0 0 18px rgba(255,214,107,0.5);';
             document.body.appendChild(f);
 
-            var tx = tr.left - tw / 2;
-            var ty = tr.top - th / 2;
-
             requestAnimationFrame(function(){ requestAnimationFrame(function(){
-                f.style.left = tx + 'px';
-                f.style.top  = ty + 'px';
-                f.style.transform = 'rotate(-6deg)';
+                f.style.left    = (tr.left - sr.width/2) + 'px';
+                f.style.top     = (tr.top  - sr.height/2) + 'px';
+                f.style.transform = 'scale(0.4) rotate(-15deg)';
+                f.style.opacity = '0';
             }); });
 
             setTimeout(function(){
-                f.style.opacity = '0';
-                setTimeout(function(){
-                    if(f.parentNode) document.body.removeChild(f);
-                    if(onComplete) onComplete();
-                }, 220);
-            }, 640);
+                if(f.parentNode) document.body.removeChild(f);
+                if(onComplete) onComplete();
+            }, 600);
         }
         function pickBankCard(idx){
             var bc = document.getElementById('bankCard'+idx);
@@ -2404,15 +2349,11 @@
             });
         }
         function drawFromDeck(){
-            var c1 = allCards[Math.floor(Math.random()*allCards.length)];
-            var c2 = allCards[Math.floor(Math.random()*allCards.length)];
-            var de = document.getElementById('cardDeckDraw');
-            flyCard(de, c1, function(){
-                counts[c1]++;
-                updateHandUI();
-                setTimeout(function(){
-                    flyCard(de, c2, function(){ counts[c2]++; updateHandUI(); });
-                }, 320);
+            var c1=allCards[Math.floor(Math.random()*allCards.length)];
+            var c2=allCards[Math.floor(Math.random()*allCards.length)];
+            var de=document.getElementById('cardDeckDraw');
+            flyCard(de,c1,function(){counts[c1]++;updateHandUI();
+                setTimeout(function(){flyCard(de,c2,function(){counts[c2]++;updateHandUI();});},300);
             });
         }
 
@@ -2578,15 +2519,7 @@
             var toDiscard=[];
             for(var i=0;i<useColor;i++)toDiscard.push(color);
             for(var i=0;i<useJoker;i++)toDiscard.push('joker');
-            function next(idx){
-                if(idx >= toDiscard.length){ finalizeClaim(route); return; }
-                var c = toDiscard[idx];
-                flyCardToDiscard(c, function(){
-                    counts[c] = Math.max(0, (counts[c]||0) - 1);
-                    updateHandUI();
-                    setTimeout(function(){ next(idx + 1); }, 130);
-                });
-            }
+            function next(idx){ if(idx>=toDiscard.length){finalizeClaim(route);return;} var c=toDiscard[idx];counts[c]=Math.max(0,(counts[c]||0)-1);updateHandUI(); flyCardToDiscard(c,function(){setTimeout(function(){next(idx+1);},120);}); }
             next(0);
         }
 
@@ -2606,5 +2539,24 @@
             document.body.appendChild(t);
             setTimeout(function(){t.style.opacity='0';setTimeout(function(){if(t.parentNode)document.body.removeChild(t);},400);},2500);
         }
+
+        document.addEventListener('DOMContentLoaded', function(){
+            if(typeof isUserAuthenticated === 'undefined' || !isUserAuthenticated) return;
+            var jc, pub, lid;
+            try{
+                jc  = sessionStorage.getItem('mpJoinCode');
+                pub = sessionStorage.getItem('mpWasPublic');
+                lid = sessionStorage.getItem('mpLobbyId');
+            }catch(e){}
+            if(!lid && !jc && pub !== '1') return;
+            mpAutoLobbyRestore = true;
+            initHubIfNeeded();
+            ensureHubConnected().then(function(){
+                isMultiplayer = true;
+                if(lid) return hubConnection.invoke('JoinLobbyById', lid);
+                if(jc) return hubConnection.invoke('JoinLobbyByCode', jc);
+                return hubConnection.invoke('JoinRandomPublicLobby');
+            }).catch(handleHubConnectError);
+        });
     </script>
 }
