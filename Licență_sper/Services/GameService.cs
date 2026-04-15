@@ -65,6 +65,14 @@ namespace Licență_sper.Services
             return new string(chars.ToArray());
         }
 
+        /// <summary>Dacă pleacă VIP-ul, primul jucător rămas în listă devine host (VIP).</summary>
+        private static void TransferVipIfHostLeft(Lobby lobby, string leavingConnectionId)
+        {
+            if (lobby.VipConnectionId != leavingConnectionId) return;
+            if (lobby.Players.Count == 0) return;
+            lobby.VipConnectionId = lobby.Players[0].ConnectionId;
+        }
+
         private string GenerateUniqueJoinCodeUnlocked()
         {
             const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -154,6 +162,7 @@ namespace Licență_sper.Services
                     if (_lobbies.TryGetValue(oldId, out var oldLobby))
                     {
                         oldLobby.Players.RemoveAll(p => p.ConnectionId == connectionId);
+                        TransferVipIfHostLeft(oldLobby, connectionId);
 
                         if (oldLobby.Players.Count == 0)
                         {
@@ -238,6 +247,7 @@ namespace Licență_sper.Services
                 if (!_lobbies.TryGetValue(lobbyId, out var lobby)) return null;
 
                 lobby.Players.RemoveAll(p => p.ConnectionId == connectionId);
+                TransferVipIfHostLeft(lobby, connectionId);
 
                 if (lobby.Players.Count == 0)
                 {
@@ -247,6 +257,59 @@ namespace Licență_sper.Services
                 }
 
                 return lobby;
+            }
+        }
+
+        /// <summary>Reintră în același lobby (ex. lobby public) după refresh, după ID-ul stabil al lobby-ului.</summary>
+        public (string? oldGroupId, Lobby? broadcastOld, Lobby? joined, string? error) TryJoinLobbyById(
+            string connectionId, string username, string? lobbyIdRaw)
+        {
+            if (string.IsNullOrWhiteSpace(lobbyIdRaw))
+                return (null, null, null, "Lobby invalid.");
+
+            var lobbyId = lobbyIdRaw.Trim();
+
+            lock (_lock)
+            {
+                if (!_lobbies.TryGetValue(lobbyId, out var target))
+                    return (null, null, null, "Nu mai există acest lobby.");
+
+                if (target.GameStarted)
+                    return (null, null, null, "Jocul a început deja.");
+
+                if (target.Players.Count >= 5)
+                    return (null, null, null, "Lobby plin.");
+
+                if (_connToLobby.TryGetValue(connectionId, out var curId) && curId == lobbyId
+                                                                          && target.Players.Any(p =>
+                                                                              p.ConnectionId ==
+                                                                              connectionId))
+                    return (null, null, target, null);
+
+                string? oldGroupId = null;
+                Lobby? broadcastOld = null;
+                if (_connToLobby.TryGetValue(connectionId, out var oldId))
+                {
+                    oldGroupId = oldId;
+                    _connToLobby.Remove(connectionId);
+                    if (_lobbies.TryGetValue(oldId, out var oldLobby))
+                    {
+                        oldLobby.Players.RemoveAll(p => p.ConnectionId == connectionId);
+                        TransferVipIfHostLeft(oldLobby, connectionId);
+
+                        if (oldLobby.Players.Count == 0)
+                        {
+                            if (oldLobby.JoinCode != null)
+                                _joinCodeToLobbyId.Remove(NormalizeJoinCode(oldLobby.JoinCode));
+                            _lobbies.Remove(oldId);
+                        }
+                        else
+                            broadcastOld = oldLobby;
+                    }
+                }
+
+                AddPlayerToLobby(target, connectionId, username);
+                return (oldGroupId, broadcastOld, target, null);
             }
         }
 
@@ -379,37 +442,12 @@ namespace Licență_sper.Services
 
         // ── Acțiuni de tură ───────────────────────────────────────────────────
 
-        /// <summary>
-        /// Apelat înainte de schimbarea jucătorului curent: anulează alegerea neterminată de rute
-        /// (cele 3 cărți merg la discard) și resetează contorul de trageri față-sus.
-        /// </summary>
-        public void CleanupIncompleteForLeavingTurn(GameState game)
-        {
-            lock (_lock)
-            {
-                var p = game.CurrentPlayer;
-                if (p == null) return;
-                p.CardDrawsThisTurn = 0;
-                if (game.PendingTurnRoutes.Remove(p.ConnectionId, out var offered))
-                {
-                    foreach (var c in offered)
-                        game.RouteDiscard.Add(c);
-                }
-            }
-        }
-
-        private static bool HasPendingRouteChoice(GameState game, string connectionId) =>
-            game.PendingTurnRoutes.ContainsKey(connectionId);
-
-        private static bool MidFaceUpDraw(GamePlayer player) => player.CardDrawsThisTurn > 0;
-
         public DrawResult? DrawFaceUpCard(string connectionId, int slotIndex)
         {
             lock (_lock)
             {
                 var (game, player) = ValidateTurn(connectionId);
                 if (game == null || player == null) return null;
-                if (HasPendingRouteChoice(game, connectionId)) return null;
                 if (player.CardDrawsThisTurn >= 2) return null;
                 if (slotIndex < 0 || slotIndex >= game.FaceUpCards.Count) return null;
 
@@ -437,7 +475,6 @@ namespace Licență_sper.Services
             {
                 var (game, player) = ValidateTurn(connectionId);
                 if (game == null || player == null) return null;
-                if (MidFaceUpDraw(player) || HasPendingRouteChoice(game, connectionId)) return null;
 
                 var drawn = new List<string>();
                 for (int i = 0; i < 2 && game.DrawDeck.Count > 0; i++)
@@ -459,7 +496,6 @@ namespace Licență_sper.Services
             {
                 var (game, player) = ValidateTurn(connectionId);
                 if (game == null || player == null) return null;
-                if (MidFaceUpDraw(player) || HasPendingRouteChoice(game, connectionId)) return null;
                 if (game.ClaimedRoutes.ContainsKey(routeId)) return null;
 
                 if (player.Hand.Count(c => c == color) < useColor) return null;
@@ -492,7 +528,6 @@ namespace Licență_sper.Services
             {
                 var (game, player) = ValidateTurn(connectionId);
                 if (game == null || player == null) return null;
-                if (MidFaceUpDraw(player) || HasPendingRouteChoice(game, connectionId)) return null;
 
                 if (game.RouteDeck.Count < 3)
                 {
@@ -514,9 +549,7 @@ namespace Licență_sper.Services
             {
                 var game = GetGameByConnection(connectionId);
                 if (game == null) return null;
-                if (game.CurrentPlayer?.ConnectionId != connectionId) return null;
                 if (!game.PendingTurnRoutes.TryGetValue(connectionId, out var offered)) return null;
-                if (keptIds == null || keptIds.Count == 0) return null;
 
                 var player = game.Players.FirstOrDefault(p => p.ConnectionId == connectionId);
                 if (player == null) return null;
