@@ -8,6 +8,9 @@ namespace Licență_sper.Hubs
     [Authorize]
     public class GameHub : Hub
     {
+        private const int TurnDurationSeconds = 120;
+        private const int DisconnectGraceSeconds = 60;
+
         private readonly GameService _game;
         private readonly IHubContext<GameHub> _hubContext; // ← necesar pentru background tasks
 
@@ -229,12 +232,59 @@ namespace Licență_sper.Hubs
                 await AdvanceTurn(game);
         }
 
+        /// <summary>Apelat după refresh/reconnect: clientul trimite vechiul ConnectionId.</summary>
+        public async Task<bool> ResumeActiveGame(string? previousConnectionId)
+        {
+            if (string.IsNullOrWhiteSpace(previousConnectionId)) return false;
+            var game = _game.TryResumeGame(Context.ConnectionId, previousConnectionId.Trim());
+            if (game == null) return false;
+
+            await Groups.AddToGroupAsync(Context.ConnectionId, game.LobbyId);
+            await BroadcastGameState(game);
+
+            // dacă jocul era în pauză și s-a reluat, anunțăm
+            if (!game.IsPaused)
+                await _hubContext.Clients.Group(game.LobbyId).SendAsync("GameResumed");
+
+            await SendTurnStateToCaller(game);
+            _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
+            return true;
+        }
+
+        /// <summary>Iese din joc (revine la Play), dar rămâne ghost în meci.</summary>
+        public async Task ExitGame()
+        {
+            var game = _game.ExitAsGhost(Context.ConnectionId);
+            if (game == null) return;
+
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, game.LobbyId);
+
+            // Dacă era rândul lui, trecem mai departe. Dacă nu, doar re-broadcast state.
+            await BroadcastGameState(game);
+            if (game.CurrentPlayer?.IsGhost == true)
+                await AdvanceTurn(game);
+        }
+
         public override async Task OnDisconnectedAsync(Exception? exception)
         {
-            _game.LeaveActiveGame(Context.ConnectionId);
-            var lobby = _game.RemovePlayer(Context.ConnectionId);
-            if (lobby != null && lobby.Players.Count > 0)
-                await BroadcastLobbyState(lobby);
+            // dacă e în meci, îl marcăm disconnected + pauză (60s). Dacă nu, îl scoatem din lobby normal.
+            var (game, player) = _game.SuspendOnDisconnect(Context.ConnectionId, DisconnectGraceSeconds);
+            if (game != null && player != null)
+            {
+                await _hubContext.Clients.Group(game.LobbyId).SendAsync("GamePaused", new
+                {
+                    username = player.Username,
+                    secondsLeft = DisconnectGraceSeconds
+                });
+                _ = RunDisconnectGraceCountdown(game.LobbyId, player.ConnectionId);
+            }
+            else
+            {
+                _game.LeaveActiveGame(Context.ConnectionId);
+                var lobby = _game.RemovePlayer(Context.ConnectionId);
+                if (lobby != null && lobby.Players.Count > 0)
+                    await BroadcastLobbyState(lobby);
+            }
 
             await base.OnDisconnectedAsync(exception);
         }
@@ -315,6 +365,7 @@ namespace Licență_sper.Hubs
         {
             await BroadcastGameState(game);
             await NotifyCurrentPlayer(game);
+            _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
         }
 
         private async Task AdvanceTurn(GameState game)
@@ -328,10 +379,40 @@ namespace Licență_sper.Hubs
                 return;
             }
 
-            game.AdvanceTurn();
-            await BroadcastGameState(game);
-            await NotifyCurrentPlayer(game);
-            _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId);
+            // avansează până găsește un jucător activ (non-ghost); dacă dă peste ghost, afișează "- out" 1s.
+            for (var i = 0; i < Math.Max(1, game.Players.Count); i++)
+            {
+                game.AdvanceTurn();
+                var cur = game.CurrentPlayer;
+                if (cur == null) break;
+
+                if (cur.IsGhost)
+                {
+                    await _hubContext.Clients.Group(game.LobbyId).SendAsync("TurnChanged", new
+                    {
+                        currentPlayerId = cur.ConnectionId,
+                        currentPlayerName = cur.Username,
+                        timeSeconds = 1,
+                        isOut = true
+                    });
+                    await Task.Delay(1000);
+                    continue;
+                }
+
+                if (cur.IsDisconnected)
+                {
+                    // în mod normal jocul ar fi pauzat; fallback: tratează ca ghost după expirare
+                    continue;
+                }
+
+                await BroadcastGameState(game);
+                await NotifyCurrentPlayer(game);
+                _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
+                return;
+            }
+
+            // Dacă toți sunt ghost/disconnected, termină jocul.
+            await EndGame(game);
         }
 
         private async Task NotifyCurrentPlayer(GameState game)
@@ -339,16 +420,32 @@ namespace Licență_sper.Hubs
             var current = game.CurrentPlayer;
             if (current == null) return;
 
+            game.TurnNonce++;
+            game.TurnStartUtc = DateTime.UtcNow;
+            if (game.TurnSecondsLeft <= 0 || game.TurnSecondsLeft > TurnDurationSeconds)
+                game.TurnSecondsLeft = TurnDurationSeconds;
+
             await _hubContext.Clients.Client(current.ConnectionId)
-                .SendAsync("YourTurn", new { timeSeconds = 120 });
+                .SendAsync("YourTurn", new { timeSeconds = game.TurnSecondsLeft });
 
             await _hubContext.Clients.GroupExcept(game.LobbyId, current.ConnectionId)
                 .SendAsync("TurnChanged", new
                 {
                     currentPlayerId = current.ConnectionId,
                     currentPlayerName = current.Username,
-                    timeSeconds = 120
+                    timeSeconds = game.TurnSecondsLeft,
+                    isOut = false
                 });
+        }
+
+        private async Task SendTurnStateToCaller(GameState game)
+        {
+            var cur = game.CurrentPlayer;
+            if (cur == null) return;
+            if (cur.ConnectionId == Context.ConnectionId)
+                await Clients.Caller.SendAsync("YourTurn", new { timeSeconds = game.TurnSecondsLeft });
+            else
+                await Clients.Caller.SendAsync("TurnChanged", new { currentPlayerId = cur.ConnectionId, currentPlayerName = cur.Username, timeSeconds = game.TurnSecondsLeft, isOut = false });
         }
 
         private async Task EndGame(GameState game)
@@ -407,11 +504,61 @@ namespace Licență_sper.Hubs
             }
         }
 
-        private async Task RunTurnTimeout(GameState game, string? expectedPlayerId)
+        private async Task RunTurnTimeout(GameState game, string? expectedPlayerId, int nonce, int seconds)
         {
-            await Task.Delay(TimeSpan.FromMinutes(2));
-            if (game.CurrentPlayer?.ConnectionId == expectedPlayerId)
+            if (seconds <= 0) seconds = TurnDurationSeconds;
+            await Task.Delay(TimeSpan.FromSeconds(seconds));
+            if (game.IsPaused) return;
+            if (game.TurnNonce != nonce) return;
+            if (game.CurrentPlayer?.ConnectionId == expectedPlayerId && game.CurrentPlayer is { IsGhost: false, IsDisconnected: false })
                 await AdvanceTurn(game);
+        }
+
+        private async Task RunDisconnectGraceCountdown(string lobbyId, string pausedPlayerConnectionId)
+        {
+            while (true)
+            {
+                await Task.Delay(1000);
+                var game = _game.GetGameByLobby(lobbyId);
+                if (game == null) return;
+                if (!game.IsPaused) return;
+                if (!string.Equals(game.PausedPlayerConnectionId, pausedPlayerConnectionId, StringComparison.Ordinal))
+                    return;
+
+                var ends = game.PauseEndsAtUtc ?? DateTime.UtcNow;
+                var left = (int)Math.Ceiling((ends - DateTime.UtcNow).TotalSeconds);
+                left = Math.Max(0, left);
+
+                await _hubContext.Clients.Group(lobbyId).SendAsync("GamePausedTick", new
+                {
+                    username = game.PausedPlayerName,
+                    secondsLeft = left
+                });
+
+                if (left <= 0)
+                {
+                    // expirare: devine ghost și jocul continuă
+                    _game.MakeGhostIfStillDisconnected(lobbyId, pausedPlayerConnectionId);
+                    game.IsPaused = false;
+                    game.PausedPlayerConnectionId = "";
+                    game.PausedPlayerName = "";
+                    game.PauseEndsAtUtc = null;
+                    game.TurnStartUtc = DateTime.UtcNow;
+
+                    await _hubContext.Clients.Group(lobbyId).SendAsync("PlayerBecameGhost", new { username = game.Players.FirstOrDefault(p => p.ConnectionId == pausedPlayerConnectionId)?.Username ?? "Player" });
+                    await BroadcastGameState(game);
+
+                    // dacă era rândul ghost-ului, trecem; altfel reluăm rândul curent cu secunde rămase
+                    if (game.CurrentPlayer?.IsGhost == true)
+                        await AdvanceTurn(game);
+                    else
+                    {
+                        await NotifyCurrentPlayer(game);
+                        _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
+                    }
+                    return;
+                }
+            }
         }
     }
 }
