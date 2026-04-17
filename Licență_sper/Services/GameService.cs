@@ -13,6 +13,8 @@ namespace Licență_sper.Services
         private readonly Dictionary<string, GameState> _games = new();
         private readonly Dictionary<string, string> _connToLobby = new();
         private readonly Dictionary<string, string> _connToGame = new();
+        /// <summary>ConnectionId vechi (după refresh/disconnect în meci) → lobbyId, până la Resume sau expirare.</summary>
+        private readonly Dictionary<string, string> _disconnectToGame = new();
 
         private static readonly string[] PlayerColors =
             { "#3fe0ff", "#ff4444", "#ffcc00", "#44ff88", "#cc44ff" };
@@ -403,6 +405,179 @@ namespace Licență_sper.Services
             }
         }
 
+        public GameState? GetGameByConnection(string connectionId)
+        {
+            lock (_lock)
+            {
+                if (!_connToGame.TryGetValue(connectionId, out var lobbyId)) return null;
+                return _games.TryGetValue(lobbyId, out var g) ? g : null;
+            }
+        }
+
+        public GameState? GetGameByLobby(string lobbyId)
+        {
+            lock (_lock)
+            {
+                return _games.TryGetValue(lobbyId, out var g) ? g : null;
+            }
+        }
+
+        /// <summary>
+        /// Voluntar: jucătorul iese complet din UI dar rămâne ca ghost (cărți/piese păstrate, tura sărită).
+        /// </summary>
+        public GameState? ExitAsGhost(string connectionId)
+        {
+            lock (_lock)
+            {
+                var game = GetGameByConnection(connectionId);
+                if (game == null) return null;
+                var p = game.Players.FirstOrDefault(x => x.ConnectionId == connectionId);
+                if (p == null) return null;
+                p.IsGhost = true;
+                p.IsDisconnected = false;
+                p.DisconnectedAtUtc = null;
+                p.DisconnectDeadlineUtc = null;
+
+                // dacă era în pauză pentru el, anulăm pauza
+                if (game.IsPaused && game.PausedPlayerConnectionId == connectionId)
+                {
+                    game.IsPaused = false;
+                    game.PausedPlayerConnectionId = "";
+                    game.PausedPlayerName = "";
+                    game.PauseEndsAtUtc = null;
+                }
+
+                _connToGame.Remove(connectionId);
+                _disconnectToGame.Remove(connectionId);
+                return game;
+            }
+        }
+
+        /// <summary>
+        /// Deconectare accidentală/refresh în meci: pune jocul pe pauză 60s și permite Resume cu vechiul ConnectionId.
+        /// </summary>
+        public (GameState? game, GamePlayer? player) SuspendOnDisconnect(string connectionId, int graceSeconds)
+        {
+            lock (_lock)
+            {
+                var game = GetGameByConnection(connectionId);
+                if (game == null) return (null, null);
+                var p = game.Players.FirstOrDefault(x => x.ConnectionId == connectionId);
+                if (p == null) return (null, null);
+
+                p.IsDisconnected = true;
+                p.DisconnectedAtUtc = DateTime.UtcNow;
+                p.DisconnectDeadlineUtc = DateTime.UtcNow.AddSeconds(graceSeconds);
+
+                // Pauză globală (dacă nu e deja pauzat)
+                if (!game.IsPaused)
+                {
+                    game.IsPaused = true;
+                    game.PausedPlayerConnectionId = connectionId;
+                    game.PausedPlayerName = p.Username;
+                    game.PauseEndsAtUtc = p.DisconnectDeadlineUtc;
+
+                    // îngheață timerul turei curente
+                    var elapsed = (int)Math.Floor((DateTime.UtcNow - game.TurnStartUtc).TotalSeconds);
+                    game.TurnSecondsLeft = Math.Max(0, game.TurnSecondsLeft - elapsed);
+                }
+
+                _connToGame.Remove(connectionId);
+                _disconnectToGame[connectionId] = game.LobbyId;
+                return (game, p);
+            }
+        }
+
+        /// <summary>Reia jocul după refresh/reconnect (în fereastra de grație).</summary>
+        public GameState? TryResumeGame(string newConnectionId, string previousConnectionId)
+        {
+            lock (_lock)
+            {
+                if (!_disconnectToGame.TryGetValue(previousConnectionId, out var lobbyId)) return null;
+                if (!_games.TryGetValue(lobbyId, out var game))
+                {
+                    _disconnectToGame.Remove(previousConnectionId);
+                    return null;
+                }
+
+                var p = game.Players.FirstOrDefault(x => x.ConnectionId == previousConnectionId);
+                if (p == null) { _disconnectToGame.Remove(previousConnectionId); return null; }
+                if (p.IsGhost) { _disconnectToGame.Remove(previousConnectionId); return null; }
+                if (p.DisconnectDeadlineUtc != null && DateTime.UtcNow > p.DisconnectDeadlineUtc.Value)
+                    return null;
+
+                RemapConnection(game, previousConnectionId, newConnectionId);
+                p.IsDisconnected = false;
+                p.DisconnectedAtUtc = null;
+                p.DisconnectDeadlineUtc = null;
+
+                _disconnectToGame.Remove(previousConnectionId);
+                _connToGame[newConnectionId] = lobbyId;
+
+                // dacă jocul era pauzat așteptând acest jucător, de-pauzăm
+                if (game.IsPaused && game.PausedPlayerConnectionId == newConnectionId)
+                {
+                    game.IsPaused = false;
+                    game.PausedPlayerConnectionId = "";
+                    game.PausedPlayerName = "";
+                    game.PauseEndsAtUtc = null;
+                    game.TurnStartUtc = DateTime.UtcNow; // reluăm timerul de la TurnSecondsLeft
+                }
+
+                return game;
+            }
+        }
+
+        public bool MakeGhostIfStillDisconnected(string lobbyId, string connectionId)
+        {
+            lock (_lock)
+            {
+                if (!_games.TryGetValue(lobbyId, out var game)) return false;
+                var p = game.Players.FirstOrDefault(x => x.ConnectionId == connectionId);
+                if (p == null) return false;
+                if (!p.IsDisconnected) return false;
+                p.IsDisconnected = false;
+                p.IsGhost = true;
+                p.DisconnectedAtUtc = null;
+                p.DisconnectDeadlineUtc = null;
+                _disconnectToGame.Remove(connectionId);
+                return true;
+            }
+        }
+
+        private static void RemapConnection(GameState game, string oldId, string newId)
+        {
+            if (oldId == newId) return;
+
+            foreach (var p in game.Players)
+            {
+                if (p.ConnectionId == oldId)
+                    p.ConnectionId = newId;
+            }
+
+            if (game.PendingInitialRoutes.TryGetValue(oldId, out var init))
+            {
+                game.PendingInitialRoutes.Remove(oldId);
+                game.PendingInitialRoutes[newId] = init;
+            }
+            if (game.PendingTurnRoutes.TryGetValue(oldId, out var turn))
+            {
+                game.PendingTurnRoutes.Remove(oldId);
+                game.PendingTurnRoutes[newId] = turn;
+            }
+            if (game.PlayersConfirmedRoutes.Remove(oldId))
+                game.PlayersConfirmedRoutes.Add(newId);
+
+            foreach (var kv in game.ClaimedRoutes)
+            {
+                if (kv.Value.PlayerId == oldId)
+                    kv.Value.PlayerId = newId;
+            }
+
+            if (game.IsPaused && game.PausedPlayerConnectionId == oldId)
+                game.PausedPlayerConnectionId = newId;
+        }
+
         /// <summary>Șterge lobby-ul după meci; apelat după RemoveGame.</summary>
         public void DisbandLobbyAfterMatch(string lobbyId)
         {
@@ -568,12 +743,6 @@ namespace Licență_sper.Services
 
         // ── Helpers ────────────────────────────────────────────────────────────
 
-        public GameState? GetGameByConnection(string connectionId)
-        {
-            if (!_connToGame.TryGetValue(connectionId, out var lobbyId)) return null;
-            return _games.TryGetValue(lobbyId, out var g) ? g : null;
-        }
-
         public void RemoveGame(string lobbyId)
         {
             lock (_lock)
@@ -590,7 +759,10 @@ namespace Licență_sper.Services
         {
             var game = GetGameByConnection(connectionId);
             var player = game?.CurrentPlayer;
-            if (player?.ConnectionId != connectionId) return (null, null);
+            if (game == null || player == null) return (null, null);
+            if (game.IsPaused) return (null, null);
+            if (player.ConnectionId != connectionId) return (null, null);
+            if (player.IsGhost || player.IsDisconnected) return (null, null);
             return (game, player);
         }
 

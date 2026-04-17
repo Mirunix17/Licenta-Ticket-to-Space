@@ -142,7 +142,30 @@
 </div>
 
 <div id="gameBoard" class="game-board-wrapper" style="display:none;">
-    <button class="exit-btn" onclick="exitGame()">✕ Exit</button>
+    <button class="exit-btn" onclick="requestExitGame()">✕ Exit</button>
+
+    <!-- Exit confirm -->
+    <div id="exitConfirmOverlay" style="display:none;position:fixed;inset:0;z-index:1300;background:rgba(5,7,26,0.72);align-items:center;justify-content:center;">
+        <div style="width:min(92vw,380px);background:rgba(0,0,0,0.72);border:1px solid rgba(63,224,255,0.18);border-radius:16px;padding:18px 16px;box-shadow:0 20px 60px rgba(0,0,0,0.65);">
+            <div style="font-family:Orbitron,sans-serif;color:#3fe0ff;letter-spacing:2px;text-transform:uppercase;font-size:0.85rem;text-align:center;margin-bottom:10px;">Are you sure?</div>
+            <div style="color:rgba(255,255,255,0.75);font-size:0.75rem;text-align:center;line-height:1.4;margin-bottom:14px;">
+                Vei părăsi jocul. Dacă confirmi, vei deveni <b>out</b> (ghost) și tura ta va fi sărită.
+            </div>
+            <div style="display:flex;gap:10px;justify-content:center;">
+                <button class="tb-btn btn-red" onclick="confirmExitGame()">Yes, exit</button>
+                <button class="tb-btn btn-green" onclick="cancelExitGame()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pause overlay -->
+    <div id="pauseOverlay" style="display:none;position:fixed;inset:0;z-index:1250;background:rgba(5,7,26,0.78);align-items:center;justify-content:center;pointer-events:auto;">
+        <div style="width:min(92vw,520px);background:rgba(0,0,0,0.62);border:1px solid rgba(255,214,107,0.22);border-radius:16px;padding:18px 16px;box-shadow:0 20px 60px rgba(0,0,0,0.65);text-align:center;">
+            <div style="font-family:Orbitron,sans-serif;color:#ffd66b;letter-spacing:2px;text-transform:uppercase;font-size:0.8rem;">Game paused</div>
+            <div id="pauseMsg" style="margin-top:10px;color:rgba(255,255,255,0.8);font-size:0.78rem;line-height:1.4;"></div>
+            <div id="pauseCountdown" style="margin-top:10px;font-family:Orbitron,sans-serif;color:#3fe0ff;font-size:1.4rem;"></div>
+        </div>
+    </div>
 
     <div class="zone-top">
         <div class="player-zone opponent"><div class="player-label">👾 Opponent 1</div><div class="cards-row"><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /></div><div class="pieces-counter">🚀 48</div></div>
@@ -1512,10 +1535,6 @@
         }
 
         function exitGame(){
-            if(isMultiplayer && hubConnection){
-                clearMpReconnectHints();
-                hubConnection.invoke('LeaveLobby').catch(function(){});
-            }
             document.getElementById('gameBoard').style.display='none';
             document.getElementById('missionModal').style.display='flex';
             document.getElementById('mpMenuModal').style.display='none';
@@ -1525,6 +1544,22 @@
             isMyTurn = false;
             stopLobbyTimer();
             stopTurnTimer();
+        }
+
+        function requestExitGame(){
+            document.getElementById('exitConfirmOverlay').style.display = 'flex';
+        }
+        function cancelExitGame(){
+            document.getElementById('exitConfirmOverlay').style.display = 'none';
+        }
+        function confirmExitGame(){
+            document.getElementById('exitConfirmOverlay').style.display = 'none';
+            if(isMultiplayer && hubConnection){
+                try{ sessionStorage.removeItem('mpPrevGameConn'); }catch(e){}
+                clearMpReconnectHints();
+                hubConnection.invoke('ExitGame').catch(function(){});
+            }
+            exitGame();
         }
 
         // ═══════════════════════════════════════════════════════
@@ -1618,6 +1653,27 @@
             hubConnection.on('TurnChanged',        onTurnChanged);
             hubConnection.on('ActionResult',       onActionResult);
             hubConnection.on('GameOver',           onGameOver);
+            hubConnection.on('GamePaused', function(d){
+                setActionsEnabled(false);
+                stopTurnTimer();
+                var msg = 'Jucătorul ' + escHtml(d.username || 'Player') + ' s-a deconectat. Se așteaptă reconectarea…';
+                document.getElementById('pauseMsg').textContent = msg;
+                document.getElementById('pauseCountdown').textContent = (d.secondsLeft != null ? d.secondsLeft : 60) + 's';
+                document.getElementById('pauseOverlay').style.display = 'flex';
+            });
+            hubConnection.on('GamePausedTick', function(d){
+                var msg = 'Jucătorul ' + escHtml(d.username || 'Player') + ' s-a deconectat. Se așteaptă reconectarea…';
+                document.getElementById('pauseMsg').textContent = msg;
+                document.getElementById('pauseCountdown').textContent = (d.secondsLeft != null ? d.secondsLeft : 0) + 's';
+                document.getElementById('pauseOverlay').style.display = 'flex';
+            });
+            hubConnection.on('GameResumed', function(){
+                document.getElementById('pauseOverlay').style.display = 'none';
+            });
+            hubConnection.on('PlayerBecameGhost', function(d){
+                document.getElementById('pauseOverlay').style.display = 'none';
+                showToast('👻 ' + (d && d.username ? d.username : 'Player') + ' is out. Game continues.');
+            });
             hubConnection.on('Error', function(msg){
                 if(mpAutoLobbyRestore){
                     clearMpReconnectHints();
@@ -1638,6 +1694,10 @@
             });
 
             hubConnection.onreconnected(function(){
+                try{
+                    var prev = sessionStorage.getItem('mpPrevGameConn');
+                    if(prev) hubConnection.invoke('ResumeActiveGame', prev).catch(function(){});
+                }catch(e){}
                 var lid = sessionStorage.getItem('mpLobbyId');
                 var jc  = sessionStorage.getItem('mpJoinCode');
                 if(lid){
@@ -1654,7 +1714,13 @@
             initHubIfNeeded();
             if(hubConnection.state === signalR.HubConnectionState.Connected)
                 return Promise.resolve();
-            return hubConnection.start().then(function(){ isMultiplayer = true; });
+            return hubConnection.start().then(function(){
+                isMultiplayer = true;
+                try{
+                    var prev = sessionStorage.getItem('mpPrevGameConn');
+                    if(prev) hubConnection.invoke('ResumeActiveGame', prev).catch(function(){});
+                }catch(e){}
+            });
         }
 
         function handleHubConnectError(err){
@@ -1957,9 +2023,16 @@
             startTurnTimer(data.timeSeconds);
             document.getElementById('gameBoard').classList.add('my-turn-flash');
             setTimeout(function(){ document.getElementById('gameBoard').classList.remove('my-turn-flash'); }, 800);
+            try{ if(hubConnection && hubConnection.connectionId) sessionStorage.setItem('mpPrevGameConn', hubConnection.connectionId); }catch(e){}
         }
 
         function onTurnChanged(data){
+            if(data && data.isOut){
+                setActionsEnabled(false);
+                stopTurnTimer();
+                showTurnIndicator('👾 ' + escHtml(data.currentPlayerName) + ' - out');
+                return;
+            }
             isMyTurn = (data.currentPlayerId === myPlayerId);
             setActionsEnabled(isMyTurn);
             if(!isMyTurn){
@@ -1974,6 +2047,15 @@
             el.style.display = 'block';
             setTimeout(function(){ el.style.display = 'none'; }, 2200);
         }
+
+        // păstrează connectionId pentru Resume la refresh
+        window.addEventListener('beforeunload', function(){
+            try{
+                if(hubConnection && hubConnection.connectionId && document.getElementById('gameBoard').style.display !== 'none'){
+                    sessionStorage.setItem('mpPrevGameConn', hubConnection.connectionId);
+                }
+            }catch(e){}
+        });
 
         function startTurnTimer(seconds){
             stopTurnTimer();
