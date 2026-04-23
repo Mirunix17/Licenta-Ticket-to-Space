@@ -595,9 +595,10 @@
     }
 
     /* ── MIDDLE ── */
+    /* Lățime plafonată: pe monitoare late 0.33fr face coloane de sute de px → cărți „uriașe”. Același plafon = mână = bancă, consistent între browsere. */
     .zone-middle {
         display: grid;
-        grid-template-columns: minmax(220px, 0.33fr) 1fr minmax(220px, 0.33fr);
+        grid-template-columns: minmax(200px, min(232px, 38vw)) 1fr minmax(200px, min(232px, 38vw));
         overflow: hidden;
         min-height: 0;
     }
@@ -689,10 +690,13 @@
     }
 
     .card-row-ls {
+        box-sizing: border-box;
         width: 100%;
+        max-width: 100%;
         aspect-ratio: 4 / 3;
         position: relative;
         flex-shrink: 0;
+        min-height: 0;
         border-radius: 7px;
         overflow: hidden;
         border: 2px solid rgba(255,255,255,0.18);
@@ -707,6 +711,8 @@
             left: 50%;
             width: 100%;
             height: 100%;
+            max-width: 100%;
+            max-height: 100%;
             transform: translate(-50%, -50%);
             object-fit: contain;
             object-position: center;
@@ -721,14 +727,13 @@
             cursor: default;
         }
 
-    /* Mână + bancă + teancuri: aceeași „amprentă” – lățimea coloanei, aspect 4/3, orientare landscape (PNG-uri) */
+    /* Mână + bancă + teancuri: aceeași lățime (plafonată de coloană), aspect 4/3, fără height:auto (strică aspect-ratio pe unele browsere) */
     .zone-left .my-card-slot .card-row-ls,
     .zone-right .bank-color-list .card-row-ls,
     .zone-right .deck-single .card-row-ls {
         width: 100% !important;
         max-width: 100% !important;
         flex: initial;
-        height: auto;
         border-radius: 7px;
         border-width: 2px;
         box-shadow: 0 3px 10px rgba(0,0,0,0.5);
@@ -816,7 +821,10 @@
 
     .deck-card-wrap {
         position: relative;
-        overflow: visible !important;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
     }
 
     .deck-img {
@@ -825,6 +833,8 @@
         left: 50%;
         width: 100%;
         height: 100%;
+        max-width: 100%;
+        max-height: 100%;
         transform: translate(-50%, -50%);
         object-fit: contain;
         object-position: center;
