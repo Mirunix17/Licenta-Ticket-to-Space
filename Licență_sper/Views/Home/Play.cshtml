@@ -245,7 +245,7 @@
             </div>
             <div class="zone-left-routes-block">
                 <div class="side-divider"></div>
-                <div class="side-dest-label">🗺️ Routes <span class="side-dest-hint">(click pentru mărire)</span></div>
+                <div class="side-dest-label">🗺️ Routes</div>
                 <div class="side-dest-grid" id="myDestinationCards"></div>
             </div>
         </div>
@@ -597,7 +597,7 @@
     /* ── MIDDLE ── */
     .zone-middle {
         display: grid;
-        grid-template-columns: minmax(196px, 0.28fr) 1fr minmax(196px, 0.28fr);
+        grid-template-columns: minmax(232px, 0.34fr) 1fr minmax(232px, 0.34fr);
         overflow: hidden;
         min-height: 0;
     }
@@ -607,10 +607,10 @@
         display: flex;
         flex-direction: column;
         align-items: stretch;
-        padding: 6px 6px;
-        gap: 4px;
+        padding: 8px 8px;
+        gap: 6px;
         overflow-x: hidden;
-        overflow-y: hidden;
+        overflow-y: auto;
         scrollbar-width: thin;
         scrollbar-color: rgba(63,224,255,0.2) transparent;
     }
@@ -623,31 +623,24 @@
     .zone-left-hand-block {
         flex: 0 1 auto;
         min-height: 0;
-        max-height: 52vh;
-        overflow-y: auto;
-        overflow-x: hidden;
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 6px;
     }
 
     .zone-left-routes-block {
         margin-top: auto;
         flex: 0 1 auto;
         min-height: 0;
-        max-height: 34vh;
-        overflow-y: auto;
-        overflow-x: hidden;
         display: flex;
         flex-direction: column;
-        gap: 4px;
-        padding-top: 2px;
+        gap: 6px;
+        padding-top: 4px;
     }
 
     .zone-right {
         background: rgba(0,0,0,0.5);
         border-left: 1px solid rgba(63,224,255,0.08);
-        overflow-y: auto;
     }
 
     .side-panel-label {
@@ -688,14 +681,6 @@
         flex-shrink: 0;
     }
 
-    .side-dest-hint {
-        font-size: 0.48rem;
-        font-weight: normal;
-        color: rgba(63,224,255,0.45);
-        letter-spacing: 0;
-        text-transform: none;
-    }
-
     .card-row-ls {
         width: 100%;
         aspect-ratio: 4 / 3;
@@ -729,66 +714,51 @@
             cursor: default;
         }
 
-    /* Compact train cards in sidebar (hand + bank + decks) — less vertical scroll */
-    .zone-left .my-card-slot .card-row-ls,
-    .zone-right .bank-color-list .card-row-ls,
-    .zone-right .deck-single .card-row-ls {
-        flex: 0 0 46px !important;
-        width: 46px !important;
-        max-width: 46px !important;
-        height: 35px;
-        aspect-ratio: 4 / 3;
-        border-radius: 5px;
-        border-width: 1px;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.45);
-        align-self: center;
-    }
-
-    .zone-right .bank-color-list,
-    .zone-right .deck-single {
-        align-items: center;
-    }
-
     .side-color-list {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 4px;
         width: 100%;
     }
 
     .my-card-slot {
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: 5px;
         width: 100%;
     }
 
+        .my-card-slot .card-row-ls {
+            flex: 1;
+            min-width: 0;
+        }
+
     .card-count {
-        font-size: 0.72rem;
+        font-size: 1rem;
         font-weight: bold;
         color: #3fe0ff;
         font-family: 'Orbitron',sans-serif;
-        min-width: 16px;
+        min-width: 20px;
         text-align: right;
         flex-shrink: 0;
     }
 
     #myCards .card-row-ls:hover:not(.empty) {
-        transform: translateX(2px) scale(1.03);
-        box-shadow: 0 4px 14px rgba(63,224,255,0.4);
+        transform: translateX(4px) scale(1.04);
+        box-shadow: 0 6px 22px rgba(63,224,255,0.45);
         z-index: 20;
     }
 
     .bank-color-list {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 4px;
         width: 100%;
     }
 
         .bank-color-list .card-row-ls:hover {
-            transform: translateX(-2px) scale(1.03);
-            box-shadow: 0 4px 14px rgba(255,214,107,0.4);
+            transform: translateX(-4px) scale(1.04);
+            box-shadow: 0 6px 22px rgba(255,214,107,0.45);
             z-index: 20;
         }
 
@@ -817,8 +787,8 @@
         }
 
         .deck-single.clickable:hover .card-row-ls {
-            transform: scale(1.03);
-            box-shadow: 0 4px 14px rgba(255,214,107,0.4);
+            transform: scale(1.04);
+            box-shadow: 0 6px 22px rgba(255,214,107,0.45);
             border-color: rgba(255,214,107,0.8);
         }
 
@@ -858,9 +828,9 @@
         }
 
     .deck-ls-label {
-        margin-top: 1px;
-        margin-bottom: 1px;
-        font-size: 0.42rem;
+        margin-top: 2px;
+        margin-bottom: 2px;
+        font-size: 0.48rem;
         color: rgba(255,255,255,0.42);
         font-family: 'Orbitron',sans-serif;
         white-space: nowrap;
@@ -870,50 +840,42 @@
     .side-dest-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 4px;
+        gap: 3px;
         width: 100%;
     }
 
     .my-dest-card-mini {
-        border-radius: 5px;
-        border: 1px solid rgba(63,224,255,0.28);
-        background: rgba(5,7,26,0.9);
-        overflow: hidden;
+        margin: 0;
+        padding: 0;
+        border: none;
+        background: transparent;
+        border-radius: 0;
+        box-shadow: none;
+        overflow: visible;
         cursor: pointer;
-        transition: transform 0.15s, border-color 0.15s;
-        display: flex;
-        flex-direction: column;
+        transition: opacity 0.15s, filter 0.15s;
+        display: block;
     }
 
         .my-dest-card-mini:hover {
-            transform: scale(1.04);
-            z-index: 30;
-            border-color: #3fe0ff;
-            box-shadow: 0 2px 10px rgba(63,224,255,0.3);
+            opacity: 0.9;
+            filter: brightness(1.08);
         }
 
-        .my-dest-card-mini img.route-card-img {
+        .my-dest-card-mini img.route-card-img,
+        .my-dest-card-mini img.route-thumb-plain {
             width: 100%;
             height: auto;
-            max-height: 48px;
+            max-height: 52px;
             object-fit: contain;
             object-position: center;
-            background: #05071a;
+            background: transparent;
             display: block;
-        }
-
-    .my-dest-card-mini-label {
-        font-size: 0.34rem;
-        color: rgba(255,255,255,0.72);
-        padding: 2px 2px;
-        text-align: center;
-        line-height: 1.2;
-        background: rgba(0,0,0,0.65);
-    }
-
-        .my-dest-card-mini-label .dest-pts {
-            color: #ffd700;
-            font-family: 'Orbitron',sans-serif;
+            margin: 0;
+            padding: 0;
+            border: none;
+            border-radius: 0;
+            vertical-align: top;
         }
 
     /* ── MAP ── */
@@ -1127,9 +1089,19 @@
         width: 100%;
     }
 
+    #forcedLongRouteCard {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        box-sizing: border-box;
+    }
+
+    /* Modal route cards: forced long + celelalte au același max-width */
     .dest-card {
-        flex: 1 1 300px;
-        max-width: min(100%, 460px);
+        flex: 1 1 260px;
+        max-width: min(100%, 340px);
+        width: 100%;
+        box-sizing: border-box;
         border-radius: 14px;
         border: 2px solid rgba(255,255,255,0.12);
         background: rgba(255,255,255,0.04);
@@ -1145,7 +1117,7 @@
         .dest-card img.route-card-img {
             width: 100%;
             height: auto;
-            max-height: min(66vh, 560px);
+            max-height: min(50vh, 380px);
             object-fit: contain;
             object-position: center;
             background: #05071a;
@@ -1212,42 +1184,45 @@
         display: flex;
     }
 
-    /* ── ROUTE INSPECT (sidebar thumb → fullscreen preview) ── */
+    /* ── ROUTE INSPECT (thumb → bottom sheet; harta rămâne vizibilă) ── */
     .route-inspect-overlay {
         position: fixed;
         inset: 0;
         z-index: 650;
-        background: rgba(0,0,0,0.88);
+        background: rgba(5, 7, 26, 0.38);
         display: none;
-        align-items: center;
+        align-items: flex-end;
         justify-content: center;
-        padding: 14px;
+        padding: 10px 12px max(14px, env(safe-area-inset-bottom, 14px)) 12px;
     }
 
     .route-inspect-card {
         position: relative;
-        max-width: min(96vw, 920px);
-        max-height: 92vh;
-        border-radius: 16px;
-        border: 1px solid rgba(63,224,255,0.35);
-        background: rgba(5,7,26,0.98);
-        padding: 12px 12px 14px;
-        box-shadow: 0 0 50px rgba(63,224,255,0.14);
+        width: min(88vw, 440px);
+        max-width: min(88vw, 440px);
+        margin-bottom: max(6vh, 48px);
+        border-radius: 14px;
+        border: 1px solid rgba(63,224,255,0.28);
+        background: rgba(8, 10, 28, 0.82);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        padding: 10px 12px 12px;
+        box-shadow: 0 -12px 40px rgba(0,0,0,0.45);
     }
 
     .route-inspect-close {
         position: absolute;
-        top: 8px;
-        right: 10px;
+        top: 6px;
+        right: 8px;
         z-index: 2;
-        width: 32px;
-        height: 32px;
+        width: 30px;
+        height: 30px;
         border-radius: 8px;
-        border: 1px solid rgba(255,255,255,0.2);
-        background: rgba(0,0,0,0.55);
-        color: rgba(255,255,255,0.85);
+        border: 1px solid rgba(255,255,255,0.22);
+        background: rgba(0,0,0,0.45);
+        color: rgba(255,255,255,0.9);
         font-family: 'Orbitron',sans-serif;
-        font-size: 0.75rem;
+        font-size: 0.72rem;
         cursor: pointer;
         line-height: 1;
         padding: 0;
@@ -1261,22 +1236,22 @@
     .route-inspect-img {
         display: block;
         max-width: 100%;
-        max-height: min(80vh, 640px);
+        max-height: min(32vh, 300px);
         width: auto;
         height: auto;
         margin: 0 auto;
         object-fit: contain;
         object-position: center;
-        background: #05071a;
-        border-radius: 10px;
+        background: transparent;
+        border-radius: 8px;
     }
 
     .route-inspect-caption {
-        margin-top: 10px;
+        margin-top: 8px;
         text-align: center;
         font-family: 'Orbitron',sans-serif;
-        font-size: 0.82rem;
-        color: #3fe0ff;
+        font-size: 0.7rem;
+        color: rgba(63,224,255,0.95);
         line-height: 1.35;
     }
 
@@ -1638,7 +1613,7 @@
         function toggleDestCard(div){div.classList.toggle('selected');var mk=routeDrawMinKeep;document.getElementById('routeDrawOkBtn').disabled=document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').length<mk;}
         function confirmRouteDraw(){var kept=[];document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').forEach(function(d){kept.push(d.dataset.cardId);});pendingDestCards.forEach(function(c){if(kept.indexOf(c.id)>=0)myDestinationHand.push(c);else destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];renderMyDestinationHand();showToast('🗺️ '+kept.length+' route'+(kept.length>1?'s':'')+' added!');}
         function cancelRouteDraw(){pendingDestCards.forEach(function(c){destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];}
-        function renderMyDestinationHand(){var g=document.getElementById('myDestinationCards');if(!g)return;g.innerHTML='';myDestinationHand.forEach(function(c){var div=document.createElement('div');div.className='my-dest-card-mini';div.title='Click pentru imagine mare: '+c.from+' → '+c.to+' ('+c.points+' pts)';div.onclick=function(){openRouteInspect(c);};div.innerHTML='<img class="route-card-img" src="'+routeImgSrc(c)+'" alt="route"/><div class="my-dest-card-mini-label">'+c.from+' → '+c.to+'<br/><span class="dest-pts">'+c.points+'pt '+(c.type==='long'?'🌟':'⭐')+'</span></div>';g.appendChild(div);});}
+        function renderMyDestinationHand(){var g=document.getElementById('myDestinationCards');if(!g)return;g.innerHTML='';myDestinationHand.forEach(function(c){var div=document.createElement('div');div.className='my-dest-card-mini';div.title=c.from+' → '+c.to+' ('+c.points+' pts) — click pentru detaliu';div.onclick=function(){openRouteInspect(c);};div.innerHTML='<img class="route-card-img route-thumb-plain" src="'+routeImgSrc(c)+'" alt=""/>';g.appendChild(div);});}
 
         // ── SCORING ──────────────────────────────────────────
         var SCORE_MAP = {1:1, 2:2, 3:4, 4:7, 5:10, 6:15, 7:18, 8:21};
@@ -2173,7 +2148,6 @@
                     // card vizual în modal
                     var div = document.createElement('div');
                     div.className = 'dest-card';
-                    div.style.maxWidth = '260px';
                     div.style.cursor = 'default';
                     div.innerHTML =
                         '<img class="route-card-img" src="' + routeImgSrc(data.forcedLong) + '" alt="route"/>' +
