@@ -389,7 +389,18 @@ namespace Licență_sper.Hubs
 
         private async Task<bool> StartGame(Lobby lobby)
         {
-            var (game, kicked) = _game.CreateGame(lobby);
+            GameState? game;
+            List<string> kicked;
+            try
+            {
+                (game, kicked) = _game.CreateGame(lobby);
+            }
+            catch (InvalidOperationException ex)
+            {
+                await _hubContext.Clients.Group(lobby.Id).SendAsync("Error",
+                    "Config rute invalidă: " + ex.Message);
+                return false;
+            }
             if (game == null)
                 return false;
 
