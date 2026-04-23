@@ -18,6 +18,7 @@ namespace Licență_sper.Models
     public class LobbyPlayer
     {
         public string ConnectionId { get; set; } = "";
+        public string UserId { get; set; } = "";
         public string Username { get; set; } = "";
         public string Color { get; set; } = "#3fe0ff";
         public bool IsReady { get; set; } = false;
@@ -72,6 +73,7 @@ namespace Licență_sper.Models
     public class GamePlayer
     {
         public string ConnectionId { get; set; } = "";
+        public string UserId { get; set; } = "";
         public string Username { get; set; } = "";
         public string Color { get; set; } = "#3fe0ff";
         public int Score { get; set; } = 0;
@@ -79,6 +81,8 @@ namespace Licență_sper.Models
         public List<string> Hand { get; set; } = new();
         public List<DestinationCard> DestinationCards { get; set; } = new();
         public int CardDrawsThisTurn { get; set; } = 0;
+        /// <summary>O singură acțiune pe tură (draw/claim/draw routes). Pentru face-up draw, permite 2 trageri în cadrul aceleiași acțiuni.</summary>
+        public bool HasTakenTurnAction { get; set; } = false;
 
         /// <summary>Dacă devine ghost, rămâne în joc dar turele lui sunt sărite.</summary>
         public bool IsGhost { get; set; } = false;

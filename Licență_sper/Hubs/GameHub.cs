@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Licență_sper.Services;
 using Licență_sper.Models;
+using System.Security.Claims;
 
 namespace Licență_sper.Hubs
 {
@@ -19,6 +20,9 @@ namespace Licență_sper.Hubs
             _game = game;
             _hubContext = hubContext;
         }
+
+        private string? GetUserId() =>
+            Context.User?.FindFirstValue(ClaimTypes.NameIdentifier);
 
         // ── Lobby ────────────────────────────────────────────────────────────
 
@@ -43,7 +47,7 @@ namespace Licență_sper.Hubs
 
             await LeavePreviousLobbyGroup();
 
-            var (lobby, _, shouldStartTimer) = _game.CreatePrivateLobby(Context.ConnectionId, username);
+            var (lobby, _, shouldStartTimer) = _game.CreatePrivateLobby(Context.ConnectionId, username, GetUserId());
 
             if (NeedAddToNewGroup(null, lobby.Id))
                 await Groups.AddToGroupAsync(Context.ConnectionId, lobby.Id);
@@ -59,8 +63,25 @@ namespace Licență_sper.Hubs
             if (string.IsNullOrEmpty(username))
                 username = "Player";
 
+            // Dacă era în meci și s-a deconectat (browser închis), încearcă să reia jocul pe baza UserId + cod.
+            var uid = GetUserId();
+            if (!string.IsNullOrWhiteSpace(uid))
+            {
+                var resumed = _game.TryResumeGameByJoinCode(Context.ConnectionId, uid!, joinCode);
+                if (resumed != null)
+                {
+                    await Groups.AddToGroupAsync(Context.ConnectionId, resumed.LobbyId);
+                    await BroadcastGameState(resumed);
+                    if (!resumed.IsPaused)
+                        await _hubContext.Clients.Group(resumed.LobbyId).SendAsync("GameResumed");
+                    await SendTurnStateToCaller(resumed);
+                    _ = RunTurnTimeout(resumed, resumed.CurrentPlayer?.ConnectionId, resumed.TurnNonce, resumed.TurnSecondsLeft);
+                    return;
+                }
+            }
+
             var (oldGid, broadcastOld, joined, err) =
-                _game.TrySwitchToLobbyByCode(Context.ConnectionId, username, joinCode);
+                _game.TrySwitchToLobbyByCode(Context.ConnectionId, username, joinCode, uid);
             if (err != null || joined == null)
             {
                 await Clients.Caller.SendAsync("Error", err ?? "Nu te poți alătura lobby-ului.");
@@ -86,8 +107,24 @@ namespace Licență_sper.Hubs
             if (string.IsNullOrEmpty(username))
                 username = "Player";
 
+            var uid = GetUserId();
+            if (!string.IsNullOrWhiteSpace(uid) && !string.IsNullOrWhiteSpace(lobbyId))
+            {
+                var resumed = _game.TryResumeGameByUserId(Context.ConnectionId, uid!, lobbyId.Trim());
+                if (resumed != null)
+                {
+                    await Groups.AddToGroupAsync(Context.ConnectionId, resumed.LobbyId);
+                    await BroadcastGameState(resumed);
+                    if (!resumed.IsPaused)
+                        await _hubContext.Clients.Group(resumed.LobbyId).SendAsync("GameResumed");
+                    await SendTurnStateToCaller(resumed);
+                    _ = RunTurnTimeout(resumed, resumed.CurrentPlayer?.ConnectionId, resumed.TurnNonce, resumed.TurnSecondsLeft);
+                    return;
+                }
+            }
+
             var (oldGid, broadcastOld, joined, err) =
-                _game.TryJoinLobbyById(Context.ConnectionId, username, lobbyId);
+                _game.TryJoinLobbyById(Context.ConnectionId, username, lobbyId, uid);
             if (err != null || joined == null)
             {
                 await Clients.Caller.SendAsync("Error", err ?? "Nu te poți alătura lobby-ului.");
@@ -114,7 +151,7 @@ namespace Licență_sper.Hubs
 
             await LeavePreviousLobbyGroup();
 
-            var (lobby, _, shouldStartTimer) = _game.JoinRandomPublicLobby(Context.ConnectionId, username);
+            var (lobby, _, shouldStartTimer) = _game.JoinRandomPublicLobby(Context.ConnectionId, username, GetUserId());
 
             if (NeedAddToNewGroup(null, lobby.Id))
                 await Groups.AddToGroupAsync(Context.ConnectionId, lobby.Id);
@@ -419,6 +456,10 @@ namespace Licență_sper.Hubs
         {
             var current = game.CurrentPlayer;
             if (current == null) return;
+
+            // reset per-turn state (o singură acțiune per tură)
+            current.CardDrawsThisTurn = 0;
+            current.HasTakenTurnAction = false;
 
             game.TurnNonce++;
             game.TurnStartUtc = DateTime.UtcNow;

@@ -1805,9 +1805,15 @@
 
         function toggleReady(){
             myIsReady = !myIsReady;
+            renderReadyButton();
+            hubConnection.invoke('SetReady', myIsReady);
+        }
+
+        function renderReadyButton(){
             var btn  = document.getElementById('readyBtn');
             var icon = document.getElementById('readyBtnIcon');
             var lbl  = document.getElementById('readyBtnLabel');
+            if(!btn || !icon || !lbl) return;
             if(myIsReady){
                 btn.classList.add('is-ready');
                 icon.textContent = '🚀';
@@ -1817,7 +1823,6 @@
                 icon.textContent = '✅';
                 lbl.textContent  = 'Ready';
             }
-            hubConnection.invoke('SetReady', myIsReady);
         }
 
         function leaveLobby(){
@@ -1868,7 +1873,9 @@
             var myConn = (hubConnection && hubConnection.connectionId) ? String(hubConnection.connectionId).trim() : '';
             var me = myConn && data.players ? data.players.find(function(p){ return String(p.id).trim() === myConn; }) : null;
             if(!me && data.players) me = data.players.find(function(p){ return p.username === myUsername; });
-            if(me){ myPlayerId = me.id; myPlayerColor = me.color; }
+            if(me){ myPlayerId = me.id; myPlayerColor = me.color; myIsReady = !!me.isReady; }
+            else  { myIsReady = false; }
+            renderReadyButton();
 
             var hostBtn = document.getElementById('hostStartBtn');
             var canHost = (String(data.vipConnectionId || '').trim() === String(myPlayerId || '').trim())
