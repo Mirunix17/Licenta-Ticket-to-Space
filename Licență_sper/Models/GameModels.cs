@@ -1,0 +1,127 @@
+namespace Licență_sper.Models
+{
+    // ── Lobby ──────────────────────────────────────────────────────────────────
+
+    public class Lobby
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+        /// <summary>Null = lobby public (join random). Cod unic pentru „play with friends”.</summary>
+        public string? JoinCode { get; set; }
+        public string VipConnectionId { get; set; } = "";
+        public List<LobbyPlayer> Players { get; set; } = new();
+        public int TimeLeftSeconds { get; set; } = 180;
+        public bool GameStarted { get; set; }
+        /// <summary>Timerul de lobby a fost pornit o singură dată pentru acest lobby.</summary>
+        public bool LobbyTimerStarted { get; set; }
+    }
+
+    public class LobbyPlayer
+    {
+        public string ConnectionId { get; set; } = "";
+        public string Username { get; set; } = "";
+        public string Color { get; set; } = "#3fe0ff";
+        public bool IsReady { get; set; } = false;
+    }
+
+    // ── Game State ─────────────────────────────────────────────────────────────
+
+    public class GameState
+    {
+        public string LobbyId { get; set; } = "";
+        public List<GamePlayer> Players { get; set; } = new();
+        public List<string> DrawDeck { get; set; } = new();
+        public List<string> FaceUpCards { get; set; } = new();
+        public List<DestinationCard> RouteDeck { get; set; } = new();
+        public List<DestinationCard> RouteDiscard { get; set; } = new();
+        public Dictionary<string, ClaimInfo> ClaimedRoutes { get; set; } = new();
+        public int CurrentPlayerIndex { get; set; } = 0;
+        public bool LastRound { get; set; } = false;
+        public int RoundsAfterTrigger { get; set; } = 0;
+
+        public Dictionary<string, List<DestinationCard>> PendingInitialRoutes { get; set; } = new();
+        public HashSet<string> PlayersConfirmedRoutes { get; set; } = new();
+        public Dictionary<string, List<DestinationCard>> PendingTurnRoutes { get; set; } = new();
+
+        // ── Turn / pause state (multiplayer) ────────────────────────────────
+        public bool IsPaused { get; set; } = false;
+        public string PausedPlayerConnectionId { get; set; } = "";
+        public string PausedPlayerName { get; set; } = "";
+        public DateTime? PauseEndsAtUtc { get; set; }
+
+        /// <summary>Nonce incrementat la fiecare tură notificată; folosit pentru a invalida timeouts vechi.</summary>
+        public int TurnNonce { get; set; } = 0;
+        public DateTime TurnStartUtc { get; set; } = DateTime.UtcNow;
+        public int TurnSecondsLeft { get; set; } = 120;
+
+        public GamePlayer? CurrentPlayer =>
+            Players.Count > 0 ? Players[CurrentPlayerIndex % Players.Count] : null;
+
+        public bool AllPlayersConfirmedRoutes() =>
+            PlayersConfirmedRoutes.Count >= Players.Count;
+
+        public void AdvanceTurn()
+        {
+            CurrentPlayerIndex = (CurrentPlayerIndex + 1) % Players.Count;
+            if (LastRound) RoundsAfterTrigger++;
+        }
+
+        public List<DestinationCard> GetInitialRoutesForPlayer(string connectionId) =>
+            PendingInitialRoutes.TryGetValue(connectionId, out var r) ? r : new();
+    }
+
+    public class GamePlayer
+    {
+        public string ConnectionId { get; set; } = "";
+        public string Username { get; set; } = "";
+        public string Color { get; set; } = "#3fe0ff";
+        public int Score { get; set; } = 0;
+        public int Pieces { get; set; } = 48;
+        public List<string> Hand { get; set; } = new();
+        public List<DestinationCard> DestinationCards { get; set; } = new();
+        public int CardDrawsThisTurn { get; set; } = 0;
+
+        /// <summary>Dacă devine ghost, rămâne în joc dar turele lui sunt sărite.</summary>
+        public bool IsGhost { get; set; } = false;
+        public bool IsDisconnected { get; set; } = false;
+        public DateTime? DisconnectedAtUtc { get; set; }
+        public DateTime? DisconnectDeadlineUtc { get; set; }
+    }
+
+    public class ClaimInfo
+    {
+        public string PlayerId { get; set; } = "";
+        public string Color { get; set; } = "";
+    }
+
+    // ── Cards ──────────────────────────────────────────────────────────────────
+
+    public class DestinationCard
+    {
+        public string Id { get; set; } = "";
+        public string From { get; set; } = "";
+        public string To { get; set; } = "";
+        public int Points { get; set; }
+        public string Type { get; set; } = "small";
+        public string Image { get; set; } = "";
+    }
+
+    // ── Action Results ─────────────────────────────────────────────────────────
+
+    public class DrawResult
+    {
+        public GameState Game { get; set; } = null!;
+        public List<string> DrawnCards { get; set; } = new();
+        public bool TurnEnded { get; set; } = false;
+    }
+
+    public class ClaimResult
+    {
+        public GameState Game { get; set; } = null!;
+    }
+
+    public class RouteDrawResult
+    {
+        public GameState Game { get; set; } = null!;
+        public List<DestinationCard> Routes { get; set; } = new();
+    }
+}
