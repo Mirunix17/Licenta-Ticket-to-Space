@@ -1544,6 +1544,28 @@
             isMyTurn = false;
             stopLobbyTimer();
             stopTurnTimer();
+            var bar = document.getElementById('turnTimerBar');
+            if(bar) bar.style.display = 'none';
+            resetOpponentUI();
+        }
+
+        function resetOpponentUI(){
+            // Ascunde toate zonele de oponenți + chip-urile din scor până când avem jucători reali.
+            [
+                document.querySelector('.zone-top .player-zone.opponent:first-child'),
+                document.querySelector('.zone-top .player-zone.opponent:last-child'),
+                document.querySelector('.zone-bottom .player-zone.opponent:first-child'),
+                document.querySelector('.zone-bottom .player-zone.opponent:last-child')
+            ].forEach(function(z){ if(z) z.style.display = 'none'; });
+
+            var oppChips = document.querySelectorAll('#scoreTableBody .score-chip:not(.score-chip-me)');
+            oppChips.forEach(function(ch){ ch.style.display = 'none'; });
+            var seps = document.querySelectorAll('#scoreTableBody .score-bar-sep');
+            seps.forEach(function(sp){ sp.style.display = 'none'; });
+
+            // reset numeric (doar oponenți)
+            ['opp1','opp2','opp3','opp4'].forEach(function(k){ playerScores[k] = 0; });
+            updateScoreTable();
         }
 
         function requestExitGame(){
@@ -1691,6 +1713,11 @@
                 clearMpReconnectHints();
                 myIsReady = false;
                 document.getElementById('hostStartBtn').style.display = 'none';
+                stopLobbyTimer();
+                stopTurnTimer();
+                var bar = document.getElementById('turnTimerBar');
+                if(bar) bar.style.display = 'none';
+                resetOpponentUI();
             });
 
             hubConnection.onreconnected(function(){
@@ -1803,6 +1830,10 @@
             myIsReady     = false;
             document.getElementById('hostStartBtn').style.display = 'none';
             stopLobbyTimer();
+            stopTurnTimer();
+            var bar = document.getElementById('turnTimerBar');
+            if(bar) bar.style.display = 'none';
+            resetOpponentUI();
         }
 
         // ── Lobby events ────────────────────────────────────────
