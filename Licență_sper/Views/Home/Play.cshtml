@@ -597,7 +597,7 @@
     /* ── MIDDLE ── */
     .zone-middle {
         display: grid;
-        grid-template-columns: minmax(232px, 0.34fr) 1fr minmax(232px, 0.34fr);
+        grid-template-columns: minmax(200px, 0.30fr) 1fr minmax(200px, 0.30fr);
         overflow: hidden;
         min-height: 0;
     }
@@ -621,21 +621,28 @@
     }
 
     .zone-left-hand-block {
-        flex: 0 1 auto;
+        flex: 0 0 auto;
         min-height: 0;
         display: flex;
         flex-direction: column;
         gap: 6px;
+        position: relative;
+        z-index: 1;
     }
 
+    /* Dedesubtul mâinii (flux normal); fără margin-top:auto care putea suprapune peste ultimul rând */
     .zone-left-routes-block {
-        margin-top: auto;
-        flex: 0 1 auto;
+        flex: 0 0 auto;
+        width: 100%;
         min-height: 0;
         display: flex;
         flex-direction: column;
         gap: 6px;
-        padding-top: 4px;
+        margin-top: 6px;
+        padding-top: 6px;
+        border-top: 1px solid rgba(63,224,255,0.14);
+        position: relative;
+        z-index: 0;
     }
 
     .zone-right {
@@ -714,10 +721,30 @@
             cursor: default;
         }
 
+    /* Cărți mai mici decât „full width”, dar mai mari decât varianta 46px (compromis) */
+    .zone-left .my-card-slot .card-row-ls,
+    .zone-right .bank-color-list .card-row-ls,
+    .zone-right .deck-single .card-row-ls {
+        flex: 0 0 54px !important;
+        width: 54px !important;
+        max-width: 54px !important;
+        height: 41px;
+        aspect-ratio: 4 / 3;
+        border-radius: 6px;
+        border-width: 1px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.48);
+        align-self: center;
+    }
+
+    .zone-right .bank-color-list,
+    .zone-right .deck-single {
+        align-items: center;
+    }
+
     .side-color-list {
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 3px;
         width: 100%;
     }
 
@@ -728,38 +755,33 @@
         width: 100%;
     }
 
-        .my-card-slot .card-row-ls {
-            flex: 1;
-            min-width: 0;
-        }
-
     .card-count {
-        font-size: 1rem;
+        font-size: 0.82rem;
         font-weight: bold;
         color: #3fe0ff;
         font-family: 'Orbitron',sans-serif;
-        min-width: 20px;
+        min-width: 17px;
         text-align: right;
         flex-shrink: 0;
     }
 
     #myCards .card-row-ls:hover:not(.empty) {
-        transform: translateX(4px) scale(1.04);
-        box-shadow: 0 6px 22px rgba(63,224,255,0.45);
-        z-index: 20;
+        transform: translateX(3px) scale(1.03);
+        box-shadow: 0 5px 16px rgba(63,224,255,0.42);
+        z-index: 2;
     }
 
     .bank-color-list {
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 3px;
         width: 100%;
     }
 
         .bank-color-list .card-row-ls:hover {
-            transform: translateX(-4px) scale(1.04);
-            box-shadow: 0 6px 22px rgba(255,214,107,0.45);
-            z-index: 20;
+            transform: translateX(-3px) scale(1.03);
+            box-shadow: 0 5px 16px rgba(255,214,107,0.42);
+            z-index: 2;
         }
 
     .deck-single {
@@ -787,8 +809,8 @@
         }
 
         .deck-single.clickable:hover .card-row-ls {
-            transform: scale(1.04);
-            box-shadow: 0 6px 22px rgba(255,214,107,0.45);
+            transform: scale(1.03);
+            box-shadow: 0 5px 16px rgba(255,214,107,0.42);
             border-color: rgba(255,214,107,0.8);
         }
 
