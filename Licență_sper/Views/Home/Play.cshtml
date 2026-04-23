@@ -2202,24 +2202,25 @@
 
         // ── Action result from server ────────────────────────────
 
+        var mpPendingBlindDrawAnim = 0;
+
         function onActionResult(data){
             if(data.type === 'DrawCards' && data.cards){
-                // În multiplayer: arată vizual cărțile zburând în mână (din deck).
-                var src = document.getElementById('cardDeckDraw');
-                var cards = data.cards.slice(0);
-                function step(){
-                    if(cards.length === 0){
-                        updateHandUI();
-                        showToast('🃏 Tras: ' + data.cards.join(', '));
-                        return;
+                // Varianta "dinainte": aplică instant rezultatul + toast.
+                data.cards.forEach(function(c){ counts[c] = (counts[c] || 0) + 1; });
+                updateHandUI();
+                showToast('🃏 Tras: ' + data.cards.join(', '));
+
+                // Extra: pentru "trage 2 cărți la întâmplare" (blind draw) – fă animația din pachet spre mână.
+                if(isMultiplayer && mpPendingBlindDrawAnim > 0){
+                    var de = document.getElementById('cardDeckDraw');
+                    var n = Math.min(mpPendingBlindDrawAnim, (data.cards || []).length, 2);
+                    for(var i=0;i<n;i++){
+                        // arată "backcard" zburând (reveal-ul full-screen e eliminat, dar animația de zbor rămâne)
+                        flyCard(de, 'backcard', function(){});
                     }
-                    var c = cards.shift();
-                    flyCard(src, c, function(){
-                        counts[c] = (counts[c] || 0) + 1;
-                        step();
-                    });
+                    mpPendingBlindDrawAnim = 0;
                 }
-                step();
             }
             else if(data.type === 'ClaimRoute' && data.routeId){
                 var route = ROUTES.find(function(r){ return r.id === data.routeId; });
@@ -2310,10 +2311,8 @@
 
         function mpDrawBlind(){
             if(!isMyTurn){ showToast('Nu e rândul tău!'); return; }
+            mpPendingBlindDrawAnim = 2;
             hubConnection.invoke('DrawBlindCards');
-            var de = document.getElementById('cardDeckDraw');
-            flyCard(de, 'backcard', function(){});
-            flyCard(de, 'backcard', function(){});
         }
 
         function mpDrawRoutes(){
