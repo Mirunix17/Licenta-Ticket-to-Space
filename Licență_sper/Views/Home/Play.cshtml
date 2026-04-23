@@ -597,7 +597,7 @@
     /* ── MIDDLE ── */
     .zone-middle {
         display: grid;
-        grid-template-columns: minmax(200px, 0.30fr) 1fr minmax(200px, 0.30fr);
+        grid-template-columns: minmax(220px, 0.33fr) 1fr minmax(220px, 0.33fr);
         overflow: hidden;
         min-height: 0;
     }
@@ -721,30 +721,29 @@
             cursor: default;
         }
 
-    /* Cărți mai mici decât „full width”, dar mai mari decât varianta 46px (compromis) */
+    /* Mână + bancă + teancuri: aceeași „amprentă” – lățimea coloanei, aspect 4/3, orientare landscape (PNG-uri) */
     .zone-left .my-card-slot .card-row-ls,
     .zone-right .bank-color-list .card-row-ls,
     .zone-right .deck-single .card-row-ls {
-        flex: 0 0 54px !important;
-        width: 54px !important;
-        max-width: 54px !important;
-        height: 41px;
-        aspect-ratio: 4 / 3;
-        border-radius: 6px;
-        border-width: 1px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.48);
-        align-self: center;
+        width: 100% !important;
+        max-width: 100% !important;
+        flex: initial;
+        height: auto;
+        border-radius: 7px;
+        border-width: 2px;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+        align-self: stretch;
     }
 
-    .zone-right .bank-color-list,
-    .zone-right .deck-single {
-        align-items: center;
+    .zone-left .my-card-slot .card-row-ls {
+        flex: 1 1 0;
+        min-width: 0;
     }
 
     .side-color-list {
         display: flex;
         flex-direction: column;
-        gap: 3px;
+        gap: 4px;
         width: 100%;
     }
 
@@ -756,31 +755,31 @@
     }
 
     .card-count {
-        font-size: 0.82rem;
+        font-size: 0.95rem;
         font-weight: bold;
         color: #3fe0ff;
         font-family: 'Orbitron',sans-serif;
-        min-width: 17px;
+        min-width: 20px;
         text-align: right;
         flex-shrink: 0;
     }
 
     #myCards .card-row-ls:hover:not(.empty) {
-        transform: translateX(3px) scale(1.03);
-        box-shadow: 0 5px 16px rgba(63,224,255,0.42);
+        transform: translateX(4px) scale(1.04);
+        box-shadow: 0 6px 22px rgba(63,224,255,0.45);
         z-index: 2;
     }
 
     .bank-color-list {
         display: flex;
         flex-direction: column;
-        gap: 3px;
+        gap: 4px;
         width: 100%;
     }
 
         .bank-color-list .card-row-ls:hover {
-            transform: translateX(-3px) scale(1.03);
-            box-shadow: 0 5px 16px rgba(255,214,107,0.42);
+            transform: translateX(-4px) scale(1.04);
+            box-shadow: 0 6px 22px rgba(255,214,107,0.45);
             z-index: 2;
         }
 
@@ -788,13 +787,14 @@
         width: 100%;
         display: flex;
         flex-direction: column;
-        align-items: center;
+        align-items: stretch;
         flex-shrink: 0;
         gap: 2px;
     }
 
         .deck-single .card-row-ls {
-            width: 100%;
+            width: 100% !important;
+            max-width: 100% !important;
             cursor: default;
             border-color: rgba(255,214,107,0.35);
         }
@@ -809,8 +809,8 @@
         }
 
         .deck-single.clickable:hover .card-row-ls {
-            transform: scale(1.03);
-            box-shadow: 0 5px 16px rgba(255,214,107,0.42);
+            transform: scale(1.04);
+            box-shadow: 0 6px 22px rgba(255,214,107,0.45);
             border-color: rgba(255,214,107,0.8);
         }
 
