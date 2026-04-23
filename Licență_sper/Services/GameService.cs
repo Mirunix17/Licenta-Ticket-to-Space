@@ -375,14 +375,30 @@ namespace Licență_sper.Services
                     game.DrawDeck.RemoveAt(game.DrawDeck.Count - 1);
                 }
 
-                var routePool = AllDestCards.OrderBy(_ => Guid.NewGuid()).ToList();
+                var shortPool = AllDestCards.Where(c => c.Type == "small")
+                    .OrderBy(_ => Guid.NewGuid()).ToList();
+                var longPool = AllDestCards.Where(c => c.Type == "long")
+                    .OrderBy(_ => Guid.NewGuid()).ToList();
+
                 foreach (var gp in game.Players)
                 {
-                    var hand = routePool.Take(3).ToList();
-                    routePool.RemoveRange(0, Math.Min(3, routePool.Count));
-                    game.PendingInitialRoutes[gp.ConnectionId] = hand;
+                    // 3 rute scurte din care alege (minim 1)
+                    var offeredShort = shortPool.Take(3).ToList();
+                    shortPool.RemoveRange(0, Math.Min(3, shortPool.Count));
+                    game.PendingInitialRoutes[gp.ConnectionId] = offeredShort;
+
+                    // 1 rută lungă primită automat (nu se alege)
+                    if (longPool.Count > 0)
+                    {
+                        var forced = longPool[0];
+                        longPool.RemoveAt(0);
+                        gp.DestinationCards.Add(forced);
+                        game.ForcedInitialLongRoute[gp.ConnectionId] = forced;
+                    }
                 }
-                game.RouteDeck = routePool;
+
+                // în timpul jocului: tragerile de rute sunt DOAR scurte
+                game.RouteDeck = shortPool;
 
                 _games[lobby.Id] = game;
                 return (game, kicked);
@@ -617,6 +633,11 @@ namespace Licență_sper.Services
                 game.PendingInitialRoutes.Remove(oldId);
                 game.PendingInitialRoutes[newId] = init;
             }
+            if (game.ForcedInitialLongRoute.TryGetValue(oldId, out var forced))
+            {
+                game.ForcedInitialLongRoute.Remove(oldId);
+                game.ForcedInitialLongRoute[newId] = forced;
+            }
             if (game.PendingTurnRoutes.TryGetValue(oldId, out var turn))
             {
                 game.PendingTurnRoutes.Remove(oldId);
@@ -658,6 +679,7 @@ namespace Licență_sper.Services
                 var game = GetGameByConnection(connectionId);
                 if (game == null) return null;
                 if (!game.PendingInitialRoutes.TryGetValue(connectionId, out var offered)) return null;
+                if (keptIds == null || keptIds.Count < 1) return null;
 
                 var player = game.Players.First(p => p.ConnectionId == connectionId);
                 foreach (var card in offered)

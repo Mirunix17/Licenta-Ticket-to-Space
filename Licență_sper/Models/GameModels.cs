@@ -40,6 +40,8 @@ namespace Licență_sper.Models
         public int RoundsAfterTrigger { get; set; } = 0;
 
         public Dictionary<string, List<DestinationCard>> PendingInitialRoutes { get; set; } = new();
+        /// <summary>Ruta lungă primită automat la început (pe jucător).</summary>
+        public Dictionary<string, DestinationCard> ForcedInitialLongRoute { get; set; } = new();
         public HashSet<string> PlayersConfirmedRoutes { get; set; } = new();
         public Dictionary<string, List<DestinationCard>> PendingTurnRoutes { get; set; } = new();
 

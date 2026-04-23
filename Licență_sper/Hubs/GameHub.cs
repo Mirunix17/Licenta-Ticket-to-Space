@@ -260,6 +260,11 @@ namespace Licență_sper.Hubs
 
         public async Task ConfirmRoutes(List<string> keptRouteIds)
         {
+            if (keptRouteIds == null || keptRouteIds.Count < 1)
+            {
+                await Clients.Caller.SendAsync("Error", "Trebuie să păstrezi minim 1 rută.");
+                return;
+            }
             var game = _game.ConfirmRoutes(Context.ConnectionId, keptRouteIds);
             if (game == null) return;
             await AdvanceTurn(game);
@@ -402,9 +407,11 @@ namespace Licență_sper.Hubs
             foreach (var player in game.Players)
             {
                 var routes = game.GetInitialRoutesForPlayer(player.ConnectionId);
+                game.ForcedInitialLongRoute.TryGetValue(player.ConnectionId, out var forcedLong);
                 await _hubContext.Clients.Client(player.ConnectionId).SendAsync("RouteSelectionPhase", new
                 {
                     routes = routes.Select(r => new { id = r.Id, from = r.From, to = r.To, points = r.Points, type = r.Type, image = r.Image }),
+                    forcedLong = forcedLong == null ? null : new { id = forcedLong.Id, from = forcedLong.From, to = forcedLong.To, points = forcedLong.Points, type = forcedLong.Type, image = forcedLong.Image },
                     timeSeconds = 120
                 });
                 await SendHandStateToCaller(game, player.ConnectionId);

@@ -133,6 +133,12 @@
     <div class="route-draw-card">
         <h2 class="route-draw-title">🗺️ Choose Your Missions</h2>
         <p class="route-draw-subtitle" id="routeDrawSubtitle">Select at least 1 route to keep.</p>
+        <div id="forcedLongRouteWrap" style="display:none;margin:10px 0 14px;padding:10px;border:1px solid rgba(255,214,107,0.22);border-radius:14px;background:rgba(255,214,107,0.06);">
+            <div style="font-family:Orbitron,sans-serif;color:#ffd66b;letter-spacing:1.5px;text-transform:uppercase;font-size:0.72rem;margin-bottom:8px;text-align:center;">
+                🌟 Your long route
+            </div>
+            <div id="forcedLongRouteCard" style="display:flex;justify-content:center;"></div>
+        </div>
         <div class="route-draw-cards-row" id="routeDrawCardsRow"></div>
         <div class="route-draw-actions">
             <button class="tb-btn btn-green" id="routeDrawOkBtn" onclick="confirmRouteDraw()" disabled>✓ Keep Selected</button>
@@ -1417,11 +1423,14 @@
             {id:'lc1', from:'Pluto',     to:'Saturn',    points:20, type:'long',  image:'longroute_1.png'}
         ];
         var destDeck=[],destDiscard=[],myDestinationHand=[],pendingDestCards=[],isInitialDraw=false;
+        var routeDrawMinKeep = 1;
         function routeImgSrc(c){var t=(c&&c.type)?String(c.type).toLowerCase():'';var folder=(t==='long')?'long':'short';return '/images/routes/'+folder+'/' + (c&&c.image?c.image:'');}
         function initDestDeck(){destDeck=DESTINATION_CARDS.slice().sort(function(){return Math.random()-0.5;});destDiscard=[];}
         function drawDestCards(n){if(destDeck.length<n){destDeck=destDeck.concat(destDiscard.sort(function(){return Math.random()-0.5;}));destDiscard=[];}var d=[];for(var i=0;i<n&&destDeck.length>0;i++)d.push(destDeck.pop());return d;}
         function openRouteDrawModal(n,initial){
-            isInitialDraw=!!initial;pendingDestCards=drawDestCards(n);
+            isInitialDraw=!!initial;
+            routeDrawMinKeep = 1;
+            pendingDestCards=drawDestCards(n);
             if(!pendingDestCards.length){showToast('⚠️ No more route cards!');return;}
             var row=document.getElementById('routeDrawCardsRow');row.innerHTML='';
             pendingDestCards.forEach(function(c){
@@ -1434,12 +1443,12 @@
                     '<div class="dest-card-check">✓</div>';
                 row.appendChild(div);
             });
-            var mk=isInitialDraw?2:1;
+            var mk = routeDrawMinKeep;
             document.getElementById('routeDrawSubtitle').textContent='Select at least '+mk+' route'+(mk>1?'s':'')+' to keep.';
             document.getElementById('routeDrawOkBtn').disabled=true;
             document.getElementById('routeDrawModal').style.display='flex';
         }
-        function toggleDestCard(div){div.classList.toggle('selected');var mk=isInitialDraw?2:1;document.getElementById('routeDrawOkBtn').disabled=document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').length<mk;}
+        function toggleDestCard(div){div.classList.toggle('selected');var mk=routeDrawMinKeep;document.getElementById('routeDrawOkBtn').disabled=document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').length<mk;}
         function confirmRouteDraw(){var kept=[];document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').forEach(function(d){kept.push(d.dataset.cardId);});pendingDestCards.forEach(function(c){if(kept.indexOf(c.id)>=0)myDestinationHand.push(c);else destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];renderMyDestinationHand();showToast('🗺️ '+kept.length+' route'+(kept.length>1?'s':'')+' added!');}
         function cancelRouteDraw(){pendingDestCards.forEach(function(c){destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];}
         function renderMyDestinationHand(){var g=document.getElementById('myDestinationCards');if(!g)return;g.innerHTML='';myDestinationHand.forEach(function(c){var div=document.createElement('div');div.className='my-dest-card-mini';div.title=c.from+' → '+c.to+' ('+c.points+' pts)';div.innerHTML='<img src="'+routeImgSrc(c)+'" alt="route"/><div class="my-dest-card-mini-label">'+c.from+' → '+c.to+'<br/><span class="dest-pts">'+c.points+'pt '+(c.type==='long'?'🌟':'⭐')+'</span></div>';g.appendChild(div);});}
@@ -1964,8 +1973,36 @@
             window.addEventListener('resize', setupCanvas);
 
             // Afișează modalul de rute inițiale cu rutele primite de la server
+            // La început: primești automat 1 rută lungă (nu se alege).
+            var forcedWrap = document.getElementById('forcedLongRouteWrap');
+            var forcedHost = document.getElementById('forcedLongRouteCard');
+            if(forcedWrap && forcedHost){
+                forcedHost.innerHTML = '';
+                if(data && data.forcedLong){
+                    forcedWrap.style.display = 'block';
+                    myDestinationHand.push(data.forcedLong);
+                    renderMyDestinationHand();
+
+                    // card vizual în modal
+                    var div = document.createElement('div');
+                    div.className = 'dest-card';
+                    div.style.maxWidth = '260px';
+                    div.style.cursor = 'default';
+                    div.innerHTML =
+                        '<img src="' + routeImgSrc(data.forcedLong) + '" alt="route"/>' +
+                        '<div class="dest-card-info">' +
+                            '<div class="dest-card-route">✦ ' + escHtml(data.forcedLong.from) + ' → ' + escHtml(data.forcedLong.to) + '</div>' +
+                            '<div class="dest-card-pts">' + data.forcedLong.points + ' pts</div>' +
+                            '<div class="dest-card-type">🌟 Long Route (auto)</div>' +
+                        '</div>';
+                    forcedHost.appendChild(div);
+                } else {
+                    forcedWrap.style.display = 'none';
+                }
+            }
             pendingDestCards = data.routes;
             isInitialDraw    = true;
+            routeDrawMinKeep = 1;
             var row = document.getElementById('routeDrawCardsRow');
             row.innerHTML = '';
             data.routes.forEach(function(c){
@@ -1983,8 +2020,7 @@
                     '<div class="dest-card-check">✓</div>';
                 row.appendChild(div);
             });
-            document.getElementById('routeDrawSubtitle').textContent =
-                'Select at least 2 routes to keep. (' + fmtTime(data.timeSeconds) + ' remaining)';
+            document.getElementById('routeDrawSubtitle').textContent = 'Select at least 1 route to keep.';
             document.getElementById('routeDrawOkBtn').disabled = true;
             document.getElementById('routeDrawOkBtn').onclick  = confirmInitialRoutesMP;
             document.getElementById('routeDrawModal').style.display = 'flex';
@@ -1993,9 +2029,9 @@
             setTimeout(function(){
                 if(document.getElementById('routeDrawModal').style.display !== 'none'){
                     var sel = document.querySelectorAll('#routeDrawCardsRow .dest-card.selected');
-                    if(sel.length < 2){
+                    if(sel.length < 1){
                         var all = document.querySelectorAll('#routeDrawCardsRow .dest-card');
-                        for(var i = 0; i < Math.min(2, all.length); i++) all[i].classList.add('selected');
+                        for(var i = 0; i < Math.min(1, all.length); i++) all[i].classList.add('selected');
                     }
                     confirmInitialRoutesMP();
                 }
@@ -2007,7 +2043,7 @@
             document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').forEach(function(d){
                 kept.push(d.dataset.cardId);
             });
-            if(kept.length < 2){ showToast('Selectează cel puțin 2 rute!'); return; }
+            if(kept.length < 1){ showToast('Selectează cel puțin 1 rută!'); return; }
 
             hubConnection.invoke('ConfirmInitialRoutes', kept);
 
