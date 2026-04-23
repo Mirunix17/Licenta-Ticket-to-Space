@@ -1417,6 +1417,7 @@
             {id:'lc1', from:'Pluto',     to:'Saturn',    points:20, type:'long',  image:'longroute_1.png'}
         ];
         var destDeck=[],destDiscard=[],myDestinationHand=[],pendingDestCards=[],isInitialDraw=false;
+        function routeImgSrc(c){var t=(c&&c.type)?String(c.type).toLowerCase():'';var folder=(t==='long')?'long':'short';return '/images/routes/'+folder+'/' + (c&&c.image?c.image:'');}
         function initDestDeck(){destDeck=DESTINATION_CARDS.slice().sort(function(){return Math.random()-0.5;});destDiscard=[];}
         function drawDestCards(n){if(destDeck.length<n){destDeck=destDeck.concat(destDiscard.sort(function(){return Math.random()-0.5;}));destDiscard=[];}var d=[];for(var i=0;i<n&&destDeck.length>0;i++)d.push(destDeck.pop());return d;}
         function openRouteDrawModal(n,initial){
@@ -1426,7 +1427,7 @@
             pendingDestCards.forEach(function(c){
                 var div=document.createElement('div');div.className='dest-card';div.dataset.cardId=c.id;
                 div.onclick=function(){toggleDestCard(div);};
-                div.innerHTML='<img src="/images/routes/'+c.image+'" alt="route"/>'+
+                div.innerHTML='<img src="'+routeImgSrc(c)+'" alt="route"/>'+
                     '<div class="dest-card-info"><div class="dest-card-route">✦ '+c.from+' → '+c.to+'</div>'+
                     '<div class="dest-card-pts">'+c.points+' pts</div>'+
                     '<div class="dest-card-type">'+(c.type==='long'?'🌟 Long Route':'⭐ Short Route')+'</div></div>'+
@@ -1441,7 +1442,7 @@
         function toggleDestCard(div){div.classList.toggle('selected');var mk=isInitialDraw?2:1;document.getElementById('routeDrawOkBtn').disabled=document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').length<mk;}
         function confirmRouteDraw(){var kept=[];document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').forEach(function(d){kept.push(d.dataset.cardId);});pendingDestCards.forEach(function(c){if(kept.indexOf(c.id)>=0)myDestinationHand.push(c);else destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];renderMyDestinationHand();showToast('🗺️ '+kept.length+' route'+(kept.length>1?'s':'')+' added!');}
         function cancelRouteDraw(){pendingDestCards.forEach(function(c){destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];}
-        function renderMyDestinationHand(){var g=document.getElementById('myDestinationCards');if(!g)return;g.innerHTML='';myDestinationHand.forEach(function(c){var div=document.createElement('div');div.className='my-dest-card-mini';div.title=c.from+' → '+c.to+' ('+c.points+' pts)';div.innerHTML='<img src="/images/routes/'+c.image+'" alt="route"/><div class="my-dest-card-mini-label">'+c.from+' → '+c.to+'<br/><span class="dest-pts">'+c.points+'pt '+(c.type==='long'?'🌟':'⭐')+'</span></div>';g.appendChild(div);});}
+        function renderMyDestinationHand(){var g=document.getElementById('myDestinationCards');if(!g)return;g.innerHTML='';myDestinationHand.forEach(function(c){var div=document.createElement('div');div.className='my-dest-card-mini';div.title=c.from+' → '+c.to+' ('+c.points+' pts)';div.innerHTML='<img src="'+routeImgSrc(c)+'" alt="route"/><div class="my-dest-card-mini-label">'+c.from+' → '+c.to+'<br/><span class="dest-pts">'+c.points+'pt '+(c.type==='long'?'🌟':'⭐')+'</span></div>';g.appendChild(div);});}
 
         // ── SCORING ──────────────────────────────────────────
         var SCORE_MAP = {1:1, 2:2, 3:4, 4:7, 5:10, 6:15, 7:18, 8:21};
@@ -1973,7 +1974,7 @@
                 div.dataset.cardId = c.id;
                 div.onclick = function(){ toggleDestCard(div); };
                 div.innerHTML =
-                    '<img src="/images/routes/' + c.image + '" alt="route"/>' +
+                    '<img src="' + routeImgSrc(c) + '" alt="route"/>' +
                     '<div class="dest-card-info">' +
                         '<div class="dest-card-route">✦ ' + escHtml(c.from) + ' → ' + escHtml(c.to) + '</div>' +
                         '<div class="dest-card-pts">' + c.points + ' pts</div>' +
@@ -2262,7 +2263,7 @@
                 div.dataset.cardId = c.id;
                 div.onclick = function(){ toggleDestCard(div); };
                 div.innerHTML =
-                    '<img src="/images/routes/' + c.image + '" alt="route"/>' +
+                    '<img src="' + routeImgSrc(c) + '" alt="route"/>' +
                     '<div class="dest-card-info">' +
                         '<div class="dest-card-route">✦ ' + escHtml(c.from) + ' → ' + escHtml(c.to) + '</div>' +
                         '<div class="dest-card-pts">' + c.points + ' pts</div>' +
