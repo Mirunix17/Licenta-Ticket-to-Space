@@ -33,21 +33,53 @@ namespace Licență_sper.Services
 
         private static readonly List<DestinationCard> AllDestCards = new()
         {
-            new() { Id="sc1",  From="Sirius",    To="Canopus",  Points=3,  Type="small", Image="smallroute_1.png"  },
-            new() { Id="sc2",  From="Mars",      To="Shaula",   Points=4,  Type="small", Image="smallroute_2.png"  },
-            new() { Id="sc3",  From="Regulus",   To="Venus",    Points=4,  Type="small", Image="smallroute_3.png"  },
-            new() { Id="sc4",  From="Vega",      To="Deneb",    Points=3,  Type="small", Image="smallroute_4.png"  },
-            new() { Id="sc5",  From="Mercury",   To="Earth",    Points=3,  Type="small", Image="smallroute_5.png"  },
-            new() { Id="sc6",  From="Sun",       To="Naos",     Points=4,  Type="small", Image="smallroute_6.png"  },
-            new() { Id="sc7",  From="Kraz",      To="Saturn",   Points=4,  Type="small", Image="smallroute_7.png"  },
-            new() { Id="sc8",  From="Maia",      To="Furud",    Points=3,  Type="small", Image="smallroute_8.png"  },
-            new() { Id="sc9",  From="Polaris",   To="Merope",   Points=4,  Type="small", Image="smallroute_9.png"  },
-            new() { Id="sc10", From="Aldebaran", To="Zibal",    Points=3,  Type="small", Image="smallroute_10.png" },
-            new() { Id="sc11", From="Jupiter",   To="Arcturus", Points=4,  Type="small", Image="smallroute_11.png" },
-            new() { Id="sc12", From="Neptune",   To="Castor",   Points=3,  Type="small", Image="smallroute_12.png" },
-            new() { Id="sc13", From="Haedi",     To="Zaniah",   Points=4,  Type="small", Image="smallroute_13.png" },
-            new() { Id="sc14", From="Uranus",    To="Altair",   Points=3,  Type="small", Image="smallroute_14.png" },
-            new() { Id="lc1",  From="Pluto",     To="Saturn",   Points=20, Type="long",  Image="longroute_1.png"   },
+            new() { Id="sc1",  From="Shaula",    To="Polaris",  Points=13, Type="small", Image="smallroute_1.png"  },
+            new() { Id="sc2",  From="Shaula",    To="Regulus",  Points=5,  Type="small", Image="smallroute_2.png"  },
+            new() { Id="sc3",  From="Sarin",     To="Castor",   Points=10, Type="small", Image="smallroute_3.png"  },
+            new() { Id="sc4",  From="Pluto",     To="Capella",  Points=7,  Type="small", Image="smallroute_4.png"  },
+            new() { Id="sc5",  From="Kraz",      To="Deneb",    Points=5,  Type="small", Image="smallroute_5.png"  },
+            new() { Id="sc6",  From="Hadar",     To="Procyon",  Points=9,  Type="small", Image="smallroute_6.png"  },
+            new() { Id="sc7",  From="Naos",      To="Earth",    Points=9,  Type="small", Image="smallroute_7.png"  },
+            new() { Id="sc8",  From="Naos",      To="Neptune",  Points=12, Type="small", Image="smallroute_8.png"  },
+            new() { Id="sc9",  From="Sirius",    To="Vega",     Points=8,  Type="small", Image="smallroute_9.png"  },
+            new() { Id="sc10", From="Sirius",    To="Aldebaran",Points=7,  Type="small", Image="smallroute_10.png" },
+            new() { Id="sc11", From="Haedi",     To="Zibal",    Points=11, Type="small", Image="smallroute_11.png" },
+            new() { Id="sc12", From="Betelgeuse",To="Mimosa",   Points=8,  Type="small", Image="smallroute_12.png" },
+            new() { Id="sc13", From="Naos",      To="Keid",     Points=8,  Type="small", Image="smallroute_13.png" },
+            new() { Id="sc14", From="Hadar",     To="Betelgeuse",Points=8, Type="small", Image="smallroute_14.png" },
+            new() { Id="sc15", From="Mars",      To="Zibal",    Points=12, Type="small", Image="smallroute_15.png" },
+            new() { Id="sc16", From="Haedi",     To="Alya",     Points=5,  Type="small", Image="smallroute_16.png" },
+            new() { Id="sc17", From="Merope",    To="Alya",     Points=10, Type="small", Image="smallroute_17.png" },
+            new() { Id="sc18", From="Uranus",    To="Mars",     Points=7,  Type="small", Image="smallroute_18.png" },
+            new() { Id="sc19", From="Polaris",   To="Venus",    Points=6,  Type="small", Image="smallroute_19.png" },
+            new() { Id="sc20", From="Saturn",    To="Earth",    Points=8,  Type="small", Image="smallroute_20.png" },
+            new() { Id="sc21", From="Saturn",    To="Kraz",     Points=5,  Type="small", Image="smallroute_21.png" },
+            new() { Id="sc22", From="Spica",     To="Deneb",    Points=6,  Type="small", Image="smallroute_22.png" },
+            new() { Id="sc23", From="Miram",     To="Polaris",  Points=8,  Type="small", Image="smallroute_23.png" },
+            new() { Id="sc24", From="Capella",   To="Mercury",  Points=7,  Type="small", Image="smallroute_24.png" },
+            new() { Id="sc25", From="Spica",     To="Gacrux",   Points=6,  Type="small", Image="smallroute_25.png" },
+            new() { Id="sc26", From="Maia",      To="Zosma",    Points=8,  Type="small", Image="smallroute_26.png" },
+            new() { Id="sc27", From="Nihal",     To="Miram",    Points=5,  Type="small", Image="smallroute_27.png" },
+            new() { Id="sc28", From="Jupiter",   To="Sun",      Points=11, Type="small", Image="smallroute_28.png" },
+            new() { Id="sc29", From="Vega",      To="Furud",    Points=10, Type="small", Image="smallroute_29.png" },
+            new() { Id="sc30", From="Altair",    To="Rigel",    Points=8,  Type="small", Image="smallroute_30.png" },
+            new() { Id="sc31", From="Pollux",    To="Sun",      Points=10, Type="small", Image="smallroute_31.png" },
+            new() { Id="sc32", From="Zaniah",    To="Furud",    Points=8,  Type="small", Image="smallroute_32.png" },
+            new() { Id="sc33", From="Sarin",     To="Aldebaran",Points=8,  Type="small", Image="smallroute_33.png" },
+            new() { Id="sc34", From="Castor",    To="Aldebar",  Points=6,  Type="small", Image="smallroute_34.png" },
+            new() { Id="sc35", From="Pollux",    To="Naos",     Points=7,  Type="small", Image="smallroute_35.png" },
+            new() { Id="sc36", From="Castor",    To="Auva",     Points=8,  Type="small", Image="smallroute_36.png" },
+            new() { Id="sc37", From="Altair",    To="Spica",    Points=8,  Type="small", Image="smallroute_37.png" },
+            new() { Id="sc38", From="Capella",   To="Sun",      Points=8,  Type="small", Image="smallroute_38.png" },
+            new() { Id="sc39", From="Arcturus",  To="Keid",     Points=10, Type="small", Image="smallroute_39.png" },
+            new() { Id="sc40", From="Mercury",   To="Gacrux",   Points=6,  Type="small", Image="smallroute_40.png" },
+
+            new() { Id="lc1",  From="Pluto",     To="Haedi",    Points=21, Type="long",  Image="longroute_1.png"   },
+            new() { Id="lc2",  From="Sirius",    To="Aldebar",  Points=20, Type="long",  Image="longroute_2.png"   },
+            new() { Id="lc3",  From="Regulus",   To="Nihal",    Points=21, Type="long",  Image="longroute_3.png"   },
+            new() { Id="lc4",  From="Antares",   To="Procyon",  Points=20, Type="long",  Image="longroute_4.png"   },
+            new() { Id="lc5",  From="Zaniah",    To="Neptune",  Points=20, Type="long",  Image="longroute_5.png"   },
+            new() { Id="lc6",  From="Jupiter",   To="Canopus",  Points=21, Type="long",  Image="longroute_6.png"   },
         };
 
         private static readonly Dictionary<int, int> ScoreMap = new()
@@ -380,6 +412,15 @@ namespace Licență_sper.Services
                 var longPool = AllDestCards.Where(c => c.Type == "long")
                     .OrderBy(_ => Guid.NewGuid()).ToList();
 
+                if (longPool.Count < game.Players.Count)
+                    throw new InvalidOperationException(
+                        $"Not enough long routes configured: have {longPool.Count}, need {game.Players.Count}.");
+
+                var neededShort = game.Players.Count * 3;
+                if (shortPool.Count < neededShort)
+                    throw new InvalidOperationException(
+                        $"Not enough short routes configured: have {shortPool.Count}, need {neededShort}.");
+
                 foreach (var gp in game.Players)
                 {
                     // 3 rute scurte din care alege (minim 1)
@@ -387,14 +428,11 @@ namespace Licență_sper.Services
                     shortPool.RemoveRange(0, Math.Min(3, shortPool.Count));
                     game.PendingInitialRoutes[gp.ConnectionId] = offeredShort;
 
-                    // 1 rută lungă primită automat (nu se alege)
-                    if (longPool.Count > 0)
-                    {
-                        var forced = longPool[0];
-                        longPool.RemoveAt(0);
-                        gp.DestinationCards.Add(forced);
-                        game.ForcedInitialLongRoute[gp.ConnectionId] = forced;
-                    }
+                    // 1 rută lungă primită automat (nu se alege) — unică.
+                    var forced = longPool[0];
+                    longPool.RemoveAt(0);
+                    gp.DestinationCards.Add(forced);
+                    game.ForcedInitialLongRoute[gp.ConnectionId] = forced;
                 }
 
                 // în timpul jocului: tragerile de rute sunt DOAR scurte
