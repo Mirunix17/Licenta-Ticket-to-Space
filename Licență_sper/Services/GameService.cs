@@ -742,6 +742,11 @@ namespace Licență_sper.Services
                 if (player.Hand.Count(c => c == "joker") < useJoker) return null;
 
                 int segments = GetRouteSegments(routeId);
+                // fallback: dacă serverul nu cunoaște ruta (RouteSegs incomplet), folosește suma trimisă de client,
+                // dar cu limită rezonabilă, ca să nu poată cere 99 segmente.
+                if (segments <= 0)
+                    segments = useColor + useJoker;
+                if (segments < 1 || segments > 8) return null;
                 if (useColor + useJoker != segments) return null;
                 if (player.Pieces < segments) return null;
 
@@ -900,6 +905,6 @@ namespace Licență_sper.Services
         };
 
         private static int GetRouteSegments(string routeId) =>
-            RouteSegs.TryGetValue(routeId, out var n) ? n : 1;
+            RouteSegs.TryGetValue(routeId, out var n) ? n : 0;
     }
 }
