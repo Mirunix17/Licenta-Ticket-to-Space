@@ -886,7 +886,9 @@
         overflow: visible;
         cursor: pointer;
         transition: opacity 0.15s, filter 0.15s;
-        display: block;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
     }
 
         .my-dest-card-mini:hover {
@@ -898,7 +900,7 @@
         .my-dest-card-mini img.route-thumb-plain {
             width: 100%;
             height: auto;
-            max-height: 52px;
+            max-height: 48px;
             object-fit: contain;
             object-position: center;
             background: transparent;
@@ -908,6 +910,21 @@
             border: none;
             border-radius: 0;
             vertical-align: top;
+        }
+
+    .my-dest-card-mini-label {
+        font-size: 0.4rem;
+        color: rgba(255,255,255,0.78);
+        padding: 2px 1px 0;
+        text-align: center;
+        line-height: 1.25;
+        background: rgba(0,0,0,0.5);
+        border-radius: 0 0 3px 3px;
+    }
+
+        .my-dest-card-mini-label .dest-pts {
+            color: #ffd700;
+            font-family: 'Orbitron',sans-serif;
         }
 
     /* ── MAP ── */
@@ -1645,7 +1662,7 @@
         function toggleDestCard(div){div.classList.toggle('selected');var mk=routeDrawMinKeep;document.getElementById('routeDrawOkBtn').disabled=document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').length<mk;}
         function confirmRouteDraw(){var kept=[];document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').forEach(function(d){kept.push(d.dataset.cardId);});pendingDestCards.forEach(function(c){if(kept.indexOf(c.id)>=0)myDestinationHand.push(c);else destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];renderMyDestinationHand();showToast('🗺️ '+kept.length+' route'+(kept.length>1?'s':'')+' added!');}
         function cancelRouteDraw(){pendingDestCards.forEach(function(c){destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];}
-        function renderMyDestinationHand(){var g=document.getElementById('myDestinationCards');if(!g)return;g.innerHTML='';myDestinationHand.forEach(function(c){var div=document.createElement('div');div.className='my-dest-card-mini';div.title=c.from+' → '+c.to+' ('+c.points+' pts) — click pentru detaliu';div.onclick=function(){openRouteInspect(c);};div.innerHTML='<img class="route-card-img route-thumb-plain" src="'+routeImgSrc(c)+'" alt=""/>';g.appendChild(div);});}
+        function renderMyDestinationHand(){var g=document.getElementById('myDestinationCards');if(!g)return;g.innerHTML='';myDestinationHand.forEach(function(c){var div=document.createElement('div');div.className='my-dest-card-mini';div.title=c.from+' → '+c.to+' ('+c.points+' pts) — click pentru mărire';div.onclick=function(){openRouteInspect(c);};div.innerHTML='<img class="route-card-img route-thumb-plain" src="'+routeImgSrc(c)+'" alt=""/>'+'<div class="my-dest-card-mini-label">'+c.from+' → '+c.to+'<br/><span class="dest-pts">'+c.points+'pt '+(c.type==='long'?'🌟':'⭐')+'</span></div>';g.appendChild(div);});}
 
         // ── SCORING ──────────────────────────────────────────
         var SCORE_MAP = {1:1, 2:2, 3:4, 4:7, 5:10, 6:15, 7:18, 8:21};
