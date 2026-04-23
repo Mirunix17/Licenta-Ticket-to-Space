@@ -1674,6 +1674,7 @@
             hubConnection.on('GameStarting',       onGameStarting);
             hubConnection.on('RouteSelectionPhase',onRouteSelectionPhase);
             hubConnection.on('GameState',          onGameState);
+            hubConnection.on('HandState',          onHandState);
             hubConnection.on('YourTurn',           onYourTurn);
             hubConnection.on('TurnChanged',        onTurnChanged);
             hubConnection.on('ActionResult',       onActionResult);
@@ -1955,7 +1956,7 @@
             document.getElementById('gameBoard').style.display = 'grid';
             gameStarted = true;
             randomizeBankCards();
-            dealStartingHand();
+            // multiplayer: mâna reală vine de pe server prin HandState
             setupEventListeners();
             setActionsEnabled(false); // blocat până la rândul propriu
             requestAnimationFrame(function(){ requestAnimationFrame(function(){ setupCanvas(); }); });
@@ -2019,6 +2020,16 @@
         }
 
         // ── Game state sync ─────────────────────────────────────
+
+        function onHandState(d){
+            if(!d || !d.hand) return;
+            // sync complet cu mâna reală de pe server (multiplayer)
+            allCards.forEach(function(c){ counts[c] = 0; });
+            d.hand.forEach(function(c){
+                counts[c] = (counts[c] || 0) + 1;
+            });
+            updateHandUI();
+        }
 
         function onGameState(data){
             // Dacă primim GameState, suntem deja în meci (inclusiv după reconnect fără GameStarting).
