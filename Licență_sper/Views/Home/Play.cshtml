@@ -1497,6 +1497,7 @@
         var mapImage = new Image();
         var canvasReady = false;
         var gameStarted = false;
+        var listenersBound = false;
         var hoveredRoute = null;
         mapImage.src = '/images/map.png';
         mapImage.onload = function(){ canvasReady = true; if(gameStarted) renderRoutes(); };
@@ -1589,6 +1590,7 @@
         // ═══════════════════════════════════════════════════════
 
         function setupEventListeners(){
+            if(listenersBound) return;
             for(var i = 0; i < 5; i++){
                 (function(idx){
                     document.getElementById('bankCard'+idx).addEventListener('click', function(){
@@ -1602,6 +1604,7 @@
             document.getElementById('routeDeckDraw').addEventListener('click', function(){
                 if(isMultiplayer) mpDrawRoutes(); else openRouteDrawModal(3, false);
             });
+            listenersBound = true;
         }
 
         // ═══════════════════════════════════════════════════════
@@ -2018,6 +2021,21 @@
         // ── Game state sync ─────────────────────────────────────
 
         function onGameState(data){
+            // Dacă primim GameState, suntem deja în meci (inclusiv după reconnect fără GameStarting).
+            try{
+                document.getElementById('missionModal').style.display = 'none';
+                document.getElementById('mpMenuModal').style.display  = 'none';
+                document.getElementById('lobbyModal').style.display   = 'none';
+                document.getElementById('gameBoard').style.display    = 'grid';
+            }catch(e){}
+
+            if(!gameStarted){
+                gameStarted = true;
+                try{ setupEventListeners(); }catch(e){}
+                requestAnimationFrame(function(){ requestAnimationFrame(function(){ setupCanvas(); }); });
+                window.addEventListener('resize', setupCanvas);
+            }
+
             // Actualizează rutele revendicate
             claimedRoutes = {};
             if(data.claimedRoutes){
@@ -2039,7 +2057,8 @@
             // Actualizează scorul și piesele mele
             if(data.players){
                 data.players.forEach(function(p){
-                    if(p.username === myUsername){
+                    // identifică "me" după connectionId dacă e disponibil
+                    if((myPlayerId && p.id === myPlayerId) || (!myPlayerId && p.username === myUsername)){
                         playerScores['me'] = p.score;
                         myPieces           = p.pieces;
                     }
@@ -2185,9 +2204,22 @@
 
         function onActionResult(data){
             if(data.type === 'DrawCards' && data.cards){
-                data.cards.forEach(function(c){ counts[c] = (counts[c] || 0) + 1; });
-                updateHandUI();
-                showToast('🃏 Tras: ' + data.cards.join(', '));
+                // În multiplayer: arată vizual cărțile zburând în mână (din deck).
+                var src = document.getElementById('cardDeckDraw');
+                var cards = data.cards.slice(0);
+                function step(){
+                    if(cards.length === 0){
+                        updateHandUI();
+                        showToast('🃏 Tras: ' + data.cards.join(', '));
+                        return;
+                    }
+                    var c = cards.shift();
+                    flyCard(src, c, function(){
+                        counts[c] = (counts[c] || 0) + 1;
+                        step();
+                    });
+                }
+                step();
             }
             else if(data.type === 'ClaimRoute' && data.routeId){
                 var route = ROUTES.find(function(r){ return r.id === data.routeId; });
