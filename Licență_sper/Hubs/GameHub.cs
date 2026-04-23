@@ -74,6 +74,7 @@ namespace Licență_sper.Hubs
                     await BroadcastGameState(resumed);
                     if (!resumed.IsPaused)
                         await _hubContext.Clients.Group(resumed.LobbyId).SendAsync("GameResumed");
+                    await SendHandStateToCaller(resumed, Context.ConnectionId);
                     await SendTurnStateToCaller(resumed);
                     _ = RunTurnTimeout(resumed, resumed.CurrentPlayer?.ConnectionId, resumed.TurnNonce, resumed.TurnSecondsLeft);
                     return;
@@ -117,6 +118,7 @@ namespace Licență_sper.Hubs
                     await BroadcastGameState(resumed);
                     if (!resumed.IsPaused)
                         await _hubContext.Clients.Group(resumed.LobbyId).SendAsync("GameResumed");
+                    await SendHandStateToCaller(resumed, Context.ConnectionId);
                     await SendTurnStateToCaller(resumed);
                     _ = RunTurnTimeout(resumed, resumed.CurrentPlayer?.ConnectionId, resumed.TurnNonce, resumed.TurnSecondsLeft);
                     return;
@@ -239,6 +241,7 @@ namespace Licență_sper.Hubs
             if (result == null) { await Clients.Caller.SendAsync("Error", "Nu poți revendica această rută."); return; }
 
             await Clients.Caller.SendAsync("ActionResult", new { type = "ClaimRoute", routeId, color });
+            await SendHandStateToCaller(result.Game, Context.ConnectionId);
             await BroadcastGameState(result.Game);
             await AdvanceTurn(result.Game);
         }
@@ -283,6 +286,7 @@ namespace Licență_sper.Hubs
             if (!game.IsPaused)
                 await _hubContext.Clients.Group(game.LobbyId).SendAsync("GameResumed");
 
+            await SendHandStateToCaller(game, Context.ConnectionId);
             await SendTurnStateToCaller(game);
             _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
             return true;
@@ -368,6 +372,16 @@ namespace Licență_sper.Hubs
             });
         }
 
+        private async Task SendHandStateToCaller(GameState game, string connectionId)
+        {
+            var p = game.Players.FirstOrDefault(x => x.ConnectionId == connectionId);
+            if (p == null) return;
+            await _hubContext.Clients.Client(connectionId).SendAsync("HandState", new
+            {
+                hand = p.Hand
+            });
+        }
+
         private async Task<bool> StartGame(Lobby lobby)
         {
             var (game, kicked) = _game.CreateGame(lobby);
@@ -393,6 +407,7 @@ namespace Licență_sper.Hubs
                     routes = routes.Select(r => new { id = r.Id, from = r.From, to = r.To, points = r.Points, type = r.Type, image = r.Image }),
                     timeSeconds = 120
                 });
+                await SendHandStateToCaller(game, player.ConnectionId);
             }
 
             return true;
