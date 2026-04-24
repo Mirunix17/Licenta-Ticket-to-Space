@@ -96,6 +96,23 @@
     <div id="turnTimerFill" style="height:100%;background:#3fe0ff;width:100%;transition:width 1s linear;"></div>
 </div>
 
+<!-- Last round (Ticket to Ride style final lap) -->
+<div id="lastRoundBar" style="display:none;position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:600;max-width:min(640px,94vw);text-align:center;pointer-events:none;">
+    <div id="lastRoundBarInner" style="font-family:'Orbitron',sans-serif;font-size:0.78rem;padding:8px 18px;border-radius:12px;border:1px solid rgba(255,214,107,0.85);background:rgba(20,10,5,0.92);color:#ffd66b;box-shadow:0 0 24px rgba(255,214,107,0.2);line-height:1.35;">
+        <span id="lastRoundBarTitle">ULTIMUL TUR</span>
+    </div>
+    <div id="lastRoundBarSub" style="margin-top:4px;font-size:0.7rem;color:rgba(255,255,255,0.75);font-family:'Orbitron',sans-serif;"></div>
+</div>
+
+<!-- Game over (multiplayer rankings) -->
+<div id="gameOverModal" style="display:none;position:fixed;inset:0;z-index:2100;background:rgba(3,5,20,0.88);align-items:center;justify-content:center;flex-direction:column;padding:20px;pointer-events:auto;">
+    <div style="max-width:420px;width:100%;border:2px solid #ffd66b;border-radius:18px;padding:24px 22px;background:rgba(8,10,28,0.98);box-shadow:0 0 50px rgba(255,214,107,0.12);text-align:center;font-family:'Orbitron',sans-serif;">
+        <div id="gameOverTitle" style="font-size:1.35rem;color:#ffd66b;margin-bottom:16px;letter-spacing:0.06em;">&#127942; JOC TERMINAT</div>
+        <div id="gameOverRankings" style="text-align:left;margin-bottom:20px;max-height:50vh;overflow-y:auto;"></div>
+        <button type="button" class="tb-btn btn-gold" id="gameOverCloseBtn" style="min-width:200px;" onclick="closeGameOverAndExit()">Înapoi la meniu</button>
+    </div>
+</div>
+
 @* Username injectat din Identity — disponibil în tot JS-ul paginii *@
 <script>
     var myUsername = '@Html.Raw(System.Text.Json.JsonSerializer.Serialize(User.Identity != null && User.Identity.IsAuthenticated ? User.Identity.Name : "Commander"))';
@@ -1756,7 +1773,16 @@
             renderRoutes();
         }
 
+        function closeGameOverAndExit(){
+            var m = document.getElementById('gameOverModal');
+            if(m) m.style.display = 'none';
+            exitGame();
+        }
+
         function exitGame(){
+            var go = document.getElementById('gameOverModal');
+            if(go) go.style.display = 'none';
+            setLastRoundBar(false, null);
             document.getElementById('gameBoard').style.display='none';
             document.getElementById('missionModal').style.display='flex';
             document.getElementById('mpMenuModal').style.display='none';
@@ -1899,6 +1925,7 @@
             hubConnection.on('YourTurn',           onYourTurn);
             hubConnection.on('TurnChanged',        onTurnChanged);
             hubConnection.on('ActionResult',       onActionResult);
+            hubConnection.on('LastRound',         onLastRound);
             hubConnection.on('GameOver',           onGameOver);
             hubConnection.on('GamePaused', function(d){
                 setActionsEnabled(false);
@@ -2278,6 +2305,32 @@
             updateHandUI();
         }
 
+        function setLastRoundBar(visible, data){
+            var bar  = document.getElementById('lastRoundBar');
+            var sub  = document.getElementById('lastRoundBarSub');
+            if(!bar) return;
+            if(!visible){
+                bar.style.display = 'none';
+                return;
+            }
+            var trigger = (data && data.lastRoundTriggerName) ? data.lastRoundTriggerName : '';
+            var rem     = (data && typeof data.finalLastRoundTurnsRemaining === 'number') ? data.finalLastRoundTurnsRemaining : null;
+            document.getElementById('lastRoundBarTitle').textContent = 'ULTIMUL TUR';
+            var line1 = 'Ultima rundă: fiecare jucător mai face câte o tură; ' +
+                (trigger ? (escHtml(trigger) + ' este ultimul la acțiune.') : 'cel care a rămas cu ≤2 piese e ultimul la acțiune.');
+            if(sub) sub.innerHTML = line1 + (rem != null && rem > 0 ? ' <span style="opacity:0.85">· ture de final rămase: ' + rem + '</span>' : '');
+            bar.style.display = 'block';
+        }
+
+        function onLastRound(payload){
+            var msg = (payload && payload.message) ? payload.message : 'Ultimul tur! Gândește-ți cea mai bună mutare.';
+            showTurnIndicator('🔔 ' + escHtml(msg), 5200);
+            setLastRoundBar(true, {
+                lastRoundTriggerName: (payload && payload.triggerUsername) ? payload.triggerUsername : '',
+                finalLastRoundTurnsRemaining: null
+            });
+        }
+
         function onGameState(data){
             // Dacă primim GameState, suntem deja în meci (inclusiv după reconnect fără GameStarting).
             try{
@@ -2327,6 +2380,9 @@
             updateScoreTable();
             updateHandUI();
             renderRoutes();
+
+            if(data && data.lastRound) setLastRoundBar(true, data);
+            else setLastRoundBar(false, null);
         }
 
         // ── Turn events ─────────────────────────────────────────
@@ -2334,8 +2390,14 @@
         function onYourTurn(data){
             isMyTurn = true;
             setActionsEnabled(true);
-            showTurnIndicator('🧑‍🚀 Rândul tău!');
-            startTurnTimer(data.timeSeconds);
+            var label = '🧑‍🚀 Rândul tău!';
+            if(data && data.lastRound){
+                if(data.isLastAsTrigger) label = '🔔 Ultimul tău rând! Fă-ți cea mai bună mutare.';
+                else label = 'Ultimul tur — e rândul tău!';
+            }
+            showTurnIndicator(label, (data && data.lastRound) ? 3800 : 2200);
+            var ts = (data && data.timeSeconds != null) ? data.timeSeconds : 120;
+            startTurnTimer(ts);
             document.getElementById('gameBoard').classList.add('my-turn-flash');
             setTimeout(function(){ document.getElementById('gameBoard').classList.remove('my-turn-flash'); }, 800);
             try{ if(hubConnection && hubConnection.connectionId) sessionStorage.setItem('mpPrevGameConn', hubConnection.connectionId); }catch(e){}
@@ -2351,16 +2413,22 @@
             isMyTurn = (data.currentPlayerId === myPlayerId);
             setActionsEnabled(isMyTurn);
             if(!isMyTurn){
-                showTurnIndicator('👾 ' + escHtml(data.currentPlayerName) + '\'s Turn');
-                startTurnTimer(data.timeSeconds);
+                var label = '👾 Rând: ' + escHtml(data.currentPlayerName);
+                if(data && data.lastRound && data.isLastAsTrigger)
+                    label = '🔔 Rând: ' + escHtml(data.currentPlayerName) + ' (ultima acțiune a rundei finale.)';
+                else if(data && data.lastRound) label = '👾 Ultimul tur: ' + escHtml(data.currentPlayerName);
+                showTurnIndicator(label, (data && data.lastRound) ? 3200 : 2200);
+                var tsec = (data && data.timeSeconds != null) ? data.timeSeconds : 120;
+                startTurnTimer(tsec);
             }
         }
 
-        function showTurnIndicator(text){
+        function showTurnIndicator(text, hideAfterMs){
             var el = document.getElementById('turnIndicator');
-            el.textContent = text;
+            hideAfterMs = (hideAfterMs == null || hideAfterMs < 0) ? 2200 : hideAfterMs;
+            el.innerHTML = text;
             el.style.display = 'block';
-            setTimeout(function(){ el.style.display = 'none'; }, 2200);
+            setTimeout(function(){ el.style.display = 'none'; }, hideAfterMs);
         }
 
         // păstrează connectionId pentru Resume la refresh
@@ -2542,18 +2610,35 @@
         // ── Game over ────────────────────────────────────────────
 
         function onGameOver(data){
-            var html = '<div style="font-family:Orbitron,sans-serif;text-align:center;">' +
-                '<div style="font-size:1.4rem;color:#ffd66b;margin-bottom:1rem;">🏆 GAME OVER</div>';
-            data.rankings.forEach(function(p, i){
-                var medal = ['🥇','🥈','🥉'][i] || (i+1)+'.';
-                html += '<div style="margin:4px 0;color:' + p.color + ';">' +
-                    medal + ' ' + escHtml(p.username) + ' — ' + p.score + ' pts</div>';
+            setActionsEnabled(false);
+            isMyTurn = false;
+            stopTurnTimer();
+            var tb = document.getElementById('turnTimerBar');
+            if(tb) tb.style.display = 'none';
+            setLastRoundBar(false, null);
+            var list = (data && data.rankings) ? data.rankings.slice() : [];
+            list.sort(function(a, b){
+                var d = (Number(b.score) || 0) - (Number(a.score) || 0);
+                if(d !== 0) return d;
+                return (a.username || '').localeCompare(b.username || '', undefined, { sensitivity: 'base' });
             });
-            html += '</div>';
-            var ind = document.getElementById('turnIndicator');
-            ind.innerHTML = html;
-            ind.style.display = 'block';
-            setTimeout(function(){ ind.style.display = 'none'; exitGame(); }, 6000);
+            var body = document.getElementById('gameOverRankings');
+            if(!body) return;
+            var html = '';
+            if(list.length === 0) html = '<div style="color:#aaa;">Nu există date de clasament.</div>';
+            else {
+                list.forEach(function(p, i){
+                    var medal = ['🥇','🥈','🥉'][i] || (i+1) + '.';
+                    var col = p.color && /^#[0-9A-Fa-f]{3,8}$/i.test(p.color) ? p.color : '#3fe0ff';
+                    var sc = (p.score != null) ? p.score : 0;
+                    html += '<div style="margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(63,224,255,0.08);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+                        '<span style="color:' + col + ';">' + escHtml(medal + ' ' + (p.username || 'Jucător')) + '</span>' +
+                        '<span style="color:#ffd66b;white-space:nowrap;">' + sc + ' pts</span></div>';
+                });
+            }
+            body.innerHTML = html;
+            var m = document.getElementById('gameOverModal');
+            if(m) m.style.display = 'flex';
         }
 
         // ── MP action wrappers ───────────────────────────────────

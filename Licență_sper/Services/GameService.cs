@@ -816,6 +816,17 @@ namespace Licență_sper.Services
                 player.Pieces -= segments;
                 player.Score += Pts(segments);
 
+                var beganLast = false;
+                if (!game.LastRound && player.Pieces <= 2)
+                {
+                    var active = game.Players.Count(p => !p.IsGhost);
+                    if (active < 1) active = 1;
+                    game.LastRound = true;
+                    game.FinalLastRoundTurnsRemaining = active;
+                    game.LastRoundTriggerPlayerId = connectionId;
+                    beganLast = true;
+                }
+
                 game.ClaimedRoutes[routeId] = new ClaimInfo
                 {
                     PlayerId = connectionId,
@@ -824,7 +835,12 @@ namespace Licență_sper.Services
 
                 player.CardDrawsThisTurn = 0;
                 player.HasTakenTurnAction = true;
-                return new ClaimResult { Game = game };
+                return new ClaimResult
+                {
+                    Game = game,
+                    BeganLastRound = beganLast,
+                    LastRoundTriggerUsername = beganLast ? player.Username : null
+                };
             }
         }
 

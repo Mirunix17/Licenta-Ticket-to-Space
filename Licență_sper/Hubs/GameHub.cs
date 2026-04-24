@@ -243,6 +243,14 @@ namespace Licență_sper.Hubs
             await Clients.Caller.SendAsync("ActionResult", new { type = "ClaimRoute", routeId, color });
             await SendHandStateToCaller(result.Game, Context.ConnectionId);
             await BroadcastGameState(result.Game);
+            if (result.BeganLastRound)
+            {
+                await _hubContext.Clients.Group(result.Game.LobbyId).SendAsync("LastRound", new
+                {
+                    message = "LAST ROUND — think about your best move! The player who reached 2 pieces or fewer will take the last action.",
+                    triggerUsername = result.LastRoundTriggerUsername ?? ""
+                });
+            }
             await AdvanceTurn(result.Game);
         }
 
@@ -358,6 +366,13 @@ namespace Licență_sper.Hubs
 
         private async Task BroadcastGameState(GameState game)
         {
+            var triggerName = "";
+            if (!string.IsNullOrEmpty(game.LastRoundTriggerPlayerId))
+            {
+                var trp = game.Players.FirstOrDefault(p => p.ConnectionId == game.LastRoundTriggerPlayerId);
+                if (trp != null) triggerName = trp.Username;
+            }
+
             await _hubContext.Clients.Group(game.LobbyId).SendAsync("GameState", new
             {
                 players = game.Players.Select(p => new
@@ -373,7 +388,10 @@ namespace Licență_sper.Hubs
                     kv => kv.Key,
                     kv => new { playerId = kv.Value.PlayerId, color = kv.Value.Color }),
                 faceUpCards = game.FaceUpCards,
-                currentPlayerId = game.CurrentPlayer?.ConnectionId
+                currentPlayerId = game.CurrentPlayer?.ConnectionId,
+                lastRound = game.LastRound,
+                finalLastRoundTurnsRemaining = game.FinalLastRoundTurnsRemaining,
+                lastRoundTriggerName = triggerName
             });
         }
 
@@ -440,10 +458,7 @@ namespace Licență_sper.Hubs
 
         private async Task AdvanceTurn(GameState game)
         {
-            if (game.Players.Any(p => p.Pieces <= 2))
-                game.LastRound = true;
-
-            if (game.LastRound && game.RoundsAfterTrigger >= game.Players.Count)
+            if (game.LastRound && game.FinalLastRoundTurnsRemaining == 0)
             {
                 await EndGame(game);
                 return;
@@ -490,6 +505,13 @@ namespace Licență_sper.Hubs
             var current = game.CurrentPlayer;
             if (current == null) return;
 
+            // Ultimul rând de ture deja epuizat: nu notifica o tură orfană
+            if (game.LastRound && game.FinalLastRoundTurnsRemaining == 0)
+                return;
+
+            if (game.LastRound && game.FinalLastRoundTurnsRemaining > 0)
+                game.FinalLastRoundTurnsRemaining--;
+
             // reset per-turn state (o singură acțiune per tură)
             current.CardDrawsThisTurn = 0;
             current.HasTakenTurnAction = false;
@@ -499,8 +521,11 @@ namespace Licență_sper.Hubs
             if (game.TurnSecondsLeft <= 0 || game.TurnSecondsLeft > TurnDurationSeconds)
                 game.TurnSecondsLeft = TurnDurationSeconds;
 
+            var tr = !string.IsNullOrEmpty(game.LastRoundTriggerPlayerId) &&
+                string.Equals(current.ConnectionId, game.LastRoundTriggerPlayerId, StringComparison.Ordinal);
+
             await _hubContext.Clients.Client(current.ConnectionId)
-                .SendAsync("YourTurn", new { timeSeconds = game.TurnSecondsLeft });
+                .SendAsync("YourTurn", new { timeSeconds = game.TurnSecondsLeft, lastRound = game.LastRound, isLastAsTrigger = tr });
 
             await _hubContext.Clients.GroupExcept(game.LobbyId, current.ConnectionId)
                 .SendAsync("TurnChanged", new
@@ -508,7 +533,9 @@ namespace Licență_sper.Hubs
                     currentPlayerId = current.ConnectionId,
                     currentPlayerName = current.Username,
                     timeSeconds = game.TurnSecondsLeft,
-                    isOut = false
+                    isOut = false,
+                    lastRound = game.LastRound,
+                    isLastAsTrigger = tr
                 });
         }
 
@@ -527,6 +554,7 @@ namespace Licență_sper.Hubs
             var lobbyId = game.LobbyId;
             var rankings = game.Players
                 .OrderByDescending(p => p.Score)
+                .ThenBy(p => p.Username, StringComparer.Ordinal)
                 .Select(p => new { username = p.Username, score = p.Score, color = p.Color })
                 .ToList();
 

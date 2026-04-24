@@ -37,7 +37,9 @@ namespace Licență_sper.Models
         public Dictionary<string, ClaimInfo> ClaimedRoutes { get; set; } = new();
         public int CurrentPlayerIndex { get; set; } = 0;
         public bool LastRound { get; set; } = false;
-        public int RoundsAfterTrigger { get; set; } = 0;
+        /// <summary>Ultimele ture de notificat (un „YourTurn” per jucător non-ghost); 0 = gata, următorul Advance încheie jocul.</summary>
+        public int FinalLastRoundTurnsRemaining { get; set; } = 0;
+        public string LastRoundTriggerPlayerId { get; set; } = "";
 
         public Dictionary<string, List<DestinationCard>> PendingInitialRoutes { get; set; } = new();
         /// <summary>Ruta lungă primită automat la început (pe jucător).</summary>
@@ -65,7 +67,6 @@ namespace Licență_sper.Models
         public void AdvanceTurn()
         {
             CurrentPlayerIndex = (CurrentPlayerIndex + 1) % Players.Count;
-            if (LastRound) RoundsAfterTrigger++;
         }
 
         public List<DestinationCard> GetInitialRoutesForPlayer(string connectionId) =>
@@ -123,6 +124,8 @@ namespace Licență_sper.Models
     public class ClaimResult
     {
         public GameState Game { get; set; } = null!;
+        public bool BeganLastRound { get; set; }
+        public string? LastRoundTriggerUsername { get; set; }
     }
 
     public class RouteDrawResult
