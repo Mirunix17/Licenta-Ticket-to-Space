@@ -401,9 +401,10 @@ namespace Licență_sper.Services
 
                 game.DrawDeck = deck;
 
-                for (int i = 0; i < 5 && game.DrawDeck.Count > 0; i++)
+                for (int i = 0; i < 5; i++)
                 {
-                    game.FaceUpCards.Add(game.DrawDeck[^1]);
+                    if (game.DrawDeck.Count == 0) { game.FaceUpCards[i] = null; continue; }
+                    game.FaceUpCards[i] = game.DrawDeck[^1];
                     game.DrawDeck.RemoveAt(game.DrawDeck.Count - 1);
                 }
 
@@ -734,6 +735,27 @@ namespace Licență_sper.Services
 
         // ── Acțiuni de tură ───────────────────────────────────────────────────
 
+        private static void ReshuffleCardDiscardIntoDrawPileIfNeeded(GameState game)
+        {
+            if (game.DrawDeck.Count > 0) return;
+            if (game.CardDiscard.Count == 0) return;
+            var pile = game.CardDiscard.OrderBy(_ => Guid.NewGuid()).ToList();
+            game.CardDiscard.Clear();
+            foreach (var c in pile) game.DrawDeck.Add(c);
+        }
+
+        private static void TopUpEmptyFaceUpSlots(GameState game)
+        {
+            for (int s = 0; s < 5; s++)
+            {
+                if (!string.IsNullOrEmpty(game.FaceUpCards[s])) continue;
+                ReshuffleCardDiscardIntoDrawPileIfNeeded(game);
+                if (game.DrawDeck.Count == 0) return;
+                game.FaceUpCards[s] = game.DrawDeck[^1];
+                game.DrawDeck.RemoveAt(game.DrawDeck.Count - 1);
+            }
+        }
+
         public DrawResult? DrawFaceUpCard(string connectionId, int slotIndex)
         {
             lock (_lock)
@@ -743,9 +765,12 @@ namespace Licență_sper.Services
                 if (HasPendingRouteChoice(game, connectionId)) return null;
                 if (HasCommittedActionThisTurn(player)) return null;
                 if (player.CardDrawsThisTurn >= 2) return null;
-                if (slotIndex < 0 || slotIndex >= game.FaceUpCards.Count) return null;
+                if (slotIndex < 0 || slotIndex > 4) return null;
 
+                ReshuffleCardDiscardIntoDrawPileIfNeeded(game);
                 var card = game.FaceUpCards[slotIndex];
+                if (string.IsNullOrEmpty(card)) return null;
+
                 player.Hand.Add(card);
                 player.CardDrawsThisTurn++;
                 player.HasTakenTurnAction = true;
@@ -755,7 +780,10 @@ namespace Licență_sper.Services
                     game.FaceUpCards[slotIndex] = game.DrawDeck[^1];
                     game.DrawDeck.RemoveAt(game.DrawDeck.Count - 1);
                 }
-                else game.FaceUpCards.RemoveAt(slotIndex);
+                else
+                    game.FaceUpCards[slotIndex] = null;
+
+                TopUpEmptyFaceUpSlots(game);
 
                 bool turnEnded = card == "joker" || player.CardDrawsThisTurn >= 2;
                 if (turnEnded) player.CardDrawsThisTurn = 0;
@@ -775,13 +803,17 @@ namespace Licență_sper.Services
                 player.HasTakenTurnAction = true;
 
                 var drawn = new List<string>();
-                for (int i = 0; i < 2 && game.DrawDeck.Count > 0; i++)
+                for (int i = 0; i < 2; i++)
                 {
+                    ReshuffleCardDiscardIntoDrawPileIfNeeded(game);
+                    if (game.DrawDeck.Count == 0) break;
                     var card = game.DrawDeck[^1];
                     game.DrawDeck.RemoveAt(game.DrawDeck.Count - 1);
                     player.Hand.Add(card);
                     drawn.Add(card);
                 }
+
+                TopUpEmptyFaceUpSlots(game);
 
                 player.CardDrawsThisTurn = 0;
                 return new DrawResult { Game = game, DrawnCards = drawn, TurnEnded = true };
@@ -832,6 +864,8 @@ namespace Licență_sper.Services
                     PlayerId = connectionId,
                     Color = player.Color
                 };
+
+                TopUpEmptyFaceUpSlots(game);
 
                 player.CardDrawsThisTurn = 0;
                 player.HasTakenTurnAction = true;

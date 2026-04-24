@@ -31,7 +31,10 @@ namespace Licență_sper.Models
         public string LobbyId { get; set; } = "";
         public List<GamePlayer> Players { get; set; } = new();
         public List<string> DrawDeck { get; set; } = new();
-        public List<string> FaceUpCards { get; set; } = new();
+        /// <summary>Carte folosite la rute, reameșecate când pachetul se golește (TtR).</summary>
+        public List<string> CardDiscard { get; set; } = new();
+        /// <summary>5 sloturi; null = fără carte (se completează din pachet / reameșecare).</summary>
+        public string?[] FaceUpCards { get; set; } = new string[5];
         public List<DestinationCard> RouteDeck { get; set; } = new();
         public List<DestinationCard> RouteDiscard { get; set; } = new();
         public Dictionary<string, ClaimInfo> ClaimedRoutes { get; set; } = new();
