@@ -96,8 +96,8 @@
     <div id="turnTimerFill" style="height:100%;background:#3fe0ff;width:100%;transition:width 1s linear;"></div>
 </div>
 
-<!-- Last round (Ticket to Ride style final lap) -->
-<div id="lastRoundBar" style="display:none;position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:600;max-width:min(640px,94vw);text-align:center;pointer-events:none;">
+<!-- Last round (Ticket to Ride style final lap) — jos, evită suprapunerea cu scorurile -->
+<div id="lastRoundBar" style="display:none;position:fixed;bottom:78px;left:50%;top:auto;transform:translateX(-50%);z-index:600;max-width:min(640px,94vw);text-align:center;pointer-events:none;">
     <div id="lastRoundBarInner" style="font-family:'Orbitron',sans-serif;font-size:0.78rem;padding:8px 18px;border-radius:12px;border:1px solid rgba(255,214,107,0.85);background:rgba(20,10,5,0.92);color:#ffd66b;box-shadow:0 0 24px rgba(255,214,107,0.2);line-height:1.35;">
         <span id="lastRoundBarTitle">ULTIMUL TUR</span>
     </div>
@@ -105,7 +105,7 @@
 </div>
 
 <!-- Game over (multiplayer rankings) -->
-<div id="gameOverModal" style="display:none;position:fixed;inset:0;z-index:2100;background:rgba(3,5,20,0.88);align-items:center;justify-content:center;flex-direction:column;padding:20px;pointer-events:auto;">
+<div id="gameOverModal" style="display:none;position:fixed;inset:0;z-index:2100;background:rgba(3,5,20,0.88);align-items:center;justify-content:flex-end;flex-direction:column;padding:20px 20px 32px;pointer-events:auto;">
     <div style="max-width:420px;width:100%;border:2px solid #ffd66b;border-radius:18px;padding:24px 22px;background:rgba(8,10,28,0.98);box-shadow:0 0 50px rgba(255,214,107,0.12);text-align:center;font-family:'Orbitron',sans-serif;">
         <div id="gameOverTitle" style="font-size:1.35rem;color:#ffd66b;margin-bottom:16px;letter-spacing:0.06em;">&#127942; JOC TERMINAT</div>
         <div id="gameOverRankings" style="text-align:left;margin-bottom:20px;max-height:50vh;overflow-y:auto;"></div>
@@ -492,6 +492,20 @@
         display: flex;
         gap: 3px;
         align-items: flex-end;
+        flex-wrap: wrap;
+        max-width: 220px;
+        justify-content: center;
+    }
+
+    .opponent-cards-more {
+        font-size: 0.6rem;
+        color: rgba(200, 230, 255, 0.95);
+        font-family: 'Orbitron', sans-serif;
+        align-self: center;
+        margin-left: 2px;
+        flex-shrink: 0;
+        line-height: 1;
+        text-shadow: 0 0 6px rgba(63, 224, 255, 0.35);
     }
 
     .card-back-img {
@@ -2357,12 +2371,26 @@
                 });
             }
 
-            // Actualizează cărțile față-sus
-            if(data.faceUpCards){
-                data.faceUpCards.forEach(function(c, i){
-                    var bc = document.getElementById('bankCard' + i);
-                    if(bc) bc.querySelector('img').src = '/images/cards/' + (c || 'backcard') + '.png';
-                });
+            // Actualizează cărțile față-sus (5 sloturi fixe; null = back)
+            var fu = data.faceUpCards;
+            if(fu == null) fu = [];
+            for(var bi = 0; bi < 5; bi++){
+                var raw = fu[bi];
+                var c = (raw != null && raw !== '') ? raw : 'backcard';
+                var bc = document.getElementById('bankCard' + bi);
+                if(bc) bc.querySelector('img').src = '/images/cards/' + c + '.png';
+            }
+
+            // Sincronizează isMyTurn cu sursa de adevăr (server) — evită „nu e rândul tău” după rețea/desync
+            if(isMultiplayer && myPlayerId && data && data.currentPlayerId != null){
+                var pOv = null;
+                try{ pOv = document.getElementById('pauseOverlay'); }catch(e0){}
+                var paused = pOv && pOv.style.display === 'flex';
+                isMyTurn = (data.currentPlayerId === myPlayerId);
+                try{
+                    if(!paused && document.getElementById('gameBoard').style.display !== 'none')
+                        setActionsEnabled(isMyTurn);
+                }catch(e1){}
             }
 
             // Actualizează scorul și piesele mele
@@ -2503,13 +2531,23 @@
                 if(lbl) lbl.innerHTML = '<span style="color:' + opp.color + '">👾</span> ' + escHtml(opp.username);
                 if(pcs) pcs.textContent = '🚀 ' + opp.pieces;
                 if(row){
+                    var maxVis = 15;
+                    var n = Math.max(0, Number(opp.cardCount) || 0);
+                    var vis = Math.min(maxVis, n);
                     row.innerHTML = '';
-                    for(var c = 0; c < Math.max(0, opp.cardCount); c++){
+                    for(var c = 0; c < vis; c++){
                         var img = document.createElement('img');
                         img.className = 'card-back-img';
                         img.src = '/images/cards/backcard.png';
                         img.alt = 'back';
                         row.appendChild(img);
+                    }
+                    if(n > maxVis){
+                        var more = document.createElement('span');
+                        more.className = 'opponent-cards-more';
+                        more.textContent = '+' + (n - maxVis);
+                        more.title = n + ' carduri în mână';
+                        row.appendChild(more);
                     }
                 }
             });
