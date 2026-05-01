@@ -145,6 +145,10 @@ namespace Licență_sper.Models
         public DestinationCard Card { get; set; } = null!;
         /// <summary>True dacă jucătorul are un drum continuu între capete (graf conex).</summary>
         public bool Completed { get; set; }
+        /// <summary>Componenta conexă (orașele atinse de rutele jucătorului) ce conține nodul From.</summary>
+        public List<string> FromComponent { get; set; } = new();
+        /// <summary>Componenta conexă ce conține nodul To.</summary>
+        public List<string> ToComponent { get; set; } = new();
     }
 
     /// <summary>Defalcarea scorului final per jucător: scor acumulat + scor net din rute.</summary>

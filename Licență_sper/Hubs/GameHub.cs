@@ -606,7 +606,9 @@ namespace Licență_sper.Hubs
                         to = d.Card.To,
                         points = d.Card.Points,
                         type = d.Card.Type,
-                        completed = d.Completed
+                        completed = d.Completed,
+                        fromComponent = d.FromComponent,
+                        toComponent = d.ToComponent
                     }).ToList()
                 })
                 .ToList();

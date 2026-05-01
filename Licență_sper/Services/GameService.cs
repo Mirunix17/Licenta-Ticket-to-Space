@@ -1084,6 +1084,8 @@ namespace Licență_sper.Services
             foreach (var player in game.Players)
             {
                 var dsu = new DSU();
+                // adunăm toate orașele atinse de jucător, pe componente conexe.
+                var nodes = new HashSet<string>();
 
                 foreach (var kv in game.ClaimedRoutes)
                 {
@@ -1092,6 +1094,28 @@ namespace Licență_sper.Services
                     var (a, b) = ParseRouteEndpoints(kv.Key);
                     if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) continue;
                     dsu.Union(a, b);
+                    nodes.Add(a);
+                    nodes.Add(b);
+                }
+
+                // pre-calculăm componenta fiecărui nod (root → listă noduri)
+                var components = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                foreach (var n in nodes)
+                {
+                    var root = dsu.Find(n);
+                    if (!components.TryGetValue(root, out var list))
+                        components[root] = list = new List<string>();
+                    list.Add(n);
+                }
+
+                List<string> CompFor(string node)
+                {
+                    if (string.IsNullOrEmpty(node) || !nodes.Contains(node))
+                        return new List<string>();
+                    var root = dsu.Find(node);
+                    return components.TryGetValue(root, out var list)
+                        ? list.OrderBy(x => x, StringComparer.Ordinal).ToList()
+                        : new List<string>();
                 }
 
                 var breakdown = new PlayerScoreBreakdown
@@ -1112,7 +1136,9 @@ namespace Licență_sper.Services
                     breakdown.Destinations.Add(new DestinationEvaluation
                     {
                         Card = dc,
-                        Completed = connected
+                        Completed = connected,
+                        FromComponent = CompFor(from),
+                        ToComponent   = CompFor(to)
                     });
                     routePts += connected ? dc.Points : -dc.Points;
                 }
