@@ -1674,6 +1674,13 @@
             routeDrawMinKeep = 1;
             pendingDestCards=drawDestCards(n);
             if(!pendingDestCards.length){showToast('⚠️ No more route cards!');return;}
+            // Ruta lungă este DOAR la început (inițial). La extrageri ulterioare, ascundem blocul.
+            try{
+                var forcedWrap = document.getElementById('forcedLongRouteWrap');
+                var forcedHost = document.getElementById('forcedLongRouteCard');
+                if(forcedWrap) forcedWrap.style.display = isInitialDraw ? forcedWrap.style.display : 'none';
+                if(!isInitialDraw && forcedHost) forcedHost.innerHTML = '';
+            }catch(e){}
             var row=document.getElementById('routeDrawCardsRow');row.innerHTML='';
             pendingDestCards.forEach(function(c){
                 var div=document.createElement('div');div.className='dest-card';div.dataset.cardId=c.id;
@@ -2607,6 +2614,13 @@
         function openMPRouteDrawModal(routes){
             pendingDestCards = routes;
             isInitialDraw    = false;
+            // În tură, arătăm doar cele 3 rute scurte — fără ruta lungă (care e doar în faza inițială).
+            try{
+                var forcedWrap = document.getElementById('forcedLongRouteWrap');
+                var forcedHost = document.getElementById('forcedLongRouteCard');
+                if(forcedWrap) forcedWrap.style.display = 'none';
+                if(forcedHost) forcedHost.innerHTML = '';
+            }catch(e){}
             var row = document.getElementById('routeDrawCardsRow');
             row.innerHTML = '';
             routes.forEach(function(c){
