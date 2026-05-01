@@ -771,6 +771,10 @@ namespace Licență_sper.Services
                 var card = game.FaceUpCards[slotIndex];
                 if (string.IsNullOrEmpty(card)) return null;
 
+                // Regulă: dacă deja ai luat o carte colorată, a doua nu poate fi joker face-up.
+                // (joker face-up = 2 cărți consumă acțiunea, deci se ia doar ca primă tragere)
+                if (player.CardDrawsThisTurn >= 1 && card == "joker") return null;
+
                 player.Hand.Add(card);
                 player.CardDrawsThisTurn++;
                 player.HasTakenTurnAction = true;
@@ -1009,12 +1013,114 @@ namespace Licență_sper.Services
             {"polaris-castor-1771609591190",3},{"venus-castor-1771609658549",4},
             {"zibal-castor-1771609747442",2},{"zibal-venus-1771609844541",3},
             {"zibal-polaris-1771609938740",3},{"zibal-arcturus-1771609987087",4},
-            {"procyon-arcturus-1771610078513",3},{"aldebaran-arcturus-1771610128060",4},
-            {"aldebaran-neptune-1771610167493",4},{"aldebaran-zibal-1771610242994",4},
-            {"aldebaran-jupiter-1771610307084",8},
+            {"procyon-arcturus-1771610078513",3},{"aldebar-arcturus-1771610128060",4},
+            {"aldebar-neptune-1771610167493",4},{"aldebar-zibal-1771610242994",4},
+            {"aldebar-jupiter-1771610307084",8},
         };
 
         private static int GetRouteSegments(string routeId) =>
             RouteSegs.TryGetValue(routeId, out var n) ? n : 0;
+
+        // ── Evaluarea destinațiilor la finalul jocului ────────────────────────
+        //
+        // Pentru fiecare jucător construim un graf neorientat cu:
+        //   – noduri: orașele (folosim numele orașului, lowercase)
+        //   – muchii: rutele revendicate de jucător (din ClaimedRoutes)
+        // Pentru fiecare carte de destinație (From → To), verificăm dacă ambele
+        // capete sunt în aceeași componentă conexă. Folosim Union–Find cu
+        // path compression, în O(α(n)) per operație – în practică, instant.
+        //
+        // Capetele unei rute le derivăm din formatul ID-ului rutei:
+        //   "<orașA>-<orașB>-<timestamp>"  →  (orașA, orașB)
+
+        private static (string a, string b) ParseRouteEndpoints(string routeId)
+        {
+            if (string.IsNullOrEmpty(routeId)) return ("", "");
+            var parts = routeId.Split('-');
+            if (parts.Length < 2) return ("", "");
+            return (parts[0].Trim().ToLowerInvariant(), parts[1].Trim().ToLowerInvariant());
+        }
+
+        private sealed class DSU
+        {
+            private readonly Dictionary<string, string> _parent = new();
+
+            public void EnsureNode(string x)
+            {
+                if (!_parent.ContainsKey(x)) _parent[x] = x;
+            }
+
+            public string Find(string x)
+            {
+                EnsureNode(x);
+                // path compression iterativ (evită overflow pe lanțuri lungi)
+                var root = x;
+                while (_parent[root] != root) root = _parent[root];
+                var cur = x;
+                while (_parent[cur] != root)
+                {
+                    var next = _parent[cur];
+                    _parent[cur] = root;
+                    cur = next;
+                }
+                return root;
+            }
+
+            public void Union(string a, string b)
+            {
+                var ra = Find(a);
+                var rb = Find(b);
+                if (ra != rb) _parent[ra] = rb;
+            }
+
+            public bool Connected(string a, string b) =>
+                _parent.ContainsKey(a) && _parent.ContainsKey(b) && Find(a) == Find(b);
+        }
+
+        public List<PlayerScoreBreakdown> EvaluateAllPlayers(GameState game)
+        {
+            var result = new List<PlayerScoreBreakdown>();
+
+            foreach (var player in game.Players)
+            {
+                var dsu = new DSU();
+
+                foreach (var kv in game.ClaimedRoutes)
+                {
+                    if (!string.Equals(kv.Value.PlayerId, player.ConnectionId, StringComparison.Ordinal))
+                        continue;
+                    var (a, b) = ParseRouteEndpoints(kv.Key);
+                    if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) continue;
+                    dsu.Union(a, b);
+                }
+
+                var breakdown = new PlayerScoreBreakdown
+                {
+                    Player = player,
+                    BasePoints = player.Score
+                };
+
+                int routePts = 0;
+                foreach (var dc in player.DestinationCards)
+                {
+                    var from = (dc.From ?? "").Trim().ToLowerInvariant();
+                    var to = (dc.To ?? "").Trim().ToLowerInvariant();
+                    var connected = !string.IsNullOrEmpty(from)
+                                    && !string.IsNullOrEmpty(to)
+                                    && dsu.Connected(from, to);
+
+                    breakdown.Destinations.Add(new DestinationEvaluation
+                    {
+                        Card = dc,
+                        Completed = connected
+                    });
+                    routePts += connected ? dc.Points : -dc.Points;
+                }
+                breakdown.RoutePoints = routePts;
+                result.Add(breakdown);
+            }
+
+            return result;
+        }
     }
 }

@@ -71,9 +71,12 @@ namespace Licență_sper.Hubs
                 if (resumed != null)
                 {
                     await Groups.AddToGroupAsync(Context.ConnectionId, resumed.LobbyId);
-                    await BroadcastGameState(resumed);
+                    // Trimitem GameResumed ÎNAINTE de GameState ca toți clienții să închidă
+                    // overlay-ul de pauză înainte de re-sincronizarea acțiunilor (altfel butoanele
+                    // rămân blocate după pauză, chiar dacă isMyTurn redevine true).
                     if (!resumed.IsPaused)
                         await _hubContext.Clients.Group(resumed.LobbyId).SendAsync("GameResumed");
+                    await BroadcastGameState(resumed);
                     await SendHandStateToCaller(resumed, Context.ConnectionId);
                     await SendTurnStateToCaller(resumed);
                     _ = RunTurnTimeout(resumed, resumed.CurrentPlayer?.ConnectionId, resumed.TurnNonce, resumed.TurnSecondsLeft);
@@ -115,9 +118,9 @@ namespace Licență_sper.Hubs
                 if (resumed != null)
                 {
                     await Groups.AddToGroupAsync(Context.ConnectionId, resumed.LobbyId);
-                    await BroadcastGameState(resumed);
                     if (!resumed.IsPaused)
                         await _hubContext.Clients.Group(resumed.LobbyId).SendAsync("GameResumed");
+                    await BroadcastGameState(resumed);
                     await SendHandStateToCaller(resumed, Context.ConnectionId);
                     await SendTurnStateToCaller(resumed);
                     _ = RunTurnTimeout(resumed, resumed.CurrentPlayer?.ConnectionId, resumed.TurnNonce, resumed.TurnSecondsLeft);
@@ -293,12 +296,13 @@ namespace Licență_sper.Hubs
             if (game == null) return false;
 
             await Groups.AddToGroupAsync(Context.ConnectionId, game.LobbyId);
-            await BroadcastGameState(game);
 
-            // dacă jocul era în pauză și s-a reluat, anunțăm
+            // GameResumed înainte de GameState ca clienții să închidă overlay-ul de pauză
+            // înainte ca handler-ul de GameState să decidă re-activarea butoanelor.
             if (!game.IsPaused)
                 await _hubContext.Clients.Group(game.LobbyId).SendAsync("GameResumed");
 
+            await BroadcastGameState(game);
             await SendHandStateToCaller(game, Context.ConnectionId);
             await SendTurnStateToCaller(game);
             _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
@@ -552,10 +556,29 @@ namespace Licență_sper.Hubs
         private async Task EndGame(GameState game)
         {
             var lobbyId = game.LobbyId;
-            var rankings = game.Players
-                .OrderByDescending(p => p.Score)
-                .ThenBy(p => p.Username, StringComparer.Ordinal)
-                .Select(p => new { username = p.Username, score = p.Score, color = p.Color })
+
+            // Evaluează destinațiile fiecărui jucător (Union–Find pe graful rutelor revendicate).
+            var breakdowns = _game.EvaluateAllPlayers(game);
+
+            var rankings = breakdowns
+                .OrderByDescending(b => b.FinalPoints)
+                .ThenBy(b => b.Player.Username, StringComparer.Ordinal)
+                .Select(b => new
+                {
+                    username = b.Player.Username,
+                    color = b.Player.Color,
+                    basePoints = b.BasePoints,
+                    routePoints = b.RoutePoints,
+                    score = b.FinalPoints,
+                    destinations = b.Destinations.Select(d => new
+                    {
+                        from = d.Card.From,
+                        to = d.Card.To,
+                        points = d.Card.Points,
+                        type = d.Card.Type,
+                        completed = d.Completed
+                    }).ToList()
+                })
                 .ToList();
 
             await _hubContext.Clients.Group(lobbyId).SendAsync("GameOver", new { rankings });
