@@ -2763,6 +2763,19 @@
                                 '<span>' + icon + ' ' + escHtml((d.from || '') + ' → ' + (d.to || '')) + typeI + '</span>' +
                                 '<span style="color:' + clr + ';font-family:Orbitron,sans-serif;">' + sign + ' pts</span>' +
                             '</div>';
+                            // Pentru destinațiile ratate, arătăm componentele conexe — adică
+                            // exact la ce orașe a ajuns jucătorul plecând din From, respectiv din To.
+                            // Așa se vede unde s-a oprit drumul (ce nod-cheie i-a lipsit).
+                            if(!ok){
+                                var fc = Array.isArray(d.fromComponent) ? d.fromComponent : [];
+                                var tc = Array.isArray(d.toComponent)   ? d.toComponent   : [];
+                                var fStr = fc.length ? fc.join(', ') : '— niciun oraș (n-ai rute care îl ating)';
+                                var tStr = tc.length ? tc.join(', ') : '— niciun oraș (n-ai rute care îl ating)';
+                                html += '<div style="margin:2px 0 6px 18px;color:rgba(255,255,255,0.45);font-size:0.68rem;line-height:1.35;">' +
+                                    'Plecând din <b style="color:rgba(255,255,255,0.65);">' + escHtml(d.from || '') + '</b> ai ajuns la: ' + escHtml(fStr) + '<br/>' +
+                                    'Plecând din <b style="color:rgba(255,255,255,0.65);">' + escHtml(d.to   || '') + '</b> ai ajuns la: ' + escHtml(tStr) +
+                                '</div>';
+                            }
                         });
                         html += '</div>';
                     }
