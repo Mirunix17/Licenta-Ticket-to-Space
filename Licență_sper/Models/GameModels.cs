@@ -136,4 +136,26 @@ namespace Licență_sper.Models
         public GameState Game { get; set; } = null!;
         public List<DestinationCard> Routes { get; set; } = new();
     }
+
+    // ── End-of-game scoring breakdown ─────────────────────────────────────────
+
+    /// <summary>Rezultatul evaluării unei carte de destinație pentru un jucător.</summary>
+    public class DestinationEvaluation
+    {
+        public DestinationCard Card { get; set; } = null!;
+        /// <summary>True dacă jucătorul are un drum continuu între capete (graf conex).</summary>
+        public bool Completed { get; set; }
+    }
+
+    /// <summary>Defalcarea scorului final per jucător: scor acumulat + scor net din rute.</summary>
+    public class PlayerScoreBreakdown
+    {
+        public GamePlayer Player { get; set; } = null!;
+        /// <summary>Punctele acumulate în timpul jocului (din rute revendicate).</summary>
+        public int BasePoints { get; set; }
+        /// <summary>Suma punctelor de destinație: +Points pentru complete, -Points pentru ratate.</summary>
+        public int RoutePoints { get; set; }
+        public int FinalPoints => BasePoints + RoutePoints;
+        public List<DestinationEvaluation> Destinations { get; set; } = new();
+    }
 }
