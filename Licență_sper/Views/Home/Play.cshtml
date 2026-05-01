@@ -159,7 +159,7 @@
         <div class="route-draw-cards-row" id="routeDrawCardsRow"></div>
         <div class="route-draw-actions">
             <button class="tb-btn btn-green" id="routeDrawOkBtn" onclick="confirmRouteDraw()" disabled>✓ Keep Selected</button>
-            <button class="tb-btn btn-red" onclick="cancelRouteDraw()">✕ Cancel</button>
+            <button class="tb-btn btn-red" id="routeDrawCancelBtn" onclick="cancelRouteDraw()">✕ Cancel</button>
         </div>
     </div>
 </div>
@@ -1681,6 +1681,11 @@
                 if(forcedWrap) forcedWrap.style.display = isInitialDraw ? forcedWrap.style.display : 'none';
                 if(!isInitialDraw && forcedHost) forcedHost.innerHTML = '';
             }catch(e){}
+            // În singleplayer Cancel-ul e permis (nu există server cu state).
+            try{
+                var cbSp = document.getElementById('routeDrawCancelBtn');
+                if(cbSp) cbSp.style.display = '';
+            }catch(e){}
             var row=document.getElementById('routeDrawCardsRow');row.innerHTML='';
             pendingDestCards.forEach(function(c){
                 var div=document.createElement('div');div.className='dest-card';div.dataset.cardId=c.id;
@@ -2286,6 +2291,11 @@
             document.getElementById('routeDrawSubtitle').textContent = 'Select at least 1 route to keep.';
             document.getElementById('routeDrawOkBtn').disabled = true;
             document.getElementById('routeDrawOkBtn').onclick  = confirmInitialRoutesMP;
+            // În multiplayer faza inițială: nu se poate anula — server-ul așteaptă confirmare.
+            try{
+                var cbInit = document.getElementById('routeDrawCancelBtn');
+                if(cbInit) cbInit.style.display = 'none';
+            }catch(e){}
             document.getElementById('routeDrawModal').style.display = 'flex';
 
             // Auto-confirm la expirarea timpului
@@ -2649,6 +2659,13 @@
                 var forcedHost = document.getElementById('forcedLongRouteCard');
                 if(forcedWrap) forcedWrap.style.display = 'none';
                 if(forcedHost) forcedHost.innerHTML = '';
+            }catch(e){}
+            // Odată ce ai ales să tragi rute ca acțiune de tură, trebuie să duci alegerea
+            // până la capăt: butonul de Cancel ar lăsa serverul cu PendingTurnRoutes
+            // nerezolvat și ar bloca toate acțiunile viitoare ale jucătorului.
+            try{
+                var cb = document.getElementById('routeDrawCancelBtn');
+                if(cb) cb.style.display = 'none';
             }catch(e){}
             var row = document.getElementById('routeDrawCardsRow');
             row.innerHTML = '';
