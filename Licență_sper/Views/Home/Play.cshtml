@@ -1948,6 +1948,11 @@
             hubConnection.on('RouteSelectionPhase',onRouteSelectionPhase);
             hubConnection.on('GameState',          onGameState);
             hubConnection.on('HandState',          onHandState);
+            hubConnection.on('MyDestinations', function(d){
+                if(!d || !Array.isArray(d.cards)) return;
+                myDestinationHand = d.cards.slice();
+                renderMyDestinationHand();
+            });
             hubConnection.on('YourTurn',           onYourTurn);
             hubConnection.on('TurnChanged',        onTurnChanged);
             hubConnection.on('ActionResult',       onActionResult);

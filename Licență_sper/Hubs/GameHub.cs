@@ -78,6 +78,7 @@ namespace Licență_sper.Hubs
                         await _hubContext.Clients.Group(resumed.LobbyId).SendAsync("GameResumed");
                     await BroadcastGameState(resumed);
                     await SendHandStateToCaller(resumed, Context.ConnectionId);
+                    await SendDestinationsToCaller(resumed, Context.ConnectionId);
                     await SendTurnStateToCaller(resumed);
                     _ = RunTurnTimeout(resumed, resumed.CurrentPlayer?.ConnectionId, resumed.TurnNonce, resumed.TurnSecondsLeft);
                     return;
@@ -122,6 +123,7 @@ namespace Licență_sper.Hubs
                         await _hubContext.Clients.Group(resumed.LobbyId).SendAsync("GameResumed");
                     await BroadcastGameState(resumed);
                     await SendHandStateToCaller(resumed, Context.ConnectionId);
+                    await SendDestinationsToCaller(resumed, Context.ConnectionId);
                     await SendTurnStateToCaller(resumed);
                     _ = RunTurnTimeout(resumed, resumed.CurrentPlayer?.ConnectionId, resumed.TurnNonce, resumed.TurnSecondsLeft);
                     return;
@@ -210,6 +212,8 @@ namespace Licență_sper.Hubs
             var game = _game.ConfirmInitialRoutes(Context.ConnectionId, keptRouteIds);
             if (game == null) return;
 
+            await SendDestinationsToCaller(game, Context.ConnectionId);
+
             if (game.AllPlayersConfirmedRoutes())
                 await BeginTurnPhase(game);
         }
@@ -278,6 +282,7 @@ namespace Licență_sper.Hubs
             }
             var game = _game.ConfirmRoutes(Context.ConnectionId, keptRouteIds);
             if (game == null) return;
+            await SendDestinationsToCaller(game, Context.ConnectionId);
             await AdvanceTurn(game);
         }
 
@@ -304,6 +309,7 @@ namespace Licență_sper.Hubs
 
             await BroadcastGameState(game);
             await SendHandStateToCaller(game, Context.ConnectionId);
+            await SendDestinationsToCaller(game, Context.ConnectionId);
             await SendTurnStateToCaller(game);
             _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
             return true;
@@ -406,6 +412,30 @@ namespace Licență_sper.Hubs
             await _hubContext.Clients.Client(connectionId).SendAsync("HandState", new
             {
                 hand = p.Hand
+            });
+        }
+
+        /// <summary>
+        /// Trimite lista canonică de cărți de destinație ale jucătorului.
+        /// Apelată la resume și după fiecare confirmare, ca starea client-ului
+        /// să fie mereu sincronizată cu serverul (în caz contrar, după refresh
+        /// panel-ul „Routes” rămâne gol fiindcă info e privată și nu vine cu GameState).
+        /// </summary>
+        private async Task SendDestinationsToCaller(GameState game, string connectionId)
+        {
+            var p = game.Players.FirstOrDefault(x => x.ConnectionId == connectionId);
+            if (p == null) return;
+            await _hubContext.Clients.Client(connectionId).SendAsync("MyDestinations", new
+            {
+                cards = p.DestinationCards.Select(c => new
+                {
+                    id = c.Id,
+                    from = c.From,
+                    to = c.To,
+                    points = c.Points,
+                    type = c.Type,
+                    image = c.Image
+                })
             });
         }
 
