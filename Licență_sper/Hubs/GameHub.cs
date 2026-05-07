@@ -247,7 +247,7 @@ namespace Licență_sper.Hubs
             var result = _game.ClaimRoute(Context.ConnectionId, routeId, color, useColor, useJoker);
             if (result == null) { await Clients.Caller.SendAsync("Error", "Nu poți revendica această rută."); return; }
 
-            await Clients.Caller.SendAsync("ActionResult", new { type = "ClaimRoute", routeId, color });
+            await Clients.Caller.SendAsync("ActionResult", new { type = "ClaimRoute", routeId, color, usedCards = result.UsedCards });
             await SendHandStateToCaller(result.Game, Context.ConnectionId);
             await BroadcastGameState(result.Game);
             if (result.BeganLastRound)
@@ -271,6 +271,9 @@ namespace Licență_sper.Hubs
                 type = "DrawRoutes",
                 routes = result.Routes.Select(r => new { id = r.Id, from = r.From, to = r.To, points = r.Points, type = r.Type, image = r.Image })
             });
+            // Broadcast pentru ca badge-ul „Draw Routes” să reflecte imediat deck-ul mai mic
+            // (eventualul reshuffle automat din Used Routes s-a aplicat deja în service).
+            await BroadcastGameState(result.Game);
         }
 
         public async Task ConfirmRoutes(List<string> keptRouteIds)
@@ -401,7 +404,12 @@ namespace Licență_sper.Hubs
                 currentPlayerId = game.CurrentPlayer?.ConnectionId,
                 lastRound = game.LastRound,
                 finalLastRoundTurnsRemaining = game.FinalLastRoundTurnsRemaining,
-                lastRoundTriggerName = triggerName
+                lastRoundTriggerName = triggerName,
+                // Counturi pentru badge-urile celor 4 pile vizibile pe ecran.
+                drawDeckCount = game.DrawDeck.Count,
+                cardDiscardCount = game.CardDiscard.Count,
+                routeDeckCount = game.RouteDeck.Count,
+                routeDiscardCount = game.RouteDiscard.Count
             });
         }
 
