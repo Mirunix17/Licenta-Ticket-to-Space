@@ -846,8 +846,21 @@ namespace Licență_sper.Services
                 if (useColor + useJoker != segments) return null;
                 if (player.Pieces < segments) return null;
 
-                for (int i = 0; i < useColor; i++) player.Hand.Remove(color);
-                for (int i = 0; i < useJoker; i++) player.Hand.Remove("joker");
+                // Cărțile folosite NU dispar — merg în pila de discard, ca atunci când deck-ul
+                // se golește să le putem reameșeca (12 din fiecare culoare, 14 jokeri, mereu păstrate).
+                var usedCards = new List<string>(segments);
+                for (int i = 0; i < useColor; i++)
+                {
+                    player.Hand.Remove(color);
+                    game.CardDiscard.Add(color);
+                    usedCards.Add(color);
+                }
+                for (int i = 0; i < useJoker; i++)
+                {
+                    player.Hand.Remove("joker");
+                    game.CardDiscard.Add("joker");
+                    usedCards.Add("joker");
+                }
 
                 player.Pieces -= segments;
                 player.Score += Pts(segments);
@@ -877,7 +890,8 @@ namespace Licență_sper.Services
                 {
                     Game = game,
                     BeganLastRound = beganLast,
-                    LastRoundTriggerUsername = beganLast ? player.Username : null
+                    LastRoundTriggerUsername = beganLast ? player.Username : null,
+                    UsedCards = usedCards
                 };
             }
         }

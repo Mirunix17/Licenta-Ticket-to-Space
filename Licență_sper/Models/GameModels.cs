@@ -129,6 +129,8 @@ namespace Licență_sper.Models
         public GameState Game { get; set; } = null!;
         public bool BeganLastRound { get; set; }
         public string? LastRoundTriggerUsername { get; set; }
+        /// <summary>Cărțile folosite (color × useColor + joker × useJoker), pentru animații pe client.</summary>
+        public List<string> UsedCards { get; set; } = new();
     }
 
     public class RouteDrawResult

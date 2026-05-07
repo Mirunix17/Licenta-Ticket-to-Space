@@ -277,14 +277,15 @@
             <div class="side-panel-label gold">🏦 Bank</div>
             <div class="side-divider"></div>
 
-            <!-- Route deck: Routes pile (display only) -->
-            <div class="deck-single no-click">
+            <!-- Route deck: Used routes pile (RouteDiscard) -->
+            <div class="deck-single no-click" id="routeDiscardPile">
                 <div class="card-row-ls deck-card-wrap">
                     <img class="deck-img layer3" src="/images/cards/backroute.png" />
                     <img class="deck-img layer2" src="/images/cards/backroute.png" />
                     <img class="deck-img layer1" src="/images/cards/backroute.png" />
+                    <div class="deck-count-badge" id="routeDiscardCount">0</div>
                 </div>
-                <div class="deck-ls-label">Routes</div>
+                <div class="deck-ls-label">Used Routes</div>
             </div>
 
             <!-- Route deck: Draw pile (clickable) -->
@@ -293,6 +294,7 @@
                     <img class="deck-img layer3" src="/images/cards/backroute.png" />
                     <img class="deck-img layer2" src="/images/cards/backroute.png" />
                     <img class="deck-img layer1" src="/images/cards/backroute.png" />
+                    <div class="deck-count-badge" id="routeDeckCount">0</div>
                 </div>
                 <div class="deck-ls-label">Draw Routes</div>
             </div>
@@ -310,14 +312,15 @@
 
             <div class="side-divider"></div>
 
-            <!-- Card deck: Cards pile (display only) -->
-            <div class="deck-single no-click">
+            <!-- Card deck: Used cards pile (CardDiscard) -->
+            <div class="deck-single no-click" id="cardDiscardPile">
                 <div class="card-row-ls deck-card-wrap">
                     <img class="deck-img layer3" src="/images/cards/backcard.png" />
                     <img class="deck-img layer2" src="/images/cards/backcard.png" />
                     <img class="deck-img layer1" src="/images/cards/backcard.png" />
+                    <div class="deck-count-badge" id="cardDiscardCount">0</div>
                 </div>
-                <div class="deck-ls-label">Cards</div>
+                <div class="deck-ls-label">Used Cards</div>
             </div>
 
             <!-- Card deck: Draw pile (clickable) -->
@@ -326,6 +329,7 @@
                     <img class="deck-img layer3" src="/images/cards/backcard.png" />
                     <img class="deck-img layer2" src="/images/cards/backcard.png" />
                     <img class="deck-img layer1" src="/images/cards/backcard.png" />
+                    <div class="deck-count-badge" id="drawDeckCount">0</div>
                 </div>
                 <div class="deck-ls-label">Draw 2 Cards</div>
             </div>
@@ -849,6 +853,44 @@
             box-shadow: 0 6px 22px rgba(255,214,107,0.45);
             border-color: rgba(255,214,107,0.8);
         }
+
+    /* Badge cu numărul de cărți rămase / aruncate, suprapus peste pila vizuală. */
+    .deck-count-badge {
+        position: absolute;
+        bottom: -4px;
+        right: -4px;
+        min-width: 22px;
+        height: 22px;
+        padding: 0 6px;
+        border-radius: 11px;
+        background: rgba(8,10,28,0.95);
+        border: 1px solid rgba(255,214,107,0.55);
+        color: #ffd66b;
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.66rem;
+        font-weight: 700;
+        line-height: 22px;
+        text-align: center;
+        z-index: 5;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+        pointer-events: none;
+        transition: transform 0.25s ease, color 0.25s ease;
+    }
+
+        .deck-count-badge.empty {
+            color: #888;
+            border-color: rgba(255,255,255,0.18);
+        }
+
+        .deck-count-badge.flash {
+            transform: scale(1.35);
+            color: #fff;
+        }
+
+    .deck-single.no-click .deck-count-badge {
+        border-color: rgba(255,255,255,0.32);
+        color: rgba(255,255,255,0.78);
+    }
 
     .deck-card-wrap {
         position: relative;
@@ -2457,6 +2499,12 @@
 
             if(data && data.lastRound) setLastRoundBar(true, data);
             else setLastRoundBar(false, null);
+
+            // Counturile celor 4 pile vizibile (sursa de adevăr e serverul).
+            setDeckCount('drawDeckCount',     data.drawDeckCount);
+            setDeckCount('cardDiscardCount',  data.cardDiscardCount);
+            setDeckCount('routeDeckCount',    data.routeDeckCount);
+            setDeckCount('routeDiscardCount', data.routeDiscardCount);
         }
 
         // ── Turn events ─────────────────────────────────────────
@@ -2621,20 +2669,32 @@
 
         function onActionResult(data){
             if(data.type === 'DrawCards' && data.cards){
-                // Varianta "dinainte": aplică instant rezultatul + toast.
-                data.cards.forEach(function(c){ counts[c] = (counts[c] || 0) + 1; });
-                updateHandUI();
-                showToast('🃏 Tras: ' + data.cards.join(', '));
-
-                // Extra: pentru "trage 2 cărți la întâmplare" (blind draw) – fă animația din pachet spre mână.
                 if(isMultiplayer && mpPendingBlindDrawAnim > 0){
-                    var de = document.getElementById('cardDeckDraw');
-                    var n = Math.min(mpPendingBlindDrawAnim, (data.cards || []).length, 2);
-                    for(var i=0;i<n;i++){
-                        // arată "backcard" zburând (reveal-ul full-screen e eliminat, dar animația de zbor rămâne)
-                        flyCard(de, 'backcard', function(){});
-                    }
+                    // Blind draw: zboară cele 2 cărți REALE secvențial din pachet spre slot-urile lor.
+                    // Counturile se incrementează în callback, ca badge-ul mâinii să crească exact
+                    // când cardul ajunge în slot.
                     mpPendingBlindDrawAnim = 0;
+                    var de = document.getElementById('cardDeckDraw');
+                    var cards = (data.cards || []).slice(0, 2);
+                    var idx = 0;
+                    function nextBlind(){
+                        if(idx >= cards.length){
+                            showToast('🃏 Tras: ' + cards.join(', '));
+                            return;
+                        }
+                        var c = cards[idx]; idx++;
+                        flyCard(de, c, function(){
+                            counts[c] = (counts[c] || 0) + 1;
+                            updateHandUI();
+                            setTimeout(nextBlind, 220);
+                        });
+                    }
+                    nextBlind();
+                } else {
+                    // Face-up: animația optimistă a fost deja făcută de mpDrawFaceUp(); aici doar count.
+                    data.cards.forEach(function(c){ counts[c] = (counts[c] || 0) + 1; });
+                    updateHandUI();
+                    showToast('🃏 Tras: ' + data.cards.join(', '));
                 }
             }
             else if(data.type === 'ClaimRoute' && data.routeId){
@@ -2644,9 +2704,24 @@
                     claimedRoutes[data.routeId] = colorIdx >= 0 ? colorIdx : 0;
                     myPieces -= route.segments.length;
                     var pts = addScore('me', route.segments.length);
-                    updateHandUI();
                     renderRoutes();
                     showToast('✓ ' + route.from + ' → ' + route.to + ' revendicată! +' + pts + ' pts');
+
+                    // Animație: fiecare carte folosită zboară din mână în pila Used Cards.
+                    if(Array.isArray(data.usedCards) && data.usedCards.length){
+                        var used = data.usedCards.slice();
+                        var k = 0;
+                        function nextDiscard(){
+                            if(k >= used.length){ updateHandUI(); return; }
+                            var c = used[k]; k++;
+                            flyCardToDiscard(c, function(){
+                                setTimeout(nextDiscard, 110);
+                            });
+                        }
+                        nextDiscard();
+                    } else {
+                        updateHandUI();
+                    }
                 }
             }
             else if(data.type === 'DrawRoutes' && data.routes){
@@ -2702,12 +2777,22 @@
             });
             if(kept.length < 1){ showToast('Selectează cel puțin 1 rută!'); return; }
             hubConnection.invoke('ConfirmRoutes', kept);
+
+            // Cărțile NEpăstrate zboară spre pila Used Routes; cele păstrate intră în mână.
+            var notKeptEls = [];
+            document.querySelectorAll('#routeDrawCardsRow .dest-card').forEach(function(d){
+                if(kept.indexOf(d.dataset.cardId) < 0) notKeptEls.push(d);
+            });
             pendingDestCards.forEach(function(c){
                 if(kept.indexOf(c.id) >= 0) myDestinationHand.push(c);
             });
+            renderMyDestinationHand();
+
+            // Pornim animația cu clonele cartonașelor non-kept (poziționate fix pe body), apoi
+            // închidem modalul imediat — clonele își termină traiectoria spre Used Routes.
+            if(notKeptEls.length) flyRoutesToDiscard(notKeptEls, null);
             document.getElementById('routeDrawModal').style.display = 'none';
             pendingDestCards = [];
-            renderMyDestinationHand();
         }
 
         // ── Game over ────────────────────────────────────────────
@@ -2950,12 +3035,8 @@
             if(!tSlot){ if(onComplete) onComplete(); return; }
             var sr = tSlot.getBoundingClientRect();
 
-            // Target: the "Cards" no-click deck pile in zone-right
-            var discardPile = null;
-            document.querySelectorAll('.zone-right .deck-single.no-click').forEach(function(d){
-                var lbl = d.querySelector('.deck-ls-label');
-                if(lbl && lbl.textContent.trim() === 'Cards') discardPile = d;
-            });
+            // Target: pila de cărți folosite (CardDiscard).
+            var discardPile = document.getElementById('cardDiscardPile');
             var tr;
             if(discardPile){
                 var dr = discardPile.getBoundingClientRect();
@@ -2984,6 +3065,61 @@
                 if(onComplete) onComplete();
             }, 600);
         }
+        // Helper: actualizează badge-ul unui deck cu un count nou. Adaugă „flash” tranzient
+        // dacă numărul s-a schimbat, și clasa „empty” când ajunge la 0.
+        function setDeckCount(elementId, newCount){
+            var el = document.getElementById(elementId);
+            if(!el) return;
+            var prevTxt = el.textContent;
+            var prev = parseInt(prevTxt, 10);
+            var n = (typeof newCount === 'number' && newCount >= 0) ? newCount : 0;
+            el.textContent = n;
+            el.classList.toggle('empty', n === 0);
+            if(!isNaN(prev) && prev !== n){
+                el.classList.remove('flash');
+                void el.offsetWidth;
+                el.classList.add('flash');
+                setTimeout(function(){ el.classList.remove('flash'); }, 600);
+            }
+        }
+
+        // Animează câteva carduri (clonate din DOM) zburând spre pila de Used Routes.
+        // Fiecare element rămâne ascuns (opacity:0) la final ca modalul să se închidă curat după.
+        function flyRoutesToDiscard(elements, onComplete){
+            if(!elements || !elements.length){ if(onComplete) onComplete(); return; }
+            var pile = document.getElementById('routeDiscardPile');
+            var pr = pile ? pile.getBoundingClientRect() : null;
+            var doneCount = 0;
+            var total = elements.length;
+            elements.forEach(function(el, i){
+                var rect = el.getBoundingClientRect();
+                var clone = el.cloneNode(true);
+                // ascundem checkmark-ul de selecție pe clonă
+                var chk = clone.querySelector('.dest-card-check'); if(chk) chk.remove();
+                clone.style.cssText = 'position:fixed;left:'+rect.left+'px;top:'+rect.top+'px;'
+                    + 'width:'+rect.width+'px;height:'+rect.height+'px;margin:0;'
+                    + 'pointer-events:none;z-index:1500;'
+                    + 'transition:left 0.55s cubic-bezier(0.4,0,0.2,1),top 0.55s cubic-bezier(0.4,0,0.2,1),'
+                    +              'transform 0.55s,opacity 0.45s;'
+                    + 'box-shadow:0 0 22px rgba(255,180,90,0.55);';
+                document.body.appendChild(clone);
+                el.style.visibility = 'hidden';
+                setTimeout(function(){
+                    if(pr){
+                        clone.style.left = (pr.left + pr.width/2 - rect.width/2) + 'px';
+                        clone.style.top  = (pr.top  + pr.height/2 - rect.height/2) + 'px';
+                    }
+                    clone.style.transform = 'scale(0.35) rotate(' + (i % 2 === 0 ? '15' : '-12') + 'deg)';
+                    clone.style.opacity = '0';
+                }, 30 + i*70);
+                setTimeout(function(){
+                    if(clone.parentNode) document.body.removeChild(clone);
+                    doneCount++;
+                    if(doneCount === total && onComplete) onComplete();
+                }, 30 + i*70 + 600);
+            });
+        }
+
         function pickBankCard(idx){
             var bc = document.getElementById('bankCard'+idx);
             var img = bc.querySelector('img');
