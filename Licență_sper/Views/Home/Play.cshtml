@@ -3163,9 +3163,71 @@
             return 'rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ')';
         }
 
-        // Desenează o rachetă 3D-ish la (0,0) cu botul îndreptat în sus (-y).
-        // Apelantul translatează & rotește contextul ÎNAINTE; piesa e orientată în
-        // lungul segmentului (după ctx.rotate(PI/2) extra). Bounding box ~7 wide x 16 tall la sc=1.
+        // ── Sprite-uri rachetă pe culoare jucător (SVG vector, inline data-URL) ──
+        // Generăm o singură dată un Image per culoare (cyan/red/yellow/green/purple +
+        // orice altă valoare hex) și-l reciclăm la fiecare render.  SVG asigură
+        // transparență, scalare crisp și control total al detaliilor.
+        var rocketImages = {};
+
+        function buildRocketSVG(color){
+            var key   = (color || '#888').replace('#','');
+            var dark  = shadeHex(color, -0.55);
+            var light = shadeHex(color,  0.70);
+            // viewBox 80x140 -> aspect 4:7 (rachetă subțire, înaltă).
+            return [
+                '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="140" viewBox="0 0 80 140">',
+                  '<defs>',
+                    '<linearGradient id="b', key, '" x1="0" y1="0" x2="1" y2="0">',
+                      '<stop offset="0"   stop-color="', dark,  '"/>',
+                      '<stop offset="0.3" stop-color="', light, '"/>',
+                      '<stop offset="0.7" stop-color="', color, '"/>',
+                      '<stop offset="1"   stop-color="', dark,  '"/>',
+                    '</linearGradient>',
+                    '<radialGradient id="h', key, '" cx="0.5" cy="0.5" r="0.5">',
+                      '<stop offset="0"    stop-color="', color, '" stop-opacity="0.55"/>',
+                      '<stop offset="0.55" stop-color="', color, '" stop-opacity="0.20"/>',
+                      '<stop offset="1"    stop-color="', color, '" stop-opacity="0"/>',
+                    '</radialGradient>',
+                    '<linearGradient id="fl', key, '" x1="0" y1="0" x2="0" y2="1">',
+                      '<stop offset="0"    stop-color="#fff8b4" stop-opacity="1"/>',
+                      '<stop offset="0.45" stop-color="#ff9628" stop-opacity="0.95"/>',
+                      '<stop offset="1"    stop-color="#ff2828" stop-opacity="0"/>',
+                    '</linearGradient>',
+                  '</defs>',
+                  // Halo neon în culoarea jucătorului
+                  '<ellipse cx="40" cy="68" rx="38" ry="62" fill="url(#h', key, ')"/>',
+                  // Trail de flacără (sub corp)
+                  '<path d="M28 92 Q32 115 40 134 Q48 115 52 92 Z" fill="url(#fl', key, ')"/>',
+                  // Aripi laterale închise + outline alb
+                  '<path d="M24 78 L10 96 L24 96 Z" fill="', dark, '" stroke="#fff" stroke-width="1.2" stroke-opacity="0.85"/>',
+                  '<path d="M56 78 L70 96 L56 96 Z" fill="', dark, '" stroke="#fff" stroke-width="1.2" stroke-opacity="0.85"/>',
+                  // Conul motorului (trapez închis)
+                  '<path d="M26 86 L30 96 L50 96 L54 86 Z" fill="', dark, '"/>',
+                  // Corpul cu gradient cilindric + outline alb gros
+                  '<path d="M24 88 L24 34 Q24 8 40 6 Q56 8 56 34 L56 88 Z" fill="url(#b', key, ')" stroke="#fff" stroke-width="1.6" stroke-opacity="0.95"/>',
+                  // Bandă orizontală închisă pe corp
+                  '<rect x="24" y="50" width="32" height="3" fill="', dark, '" opacity="0.55"/>',
+                  // Hublou: inel cyan + sticlă alb-albăstruie + reflex
+                  '<circle cx="40" cy="28" r="8" fill="#e6f6ff" stroke="#3fe0ff" stroke-width="2.2"/>',
+                  '<circle cx="37" cy="25" r="2.6" fill="#ffffff"/>',
+                '</svg>'
+            ].join('');
+        }
+
+        function getRocketImage(color){
+            if(rocketImages[color]) return rocketImages[color];
+            var img = new Image();
+            img.onload = function(){ if(typeof renderRoutes === 'function') renderRoutes(); };
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildRocketSVG(color));
+            rocketImages[color] = img;
+            return img;
+        }
+
+        // Pre-încarcă sprite-urile pentru toate cele 5 culori standard de jucător.
+        ['#3fe0ff','#ff4444','#ffcc00','#44ff88','#cc44ff'].forEach(getRocketImage);
+
+        // Fallback procedural — folosit DOAR cât timp SVG-ul nu s-a decodat încă (foarte rar
+        // observabil, fiindcă sprite-urile sunt pre-încărcate la load-ul paginii).
         function drawRocketPiece(ctx, color, sc){
             sc = sc || 1;
             var dark  = shadeHex(color, -0.50);
@@ -3294,16 +3356,23 @@
                             ctx.fillText('?', 0, 0);
                         }
                     } else {
-                        // Segmentele REVENDICATE: NU mai desenăm dreptunghiul colorat — doar racheta,
-                        // singură pe harta întunecată. Scalăm racheta să umple frumos segmentul:
-                        //   - „lungimea” rachetei (~16) e încadrată în lungimea segmentului (sw)
-                        //   - „lățimea” rachetei (~7) e încadrată în înălțimea segmentului (sh)
-                        // Lăsăm 80% din spațiul disponibil pentru aspect aerisit.
-                        var rocketScale = Math.min(sw / 16, sh / 7) * 0.85;
-                        rocketScale = Math.max(0.9, Math.min(rocketScale, 2.4)) * sc;
+                        // Segmentele REVENDICATE: doar racheta SVG, fără dreptunghi colorat.
+                        // Aspectul SVG-ului e 80:140 (≈ 1:1.75). Încercăm să umplem ~95%
+                        // din înălțimea segmentului (sh) și să verificăm să nu depășim sw.
+                        var col = PLAYER_COLORS[claimed];
+                        var img = getRocketImage(col);
+                        var ASPECT = 80 / 140;
+                        var w = sh * 0.95;     // lățimea piesei (across segment)
+                        var h = w / ASPECT;    // înălțimea piesei (along segment)
+                        if(h > sw * 0.92){ h = sw * 0.92; w = h * ASPECT; }
                         ctx.globalAlpha = 1;
                         ctx.rotate(Math.PI/2);
-                        drawRocketPiece(ctx, PLAYER_COLORS[claimed], rocketScale);
+                        if(img && img.complete && img.naturalWidth > 0){
+                            ctx.drawImage(img, -w/2, -h/2, w, h);
+                        } else {
+                            // Fallback până se încarcă SVG-ul (vizibil ~1 frame).
+                            drawRocketPiece(ctx, col, Math.max(0.9, Math.min(sh / 7 * 0.85, 2.4)) * sc);
+                        }
                     }
                     ctx.restore();
                 });
