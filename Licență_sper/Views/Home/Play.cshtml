@@ -1842,7 +1842,10 @@
             canvas.onmouseleave = function(){ hoveredRoute = null; renderRoutes(); };
             // După ce mapCanvas și-a schimbat dimensiunile CSS, alinează imediat și
             // overlay-ul WebGL — altfel scena 3D rămâne squished într-o suprafață mică.
-            if(typeof syncRocketCanvasSize === 'function') syncRocketCanvasSize();
+            // CRITIC: orice excepție aici NU TREBUIE să blocheze renderRoutes()
+            // (sau onGameState upstream).
+            try { if(typeof syncRocketCanvasSize === 'function') syncRocketCanvasSize(); }
+            catch(e){ console.warn('[3D rockets] syncSize failed', e); }
             renderRoutes();
         }
 
@@ -3423,12 +3426,16 @@
             threeScene.add(rocketMeshGroup);
 
             threeReady = true;
+            // Reset snapshot ca să FORȚĂM un refresh 3D la următorul renderRoutes —
+            // altfel, dacă claimedRoutes a fost deja serializat în maybeRefreshRockets3D
+            // mai devreme (când threeReady era false și nu am randat nimic în 3D),
+            // snap-ul nu se schimbă și scena 3D rămâne goală.
+            lastClaimedSnapshot = '';
             // Forțează un re-render 2D imediat: dacă Three.js s-a încărcat lent,
             // pe canvas pot fi rachete SVG fallback rămase peste care s-ar suprapune
-            // scena 3D (apare ca un cluster).  renderRoutes() le șterge și redesenează
-            // claimed-segments doar ca 3D.
+            // scena 3D (apare ca un cluster).
             if(typeof renderRoutes === 'function' && gameStarted){
-                renderRoutes();
+                try { renderRoutes(); } catch(e){ console.warn('[3D rockets] post-init render failed', e); }
             } else {
                 refreshRockets3D();
             }
@@ -3548,66 +3555,61 @@
 
         // Curăță scena 3D și o repopulează din claimedRoutes curent.  Trigger-uit din
         // renderRoutes când JSON-ul claimedRoutes se schimbă.  Nu se apelează pe hover.
+        // CRITIC: orice excepție aici e prinsă local — randarea 3D NU TREBUIE să
+        // afecteze logica de joc / SignalR / ture (apelată din onGameState).
         function refreshRockets3D(){
             if(!threeReady) return;
+            try {
+                while(rocketMeshGroup.children.length > 0){
+                    rocketMeshGroup.remove(rocketMeshGroup.children[0]);
+                }
 
-            // Doar scoatem mesh-urile din scenă (geometriile și materialele sunt
-            // partajate via cache, deci NU le disposăm — altfel sparge cache-ul).
-            while(rocketMeshGroup.children.length > 0){
-                rocketMeshGroup.remove(rocketMeshGroup.children[0]);
-            }
+                ROUTES.forEach(function(route){
+                    var idx = claimedRoutes[route.id];
+                    if(idx === undefined) return;
+                    var color = PLAYER_COLORS[idx];
+                    if(!color) return;
 
-            ROUTES.forEach(function(route){
-                var idx = claimedRoutes[route.id];
-                if(idx === undefined) return;
-                var color = PLAYER_COLORS[idx];
-                if(!color) return;
+                    route.segments.forEach(function(seg){
+                        var rocket = buildRocketMesh(color);
 
-                route.segments.forEach(function(seg){
-                    var rocket = buildRocketMesh(color);
+                        // Scală: rachetele acoperă tot dreptunghiul + un mic overflow.
+                        //   - lungime model = 4.05 unități (engine 0.5 + corp 2.5 + nas 1.05)
+                        //   - wing-span model = 2.78 unități (fin-uri la radius 1.39)
+                        var sLen = (seg.w * 1.05) / 4.05;
+                        var sWid = (seg.h * 1.9 ) / 2.78;
+                        var s    = Math.min(sLen, sWid);
+                        rocket.scale.setScalar(s);
+                        rocket.position.set(seg.x, seg.y, 0);
+                        var phi = seg.angle * Math.PI / 180 - Math.PI / 2;
+                        rocket.rotation.z = phi;
 
-                    // Scală: rachetele acoperă tot dreptunghiul + un mic overflow.
-                    //   - lungime model = 4.05 unități (engine 0.5 + corp 2.5 + nas 1.05)
-                    //   - wing-span model = 2.78 unități (fin-uri la radius 1.39)
-                    // Țintă: lungime ≈ sw * 1.05,  wing-span ≈ sh * 1.9 (cap protectiv
-                    // pentru segmente ciudate de raport, ca să nu explodeze racheta).
-                    var sLen = (seg.w * 1.05) / 4.05;
-                    var sWid = (seg.h * 1.9 ) / 2.78;
-                    var s    = Math.min(sLen, sWid);
-                    rocket.scale.setScalar(s);
-
-                    rocket.position.set(seg.x, seg.y, 0);
-                    // Aliniem botul rachetei (modelat la world +Y, care în camera
-                    // noastră ortografică flip-uită Y apare DOWN pe canvas) cu direcția
-                    // rutei (cos(ang), sin(ang)).  Derivare: pentru rotatia phi în jurul
-                    // axei Z, vectorul (0,1,0) -> (-sin phi, cos phi, 0); egalând cu
-                    // (cos ang, sin ang, 0) -> phi = ang - π/2.
-                    var phi = seg.angle * Math.PI / 180 - Math.PI / 2;
-                    rocket.rotation.z = phi;
-
-                    // Umbră: plane elongat orientat ca racheta, offset down-right pe
-                    // ecran (lumina vine din stânga-sus).  Z negativ -> rendată în
-                    // spatele rachetei.  Materialul are depthWrite:false, deci nu
-                    // ascunde geometria de sub ea.
-                    var shadow = new THREE.Mesh(getShadowGeom(), getShadowMat());
-                    shadow.scale.set(4.05 * s * 1.18, 2.78 * s * 1.55, 1);
-                    shadow.position.set(seg.x + s * 0.55, seg.y + s * 0.75, -3);
-                    shadow.rotation.z = phi;
-                    rocketMeshGroup.add(shadow);
-
-                    rocketMeshGroup.add(rocket);
+                        // Umbră: plane elongat orientat ca racheta, offset down-right pe
+                        // ecran (lumina vine din stânga-sus).
+                        var shadow = new THREE.Mesh(getShadowGeom(), getShadowMat());
+                        shadow.scale.set(4.05 * s * 1.18, 2.78 * s * 1.55, 1);
+                        shadow.position.set(seg.x + s * 0.55, seg.y + s * 0.75, -3);
+                        shadow.rotation.z = phi;
+                        rocketMeshGroup.add(shadow);
+                        rocketMeshGroup.add(rocket);
+                    });
                 });
-            });
 
-            threeRenderer.render(threeScene, threeCamera);
+                threeRenderer.render(threeScene, threeCamera);
+            } catch(err){
+                console.warn('[3D rockets] render failed', err);
+                threeReady = false; // stop trying — fallback la SVG 2D
+            }
         }
 
         function maybeRefreshRockets3D(){
-            var snap = JSON.stringify(claimedRoutes);
-            if(snap !== lastClaimedSnapshot){
-                lastClaimedSnapshot = snap;
-                refreshRockets3D();
-            }
+            try {
+                var snap = JSON.stringify(claimedRoutes);
+                if(snap !== lastClaimedSnapshot){
+                    lastClaimedSnapshot = snap;
+                    refreshRockets3D();
+                }
+            } catch(err){ console.warn('[3D rockets] maybeRefresh failed', err); }
         }
 
         // Pornim setup-ul când DOM-ul + Three.js sunt gata.
