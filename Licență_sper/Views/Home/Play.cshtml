@@ -1840,6 +1840,9 @@
             canvas.onclick     = function(e){ handleCanvasClick(e, canvas); };
             canvas.onmousemove = function(e){ handleCanvasHover(e, canvas); };
             canvas.onmouseleave = function(){ hoveredRoute = null; renderRoutes(); };
+            // După ce mapCanvas și-a schimbat dimensiunile CSS, alinează imediat și
+            // overlay-ul WebGL — altfel scena 3D rămâne squished într-o suprafață mică.
+            if(typeof syncRocketCanvasSize === 'function') syncRocketCanvasSize();
             renderRoutes();
         }
 
@@ -3329,6 +3332,9 @@
         var threeCamera = null;
         var rocketMeshGroup = null;
         var lastClaimedSnapshot = '';
+        // Funcție expusă în afara init-ului ca să o pot apela și din setupCanvas() —
+        // serverul de joc redimensionează #mapCanvas DUPĂ ce eu am atașat overlay-ul.
+        var syncRocketCanvasSize = function(){};
 
         function initThreeRockets(){
             if(threeReady) return;
@@ -3337,7 +3343,7 @@
                 setTimeout(initThreeRockets, 80);
                 return;
             }
-            var zoneMap = document.getElementById('zoneMap');
+            var zoneMap   = document.getElementById('zoneMap');
             var mapCanvas = document.getElementById('mapCanvas');
             if(!zoneMap || !mapCanvas){ setTimeout(initThreeRockets, 100); return; }
 
@@ -3352,19 +3358,32 @@
               + 'pointer-events:none;z-index:2;';
             zoneMap.appendChild(rocketCanvas3D);
 
-            // Sincronizează dimensiunea CSS a canvas-ului 3D cu cel 2D (care e scalat
-            // de max-width/max-height).  Apelat la init și la fiecare resize.
-            function syncRocketCanvasSize(){
+            // Sincronizează dimensiunea CSS a canvas-ului 3D cu cel 2D.  Critic: e
+            // posibil ca, la momentul init, mapCanvas să nu fi fost încă layout-uit
+            // de setupCanvas() (CSS width/height '' -> intrinsic 1544x1020 limited de
+            // max-width:100%).  Pentru robustețe folosim ResizeObserver ca trigger
+            // automat la fiecare schimbare a dimensiunilor lui mapCanvas.
+            syncRocketCanvasSize = function(){
+                if(!rocketCanvas3D || !mapCanvas) return;
                 var r  = mapCanvas.getBoundingClientRect();
                 var pr = zoneMap.getBoundingClientRect();
+                if(r.width === 0 || r.height === 0) return; // nu e layout-uit încă
                 rocketCanvas3D.style.width  = r.width  + 'px';
                 rocketCanvas3D.style.height = r.height + 'px';
                 rocketCanvas3D.style.left   = (r.left - pr.left) + 'px';
                 rocketCanvas3D.style.top    = (r.top  - pr.top ) + 'px';
-            }
+            };
             syncRocketCanvasSize();
             window.addEventListener('resize', syncRocketCanvasSize);
-            // Sincronizează și după ce harta s-a încărcat (poate a redimensionat zona).
+            // ResizeObserver -> fires ori de câte ori mapCanvas își schimbă mărimea
+            // (incluzând prima oară când setupCanvas îi setează style.width/height).
+            if(typeof ResizeObserver !== 'undefined'){
+                try {
+                    var ro = new ResizeObserver(function(){ syncRocketCanvasSize(); });
+                    ro.observe(mapCanvas);
+                } catch(e){ /* unsupported, fallback resize listener prinde majoritatea cazurilor */ }
+            }
+            // Re-sync și după ce harta s-a încărcat (poate trigger-a relayout).
             if(canvasReady) setTimeout(syncRocketCanvasSize, 50);
             else mapImage.addEventListener('load', function(){ setTimeout(syncRocketCanvasSize, 50); });
 
@@ -3403,7 +3422,15 @@
             threeScene.add(rocketMeshGroup);
 
             threeReady = true;
-            refreshRockets3D();
+            // Forțează un re-render 2D imediat: dacă Three.js s-a încărcat lent,
+            // pe canvas pot fi rachete SVG fallback rămase peste care s-ar suprapune
+            // scena 3D (apare ca un cluster).  renderRoutes() le șterge și redesenează
+            // claimed-segments doar ca 3D.
+            if(typeof renderRoutes === 'function' && gameStarted){
+                renderRoutes();
+            } else {
+                refreshRockets3D();
+            }
         }
 
         // Geometriile rachetei sunt împărțite între toate instanțele (un singur set
