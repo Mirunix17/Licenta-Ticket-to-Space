@@ -107,12 +107,12 @@
     <div id="lastRoundBarSub" style="margin-top:4px;font-size:0.7rem;color:rgba(255,255,255,0.75);font-family:'Orbitron',sans-serif;"></div>
 </div>
 
-<!-- Game over (multiplayer rankings) -->
-<div id="gameOverModal" style="display:none;position:fixed;inset:0;z-index:2100;background:rgba(3,5,20,0.88);align-items:center;justify-content:flex-end;flex-direction:column;padding:20px 20px 32px;pointer-events:auto;">
-    <div style="max-width:420px;width:100%;border:2px solid #ffd66b;border-radius:18px;padding:24px 22px;background:rgba(8,10,28,0.98);box-shadow:0 0 50px rgba(255,214,107,0.12);text-align:center;font-family:'Orbitron',sans-serif;">
-        <div id="gameOverTitle" style="font-size:1.35rem;color:#ffd66b;margin-bottom:16px;letter-spacing:0.06em;">&#127942; JOC TERMINAT</div>
-        <div id="gameOverRankings" style="text-align:left;margin-bottom:20px;max-height:50vh;overflow-y:auto;"></div>
-        <button type="button" class="tb-btn btn-gold" id="gameOverCloseBtn" style="min-width:200px;" onclick="closeGameOverAndExit()">Înapoi la meniu</button>
+<!-- Game over (multiplayer rankings) — fonturi mari ca să fie ușor de citit la final. -->
+<div id="gameOverModal" style="display:none;position:fixed;inset:0;z-index:2100;background:rgba(3,5,20,0.88);align-items:center;justify-content:center;flex-direction:column;padding:20px;pointer-events:auto;">
+    <div style="max-width:680px;width:100%;border:2px solid #ffd66b;border-radius:20px;padding:32px 30px;background:rgba(8,10,28,0.98);box-shadow:0 0 60px rgba(255,214,107,0.18);text-align:center;font-family:'Orbitron',sans-serif;">
+        <div id="gameOverTitle" style="font-size:2rem;color:#ffd66b;margin-bottom:22px;letter-spacing:0.08em;">&#127942; JOC TERMINAT</div>
+        <div id="gameOverRankings" style="text-align:left;margin-bottom:24px;max-height:60vh;overflow-y:auto;"></div>
+        <button type="button" class="tb-btn btn-gold" id="gameOverCloseBtn" style="min-width:240px;font-size:1rem;padding:12px 22px;" onclick="closeGameOverAndExit()">Înapoi la meniu</button>
     </div>
 </div>
 
@@ -2651,11 +2651,17 @@
                 document.querySelector('.zone-bottom .player-zone.opponent:first-child'),
                 document.querySelector('.zone-bottom .player-zone.opponent:last-child')
             ];
-            opponents.forEach(function(opp, i){
-                if(!zones[i]) return;
-                var lbl = zones[i].querySelector('.player-label');
-                var pcs = zones[i].querySelector('.pieces-counter');
-                var row = zones[i].querySelector('.cards-row');
+            // Populează zone-urile pentru oponenții reali; ascunde restul (slot-urile
+            // hardcoded în HTML pentru până la 4 oponenți).  Așa nu se mai văd "Opp 3"
+            // / "Opp 4" goale când suntem doar 2 jucători.
+            zones.forEach(function(zone, i){
+                if(!zone) return;
+                var opp = opponents[i];
+                if(!opp){ zone.style.display = 'none'; return; }
+                zone.style.display = '';
+                var lbl = zone.querySelector('.player-label');
+                var pcs = zone.querySelector('.pieces-counter');
+                var row = zone.querySelector('.cards-row');
                 if(lbl) lbl.innerHTML = '<span style="color:' + opp.color + '">👾</span> ' + escHtml(opp.username);
                 if(pcs) pcs.textContent = '🚀 ' + opp.pieces;
                 if(row){
@@ -2680,15 +2686,28 @@
                 }
             });
 
-            // Score bar
-            var scoreKeys  = ['opp1','opp2','opp3','opp4'];
-            var nameEls    = document.querySelectorAll('#scoreTableBody .score-chip:not(.score-chip-me) .score-chip-name');
-            var dotEls     = document.querySelectorAll('#scoreTableBody .score-chip:not(.score-chip-me) .score-dot');
-            opponents.forEach(function(opp, i){
-                if(nameEls[i]) nameEls[i].textContent = '👾 ' + escHtml(opp.username);
-                if(dotEls[i])  dotEls[i].style.background = opp.color;
-                playerScores[scoreKeys[i]] = opp.score;
-            });
+            // Score bar — analog: arată exact câți oponenți reali sunt, ascunde restul
+            // (atât chip-urile cât și separatoarele |).
+            var scoreKeys = ['opp1','opp2','opp3','opp4'];
+            var oppChips  = document.querySelectorAll('#scoreTableBody .score-chip:not(.score-chip-me)');
+            var seps      = document.querySelectorAll('#scoreTableBody .score-bar-sep');
+            for(var ci = 0; ci < oppChips.length; ci++){
+                var chip = oppChips[ci];
+                var opp  = opponents[ci];
+                if(!opp){
+                    chip.style.display = 'none';
+                    if(seps[ci]) seps[ci].style.display = 'none';
+                    playerScores[scoreKeys[ci]] = 0; // nu apare ca lider artificial
+                    continue;
+                }
+                chip.style.display = '';
+                if(seps[ci]) seps[ci].style.display = '';
+                var nameEl = chip.querySelector('.score-chip-name');
+                var dotEl  = chip.querySelector('.score-dot');
+                if(nameEl) nameEl.textContent = '👾 ' + escHtml(opp.username);
+                if(dotEl){ dotEl.style.background = opp.color; dotEl.style.color = opp.color; }
+                playerScores[scoreKeys[ci]] = opp.score;
+            }
             updateScoreTable();
         }
 
@@ -2857,18 +2876,18 @@
                     var routeStr = (routePts >= 0 ? '+' : '−') + Math.abs(routePts);
                     var routeClr = routePts >= 0 ? '#44ff88' : '#ff7777';
 
-                    html += '<div style="margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(63,224,255,0.08);">' +
-                        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
-                            '<span style="color:' + col + ';font-weight:700;">' + escHtml(medal + ' ' + (p.username || 'Jucător')) + '</span>' +
-                            '<span style="color:#ffd66b;white-space:nowrap;font-family:Orbitron,sans-serif;font-size:0.82rem;">' +
+                    html += '<div style="margin:14px 0;padding:14px 16px;border-radius:12px;background:rgba(63,224,255,0.08);">' +
+                        '<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">' +
+                            '<span style="color:' + col + ';font-weight:700;font-size:1.1rem;">' + escHtml(medal + ' ' + (p.username || 'Jucător')) + '</span>' +
+                            '<span style="color:#ffd66b;white-space:nowrap;font-family:Orbitron,sans-serif;font-size:1.05rem;">' +
                                 '<span style="opacity:0.85;">' + basePts + ' acumulat</span> ' +
                                 '<span style="color:' + routeClr + ';">' + routeStr + ' rute</span>' +
-                                ' = <b>' + finalPts + ' pts</b>' +
+                                ' = <b style="font-size:1.2rem;">' + finalPts + ' pts</b>' +
                             '</span>' +
                         '</div>';
 
                     if(p.destinations && p.destinations.length){
-                        html += '<div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:3px;font-size:0.74rem;">';
+                        html += '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(255,255,255,0.1);display:flex;flex-direction:column;gap:6px;font-size:0.95rem;">';
                         p.destinations.forEach(function(d){
                             var ok    = !!d.completed;
                             var pts   = Number(d.points) || 0;
@@ -2876,21 +2895,18 @@
                             var clr   = ok ? '#44ff88' : '#ff7777';
                             var icon  = ok ? '✓' : '✗';
                             var typeI = (d.type === 'long') ? ' 🌟' : '';
-                            html += '<div style="display:flex;justify-content:space-between;align-items:center;color:rgba(255,255,255,0.78);">' +
+                            html += '<div style="display:flex;justify-content:space-between;align-items:center;color:rgba(255,255,255,0.85);">' +
                                 '<span>' + icon + ' ' + escHtml((d.from || '') + ' → ' + (d.to || '')) + typeI + '</span>' +
-                                '<span style="color:' + clr + ';font-family:Orbitron,sans-serif;">' + sign + ' pts</span>' +
+                                '<span style="color:' + clr + ';font-family:Orbitron,sans-serif;font-weight:600;">' + sign + ' pts</span>' +
                             '</div>';
-                            // Pentru destinațiile ratate, arătăm componentele conexe — adică
-                            // exact la ce orașe a ajuns jucătorul plecând din From, respectiv din To.
-                            // Așa se vede unde s-a oprit drumul (ce nod-cheie i-a lipsit).
                             if(!ok){
                                 var fc = Array.isArray(d.fromComponent) ? d.fromComponent : [];
                                 var tc = Array.isArray(d.toComponent)   ? d.toComponent   : [];
                                 var fStr = fc.length ? fc.join(', ') : '— niciun oraș (n-ai rute care îl ating)';
                                 var tStr = tc.length ? tc.join(', ') : '— niciun oraș (n-ai rute care îl ating)';
-                                html += '<div style="margin:2px 0 6px 18px;color:rgba(255,255,255,0.45);font-size:0.68rem;line-height:1.35;">' +
-                                    'Plecând din <b style="color:rgba(255,255,255,0.65);">' + escHtml(d.from || '') + '</b> ai ajuns la: ' + escHtml(fStr) + '<br/>' +
-                                    'Plecând din <b style="color:rgba(255,255,255,0.65);">' + escHtml(d.to   || '') + '</b> ai ajuns la: ' + escHtml(tStr) +
+                                html += '<div style="margin:2px 0 8px 22px;color:rgba(255,255,255,0.55);font-size:0.85rem;line-height:1.45;">' +
+                                    'Plecând din <b style="color:rgba(255,255,255,0.75);">' + escHtml(d.from || '') + '</b> ai ajuns la: ' + escHtml(fStr) + '<br/>' +
+                                    'Plecând din <b style="color:rgba(255,255,255,0.75);">' + escHtml(d.to   || '') + '</b> ai ajuns la: ' + escHtml(tStr) +
                                 '</div>';
                             }
                         });
