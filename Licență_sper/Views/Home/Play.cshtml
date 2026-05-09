@@ -97,8 +97,11 @@
 </div>
 
 <!-- Last round (Ticket to Ride style final lap) — jos, evită suprapunerea cu scorurile -->
-<div id="lastRoundBar" style="display:none;position:fixed;bottom:78px;left:50%;top:auto;transform:translateX(-50%);z-index:600;max-width:min(640px,94vw);text-align:center;pointer-events:none;">
-    <div id="lastRoundBarInner" style="font-family:'Orbitron',sans-serif;font-size:0.78rem;padding:8px 18px;border-radius:12px;border:1px solid rgba(255,214,107,0.85);background:rgba(20,10,5,0.92);color:#ffd66b;box-shadow:0 0 24px rgba(255,214,107,0.2);line-height:1.35;">
+<!-- Banner-ul de ultimul tur stă în partea de SUS a hărții (sub score bar, deasupra
+     map-ului) ca să NU mai facă overlap cu confirmPanel-ul (care apare la bottom
+     în timpul claim-ului). -->
+<div id="lastRoundBar" style="display:none;position:fixed;top:114px;left:50%;bottom:auto;transform:translateX(-50%);z-index:600;max-width:min(720px,94vw);text-align:center;pointer-events:none;">
+    <div id="lastRoundBarInner" style="font-family:'Orbitron',sans-serif;font-size:0.86rem;padding:9px 20px;border-radius:12px;border:1px solid rgba(255,214,107,0.85);background:rgba(20,10,5,0.92);color:#ffd66b;box-shadow:0 0 28px rgba(255,214,107,0.25);line-height:1.35;">
         <span id="lastRoundBarTitle">ULTIMUL TUR</span>
     </div>
     <div id="lastRoundBarSub" style="margin-top:4px;font-size:0.7rem;color:rgba(255,255,255,0.75);font-family:'Orbitron',sans-serif;"></div>
@@ -424,7 +427,8 @@
         position: fixed;
         inset: 0;
         display: grid;
-        grid-template-rows: 90px 1fr 68px;
+        /* zone-top mai înaltă (105px) ca să încapă score bar-ul cu fonturi mărite. */
+        grid-template-rows: 105px 1fr 68px;
         background: #05071a;
         z-index: 200;
         overflow: hidden;
@@ -525,15 +529,15 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 4px;
+        gap: 6px;
         flex-shrink: 0;
     }
 
     .score-bar-title {
         font-family: 'Orbitron', sans-serif;
-        font-size: 0.48rem;
-        color: rgba(255, 214, 107, 0.7);
-        letter-spacing: 2px;
+        font-size: 0.78rem;
+        color: rgba(255, 214, 107, 0.78);
+        letter-spacing: 3px;
         text-transform: uppercase;
     }
 
@@ -541,51 +545,52 @@
         display: flex;
         align-items: center;
         gap: 0;
-        background: rgba(0, 0, 0, 0.45);
-        border: 1px solid rgba(63, 224, 255, 0.15);
-        border-radius: 20px;
-        padding: 4px 12px;
+        background: rgba(0, 0, 0, 0.5);
+        border: 1px solid rgba(63, 224, 255, 0.18);
+        border-radius: 24px;
+        padding: 7px 18px;
     }
 
     .score-bar-sep {
-        color: rgba(255, 255, 255, 0.12);
-        font-size: 0.7rem;
-        padding: 0 8px;
+        color: rgba(255, 255, 255, 0.16);
+        font-size: 1rem;
+        padding: 0 10px;
         user-select: none;
     }
 
     .score-chip {
         display: flex;
         align-items: center;
-        gap: 5px;
-        padding: 2px 6px;
-        border-radius: 12px;
+        gap: 8px;
+        padding: 4px 10px;
+        border-radius: 14px;
         transition: background 0.3s;
     }
 
     .score-chip-name {
         font-family: 'Orbitron', sans-serif;
-        font-size: 0.48rem;
-        color: rgba(255, 255, 255, 0.5);
+        font-size: 0.92rem;
+        color: rgba(255, 255, 255, 0.6);
         white-space: nowrap;
     }
 
     .score-chip-pts {
         font-family: 'Orbitron', sans-serif;
-        font-size: 0.72rem;
+        font-size: 1.4rem;
         font-weight: bold;
-        color: rgba(255, 255, 255, 0.7);
-        min-width: 18px;
+        color: rgba(255, 255, 255, 0.85);
+        min-width: 32px;
         text-align: right;
         transition: color 0.3s;
     }
 
     .score-dot {
         display: inline-block;
-        width: 6px;
-        height: 6px;
+        width: 12px;
+        height: 12px;
         border-radius: 50%;
         flex-shrink: 0;
+        box-shadow: 0 0 8px currentColor;
     }
 
     .score-row-me .score-chip-name {
@@ -1769,6 +1774,24 @@
             return pts;
         }
 
+        // Aplică culoarea reală a jucătorului local pe chip-ul "You" (dot, name, pts).
+        // Inline style overrides .score-row-me CSS (cyan default).  .score-row-leading
+        // are color !important, deci când eu sunt în frunte chip-ul rămâne auriu —
+        // comportament intenționat (highlight pentru lider).
+        function applyMyColorToScoreChip(){
+            try {
+                var col = myPlayerColor || '#3fe0ff';
+                var meChip = document.querySelector('#scoreTableBody .score-chip-me');
+                if(!meChip) return;
+                var dot  = meChip.querySelector('.score-dot');
+                var name = meChip.querySelector('.score-chip-name');
+                var pts  = meChip.querySelector('.score-chip-pts');
+                if(dot)  { dot.style.background = col; dot.style.color = col; }
+                if(name) name.style.color = col;
+                if(pts)  pts.style.color = col;
+            } catch(e){}
+        }
+
         function updateScoreTable() {
             var ids = ['me','opp1','opp2','opp3','opp4'];
             var domIds = ['scoreMe','scoreOpp1','scoreOpp2','scoreOpp3','scoreOpp4'];
@@ -1792,6 +1815,7 @@
                     else chips[i].classList.remove('score-row-leading');
                 }
             });
+            applyMyColorToScoreChip();
         }
         // ─────────────────────────────────────────────────────
 
