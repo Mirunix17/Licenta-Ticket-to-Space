@@ -468,6 +468,9 @@
         border-bottom: 1px solid rgba(63,224,255,0.08);
         justify-content: space-between;
         padding: 5px 40px;
+        /* Necesar pentru .score-bar absolut centrat — altfel, când un slot de
+           opponent e hidden, space-between împinge score-bar-ul într-o parte. */
+        position: relative;
     }
 
     .zone-bottom {
@@ -531,6 +534,14 @@
         align-items: center;
         gap: 6px;
         flex-shrink: 0;
+        /* Centrat absolut în .zone-top, indiferent câte slot-uri de opponent
+           sunt ascunse pe stânga/dreapta.  Pe-deasupra eventualelor zone vecine. */
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 2;
+        pointer-events: auto;
     }
 
     .score-bar-title {
