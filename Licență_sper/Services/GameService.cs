@@ -259,7 +259,12 @@ namespace Licență_sper.Services
                 // (vezi log: „players=2" deși erau 3 în lobby).
                 var host = lobby.Players.FirstOrDefault(p => p.ConnectionId == connectionId);
                 if (host == null || !host.IsReady) return null;
-                if (lobby.Players.Count(p => p.IsReady) < 2) return null;
+                // Minim 2 jucători în lobby ȘI TOȚI trebuie să fie Ready. Versiunea
+                // veche („minim 2 Ready") permitea kick-ul tăcut al jucătorilor
+                // care încă nu apăsaseră Ready; preferăm să blocăm Start-ul până
+                // toată lumea confirmă.
+                if (lobby.Players.Count < 2) return null;
+                if (lobby.Players.Any(p => !p.IsReady)) return null;
                 if (lobby.TimeLeftSeconds <= 0) return null;
                 return lobby;
             }
