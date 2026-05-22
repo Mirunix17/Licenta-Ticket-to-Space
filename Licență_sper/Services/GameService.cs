@@ -22,6 +22,19 @@ namespace Licență_sper.Services
         private static readonly string[] CardColors =
             { "white", "blue", "purple", "magenta", "red", "orange", "yellow", "green" };
 
+        /// <summary>
+        /// Pool de nume tematice spațiale folosite pentru AI-uri în singleplayer.
+        /// Sunt amestecate aleatoriu per meci pentru a evita ca utilizatorul să vadă
+        /// mereu aceleași nume în aceeași ordine.
+        /// </summary>
+        private static readonly string[] AiNamePool =
+        {
+            "Robo-Cassini", "AI-Galileo", "Bot-Kepler", "NEMO-7", "Mecha-Hubble",
+            "Capt-Voyager", "Orion-X", "Pilot-Nova", "Astro-Bot", "Stellar-AI",
+            "Nebula-9", "Quasar-Bot", "Cosmo-Pilot", "AI-Sirius", "Drone-Lyra",
+            "Bot-Tycho", "Comet-AI", "AI-Polaris", "Galaxy-Bot", "Pulsar-Pilot"
+        };
+
         private static List<string> BuildDrawDeck()
         {
             var deck = new List<string>();
@@ -451,6 +464,108 @@ namespace Licență_sper.Services
 
                 _games[lobby.Id] = game;
                 return (game, kicked);
+            }
+        }
+
+        // ── Singleplayer (vs AI) ───────────────────────────────────────────────
+
+        /// <summary>
+        /// Creează un meci singleplayer cu 1 jucător uman + aiCount AI-uri.
+        /// Reutilizează <see cref="CreateGame"/> pentru a păstra EXACT aceleași
+        /// reguli ca multiplayer (deal de cărți, destinații scurte/lungi, scoring,
+        /// AdvanceTurn etc.). Diferența: jucătorii AI au <c>IsAi=true</c> și un
+        /// ConnectionId sintetic <c>ai-{lobbyId}-{n}</c> care nu corespunde unei
+        /// conexiuni SignalR reale (hub-ul nu le trimite YourTurn / TurnChanged /
+        /// RouteSelectionPhase; acțiunile lor sunt orchestrate server-side).
+        /// Lobby-ul nu are JoinCode → nu apare în „Join Random" și nici la share-uri.
+        ///
+        /// NU schimbă nimic din path-ul multiplayer existent.
+        /// </summary>
+        public (Lobby lobby, GameState game) CreateSingleplayerGame(
+            string humanConnectionId,
+            string humanUserId,
+            string humanUsername,
+            int aiCount)
+        {
+            if (aiCount < 1 || aiCount > 4)
+                throw new ArgumentException($"aiCount trebuie 1..4, primit {aiCount}");
+            if (string.IsNullOrWhiteSpace(humanConnectionId))
+                throw new ArgumentException("humanConnectionId gol");
+
+            lock (_lock)
+            {
+                // Defensiv: curățăm orice mapping anterior pe această conexiune
+                // (utilizatorul ar fi putut veni dintr-un lobby pe care nu l-a închis).
+                _connToLobby.Remove(humanConnectionId);
+
+                // 1) Lobby ascuns (fără JoinCode, deci nu apare niciodată la Join Random).
+                var lobby = new Lobby
+                {
+                    JoinCode = null,
+                    VipConnectionId = humanConnectionId
+                };
+
+                // 2) Omul ca prim jucător (Color[0], Ready=true automat).
+                var humanLp = new LobbyPlayer
+                {
+                    ConnectionId = humanConnectionId,
+                    UserId = humanUserId,
+                    Username = string.IsNullOrWhiteSpace(humanUsername) ? "Commander" : humanUsername,
+                    Color = PlayerColors[0],
+                    IsReady = true
+                };
+                lobby.Players.Add(humanLp);
+                _connToLobby[humanConnectionId] = lobby.Id;
+
+                // 3) AI-urile cu ConnectionId sintetic, nume random, culori diferite,
+                // toate Ready. NU le mapăm în _connToLobby (n-au SignalR).
+                var aiNames = AiNamePool.OrderBy(_ => Guid.NewGuid()).ToList();
+                for (int i = 0; i < aiCount; i++)
+                {
+                    var aiConn = $"ai-{lobby.Id}-{i + 1}";
+                    var aiLp = new LobbyPlayer
+                    {
+                        ConnectionId = aiConn,
+                        UserId = $"ai-{i + 1}",
+                        Username = aiNames[i % aiNames.Count],
+                        Color = PlayerColors[(i + 1) % PlayerColors.Length],
+                        IsReady = true
+                    };
+                    lobby.Players.Add(aiLp);
+                }
+
+                _lobbies[lobby.Id] = lobby;
+                lobby.GameStarted = true;
+
+                // 4) Reutilizăm complet CreateGame — toate validările / dealul de cărți /
+                // destinațiile scurte + ruta lungă forțată / face-up etc. trec identic.
+                var (game, _kicked) = CreateGame(lobby);
+                if (game == null)
+                    throw new InvalidOperationException("CreateGame a eșuat pentru singleplayer (improbabil — toți Ready).");
+
+                // 5) Marchez IsAi pe GamePlayer-ii corespondenți (CreateGame copiază
+                // doar câmpurile din LobbyPlayer; flag-ul IsAi e nou și locală GamePlayer-ului).
+                foreach (var gp in game.Players)
+                {
+                    if (gp.ConnectionId.StartsWith("ai-", StringComparison.Ordinal))
+                        gp.IsAi = true;
+                }
+
+                return (lobby, game);
+            }
+        }
+
+        /// <summary>
+        /// True dacă în meciul curent (după ce humanul a devenit ghost/disconnected)
+        /// nu mai există niciun jucător uman activ. Folosit de hub ca să încheie
+        /// jocul singleplayer la disconnect (nu are sens să continue cu doar AI-uri).
+        /// </summary>
+        public bool HasNoActiveHumans(GameState game)
+        {
+            if (game == null) return true;
+            lock (_lock)
+            {
+                return !game.Players.Any(p => !p.IsAi && !p.IsGhost && !p.IsDisconnected);
             }
         }
 

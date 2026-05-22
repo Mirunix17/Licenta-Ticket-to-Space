@@ -13,11 +13,13 @@ namespace Licență_sper.Hubs
         private const int DisconnectGraceSeconds = 60;
 
         private readonly GameService _game;
+        private readonly AiPlayerService _ai;
         private readonly IHubContext<GameHub> _hubContext; // ← necesar pentru background tasks
 
-        public GameHub(GameService game, IHubContext<GameHub> hubContext)
+        public GameHub(GameService game, AiPlayerService ai, IHubContext<GameHub> hubContext)
         {
             _game = game;
+            _ai = ai;
             _hubContext = hubContext;
         }
 
@@ -80,7 +82,7 @@ namespace Licență_sper.Hubs
                     await SendHandStateToCaller(resumed, Context.ConnectionId);
                     await SendDestinationsToCaller(resumed, Context.ConnectionId);
                     await SendTurnStateToCaller(resumed);
-                    _ = RunTurnTimeout(resumed, resumed.CurrentPlayer?.ConnectionId, resumed.TurnNonce, resumed.TurnSecondsLeft);
+                    ResumeCurrentPlayerTurn(resumed);
                     return;
                 }
 
@@ -137,7 +139,7 @@ namespace Licență_sper.Hubs
                     await SendHandStateToCaller(resumed, Context.ConnectionId);
                     await SendDestinationsToCaller(resumed, Context.ConnectionId);
                     await SendTurnStateToCaller(resumed);
-                    _ = RunTurnTimeout(resumed, resumed.CurrentPlayer?.ConnectionId, resumed.TurnNonce, resumed.TurnSecondsLeft);
+                    ResumeCurrentPlayerTurn(resumed);
                     return;
                 }
 
@@ -238,6 +240,77 @@ namespace Licență_sper.Hubs
             // BeginTurnPhase-uri puteau rula => 2x YourTurn pentru player 1 si 2x RunTurnTimeout.
             if (shouldStart)
                 await BeginTurnPhase(game);
+        }
+
+        // ── Singleplayer (vs AI) ─────────────────────────────────────────────
+
+        /// <summary>
+        /// Pornește un meci singleplayer împotriva a <paramref name="aiCount"/> AI-uri
+        /// (1..4). Reutilizează complet flow-ul de joc al multiplayer-ului: același
+        /// GameState, aceleași validări, același AdvanceTurn. Singura diferență e
+        /// că jucătorii AI au IsAi=true și ConnectionId sintetic — turele lor sunt
+        /// orchestrate server-side prin <see cref="RunAiTurn"/>.
+        /// </summary>
+        public async Task StartSingleplayerGame(int aiCount)
+        {
+            if (aiCount < 1 || aiCount > 4)
+            {
+                await Clients.Caller.SendAsync("Error", "Numărul de AI trebuie 1..4.");
+                return;
+            }
+
+            // Iese curat din orice lobby/joc anterior înainte să pornească SP.
+            await LeavePreviousLobbyGroup();
+
+            var uid = GetUserId() ?? "";
+            var username = Context.User?.Identity?.Name ?? "Commander";
+
+            (Lobby lobby, GameState game) created;
+            try
+            {
+                created = _game.CreateSingleplayerGame(Context.ConnectionId, uid, username, aiCount);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[SP] CreateSingleplayerGame failed: {ex.Message}");
+                await Clients.Caller.SendAsync("Error", "Nu am putut porni jocul singleplayer.");
+                return;
+            }
+
+            await Groups.AddToGroupAsync(Context.ConnectionId, created.lobby.Id);
+            await Clients.Caller.SendAsync("GameStarting");
+
+            // 1) Auto-confirm pentru AI-uri: alegem heuristic ce destinații țin
+            //    și le marcăm confirmate. Asta ÎNAINTE să trimitem
+            //    RouteSelectionPhase la om, ca în momentul în care omul confirmă
+            //    el să fie ULTIMUL → BeginTurnPhase pornește instant.
+            var humanConn = Context.ConnectionId;
+            foreach (var ai in created.game.Players.Where(p => p.IsAi).ToList())
+            {
+                var offered = created.game.GetInitialRoutesForPlayer(ai.ConnectionId);
+                var keep = _ai.PickInitialRoutesToKeep(created.game, ai, offered);
+                if (keep.Count == 0 && offered.Count > 0)
+                    keep = new List<string> { offered[0].Id }; // minim 1 — fallback defensiv
+                _game.ConfirmInitialRoutes(ai.ConnectionId, keep);
+                Console.WriteLine($"[SP] AI {ai.Username} a auto-confirmat {keep.Count}/{offered.Count} destinații inițiale.");
+            }
+
+            // 2) Trimitem RouteSelectionPhase DOAR omului. AI-urile sunt deja confirmate.
+            var humanPlayer = created.game.Players.First(p => !p.IsAi);
+            var humanRoutes = created.game.GetInitialRoutesForPlayer(humanPlayer.ConnectionId);
+            created.game.ForcedInitialLongRoute.TryGetValue(humanPlayer.ConnectionId, out var forcedLong);
+            await Clients.Caller.SendAsync("RouteSelectionPhase", new
+            {
+                routes = humanRoutes.Select(r => new { id = r.Id, from = r.From, to = r.To, points = r.Points, type = r.Type, image = r.Image }),
+                forcedLong = forcedLong == null ? null : new { id = forcedLong.Id, from = forcedLong.From, to = forcedLong.To, points = forcedLong.Points, type = forcedLong.Type, image = forcedLong.Image },
+                timeSeconds = 120,
+                isSingleplayer = true,
+                lobbyId = created.lobby.Id   // permite refresh-ul de pagină să găsească meciul prin JoinLobbyById
+            });
+            await SendHandStateToCaller(created.game, Context.ConnectionId);
+
+            // Broadcast inițial al stării (pentru ca UI-ul să vadă AI-urile în zona oponenților).
+            await BroadcastGameState(created.game);
         }
 
         // ── Turn actions ─────────────────────────────────────────────────────
@@ -355,7 +428,7 @@ namespace Licență_sper.Hubs
             await SendHandStateToCaller(game, Context.ConnectionId);
             await SendDestinationsToCaller(game, Context.ConnectionId);
             await SendTurnStateToCaller(game);
-            _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
+            ResumeCurrentPlayerTurn(game);
             return true;
         }
 
@@ -514,7 +587,10 @@ namespace Licență_sper.Hubs
         {
             await BroadcastGameState(game);
             await NotifyCurrentPlayer(game);
-            _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
+            // NotifyCurrentPlayer pornește deja RunAiTurn dacă jucătorul curent e AI.
+            // RunTurnTimeout îl pornim DOAR pentru oameni (fallback de 120s la TimeoutAction).
+            if (game.CurrentPlayer is { IsAi: false })
+                _ = RunTurnTimeout(game, game.CurrentPlayer.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
         }
 
         private async Task AdvanceTurn(GameState game)
@@ -563,6 +639,17 @@ namespace Licență_sper.Hubs
                 return;
             }
 
+            // SINGLEPLAYER: dacă există AI-uri în joc dar niciun om nu mai e activ
+            // (a ieșit / a devenit ghost după grace de 60s), nu are sens să continue
+            // jocul cu doar AI-uri. Încheiem direct (fără EndGame cu rankings, doar
+            // disband — omul oricum nu vede ecranul de scor dacă e deconectat).
+            if (game.Players.Any(p => p.IsAi) && _game.HasNoActiveHumans(game))
+            {
+                Console.WriteLine($"[SP] AdvanceTurn -> EndGame (singleplayer: niciun om activ)");
+                await EndGame(game);
+                return;
+            }
+
             // avansează până găsește un jucător activ (non-ghost); dacă dă peste ghost, afișează "- out" 1s.
             for (var i = 0; i < Math.Max(1, game.Players.Count); i++)
             {
@@ -592,7 +679,11 @@ namespace Licență_sper.Hubs
 
                 await BroadcastGameState(game);
                 await NotifyCurrentPlayer(game);
-                _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
+                // Pentru jucători umani pornim timer-ul de 120s (TimeoutAction fallback).
+                // Pentru AI, orchestrator-ul își gestionează propriul timing (10-20s)
+                // și încheie turul singur prin AdvanceTurn — RunTurnTimeout ar fi inutil.
+                if (cur.IsAi == false)
+                    _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
                 return;
             }
 
@@ -612,7 +703,7 @@ namespace Licență_sper.Hubs
             if (game.LastRound && game.FinalLastRoundTurnsRemaining > 0)
                 game.FinalLastRoundTurnsRemaining--;
 
-            Console.WriteLine($"[MP] NotifyCurrentPlayer -> {current.Username} (conn={current.ConnectionId}) lobby={game.LobbyId}, totalPlayers={game.Players.Count}");
+            Console.WriteLine($"[MP] NotifyCurrentPlayer -> {current.Username} (conn={current.ConnectionId}) lobby={game.LobbyId}, totalPlayers={game.Players.Count}{(current.IsAi ? " [AI]" : "")}");
 
             // reset per-turn state (o singură acțiune per tură)
             current.CardDrawsThisTurn = 0;
@@ -629,6 +720,29 @@ namespace Licență_sper.Hubs
             var tr = !string.IsNullOrEmpty(game.LastRoundTriggerPlayerId) &&
                 string.Equals(current.ConnectionId, game.LastRoundTriggerPlayerId, StringComparison.Ordinal);
 
+            // ── AI player ──
+            // Nu există conexiune SignalR pentru AI, deci NU avem cui trimite YourTurn.
+            // În schimb anunțăm restul jucătorilor (în singleplayer doar omul) că
+            // urmează AI-ul, și pornim orchestrator-ul care va face acțiunea
+            // după un delay random de 10-20s ca să simuleze "gândirea".
+            if (current.IsAi)
+            {
+                await _hubContext.Clients.Group(game.LobbyId)
+                    .SendAsync("TurnChanged", new
+                    {
+                        currentPlayerId = current.ConnectionId,
+                        currentPlayerName = current.Username,
+                        timeSeconds = 0,        // 0 = nu porni timer la client; AI nu are timer
+                        isOut = false,
+                        isAi = true,
+                        lastRound = game.LastRound,
+                        isLastAsTrigger = tr
+                    });
+                _ = RunAiTurn(game, current.ConnectionId, game.TurnNonce);
+                return;
+            }
+
+            // ── Human player ── (path-ul existent multiplayer, neschimbat)
             await _hubContext.Clients.Client(current.ConnectionId)
                 .SendAsync("YourTurn", new { timeSeconds = game.TurnSecondsLeft, lastRound = game.LastRound, isLastAsTrigger = tr });
 
@@ -691,6 +805,202 @@ namespace Licență_sper.Hubs
 
             _game.RemoveGame(lobbyId);
             _game.DisbandLobbyAfterMatch(lobbyId);
+        }
+
+        // ── AI orchestrator (singleplayer) ────────────────────────────────────
+
+        /// <summary>
+        /// După un Resume (reconnect uman, sau end-of-disconnect-grace fără ghost),
+        /// dacă jucătorul curent e:
+        ///  - uman → pornim RunTurnTimeout standard (120s),
+        ///  - AI   → pornim RunAiTurn cu nonce-ul curent (turul AI-ului fusese
+        ///    suspendat de game.IsPaused; acum că IsPaused=false trebuie reluat).
+        /// Înlocuiește direct chemările de RunTurnTimeout din path-urile de resume.
+        /// </summary>
+        private void ResumeCurrentPlayerTurn(GameState game)
+        {
+            var cur = game.CurrentPlayer;
+            if (cur == null || cur.IsGhost || cur.IsDisconnected) return;
+            if (cur.IsAi)
+                _ = RunAiTurn(game, cur.ConnectionId, game.TurnNonce);
+            else
+                _ = RunTurnTimeout(game, cur.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
+        }
+
+        /// <summary>
+        /// Rulează turul unui jucător AI. Așteaptă 10-20s, decide acțiunea prin
+        /// <see cref="AiPlayerService"/>, o aplică prin GameService (cu validările
+        /// normale), apoi avansează turul. Toate verificările defensive sunt
+        /// active: dacă jocul s-a încheiat / e pe pauză / turul a fost deja avansat
+        /// (de exemplu prin RunTurnTimeout fallback), orchestrator-ul iese fără
+        /// efect — exact aceeași semantică de nonce ca <see cref="RunTurnTimeout"/>.
+        /// </summary>
+        private async Task RunAiTurn(GameState game, string aiConnectionId, int expectedNonce)
+        {
+            try
+            {
+                var delayMs = Random.Shared.Next(10000, 20001); // 10-20s
+                await Task.Delay(delayMs);
+
+                // ── Sanity checks după sleep ──
+                if (game.IsPaused) return;
+                if (game.TurnNonce != expectedNonce) return; // turul a fost deja avansat
+                var ai = game.CurrentPlayer;
+                if (ai == null || ai.ConnectionId != aiConnectionId) return;
+                if (!ai.IsAi || ai.IsGhost || ai.IsDisconnected) return;
+                if (_game.HasNoActiveHumans(game))
+                {
+                    Console.WriteLine($"[SP] RunAiTurn: niciun om activ, las jocul să se încheie natural.");
+                    await AdvanceTurn(game);
+                    return;
+                }
+
+                var action = _ai.DecideTurnAction(game, ai);
+                Console.WriteLine($"[SP] AI {ai.Username} decide: {action.GetType().Name}");
+
+                switch (action)
+                {
+                    case AiClaimRoute claim:
+                        await ExecuteAiClaim(game, ai, claim);
+                        break;
+                    case AiDrawBlind:
+                        await ExecuteAiDrawBlind(game, ai);
+                        break;
+                    case AiDrawFaceUp face:
+                        await ExecuteAiDrawFaceUp(game, ai, face.Slot, expectedNonce);
+                        break;
+                    default:
+                        // safety fallback — n-ar trebui să ajungă aici
+                        await AdvanceTurn(game);
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[SP] RunAiTurn EXCEPTION: {ex}");
+                // Best-effort: nu blocăm jocul. Încercăm să avansăm turul.
+                try { await AdvanceTurn(game); } catch { /* ignore */ }
+            }
+        }
+
+        private async Task ExecuteAiClaim(GameState game, GamePlayer ai, AiClaimRoute c)
+        {
+            var result = _game.ClaimRoute(ai.ConnectionId, c.RouteId, c.Color, c.UseColor, c.UseJoker);
+            if (result == null)
+            {
+                Console.WriteLine($"[SP] AI {ai.Username} ClaimRoute REJECTED ({c.RouteId}); fallback la draw blind.");
+                await ExecuteAiDrawBlind(game, ai);
+                return;
+            }
+            Console.WriteLine($"[SP] AI {ai.Username} a revendicat {c.RouteId} cu {c.UseColor}× {c.Color} + {c.UseJoker}× joker");
+
+            await _hubContext.Clients.Group(game.LobbyId).SendAsync("AiAction", new
+            {
+                username = ai.Username,
+                color = ai.Color,
+                type = "ClaimRoute",
+                routeId = c.RouteId,
+                trainColor = c.Color,
+                usedCards = result.UsedCards
+            });
+
+            if (result.BeganLastRound)
+            {
+                await _hubContext.Clients.Group(game.LobbyId).SendAsync("LastRound", new
+                {
+                    message = "LAST ROUND — think about your best move! The player who reached 2 pieces or fewer will take the last action.",
+                    triggerUsername = result.LastRoundTriggerUsername ?? ""
+                });
+            }
+            await AdvanceTurn(result.Game);
+        }
+
+        private async Task ExecuteAiDrawBlind(GameState game, GamePlayer ai)
+        {
+            var result = _game.DrawBlindCards(ai.ConnectionId);
+            if (result == null)
+            {
+                Console.WriteLine($"[SP] AI {ai.Username} DrawBlind REJECTED — forțez AdvanceTurn.");
+                await AdvanceTurn(game);
+                return;
+            }
+            Console.WriteLine($"[SP] AI {ai.Username} a tras {result.DrawnCards.Count} cărți orb.");
+
+            await _hubContext.Clients.Group(game.LobbyId).SendAsync("AiAction", new
+            {
+                username = ai.Username,
+                color = ai.Color,
+                type = "DrawBlind",
+                count = result.DrawnCards.Count
+            });
+
+            await AdvanceTurn(result.Game);
+        }
+
+        private async Task ExecuteAiDrawFaceUp(GameState game, GamePlayer ai, int slot, int expectedNonce)
+        {
+            var result = _game.DrawFaceUpCard(ai.ConnectionId, slot);
+            if (result == null)
+            {
+                Console.WriteLine($"[SP] AI {ai.Username} DrawFaceUp slot={slot} REJECTED — fallback draw blind.");
+                await ExecuteAiDrawBlind(game, ai);
+                return;
+            }
+            Console.WriteLine($"[SP] AI {ai.Username} a luat face-up #{slot} = {result.DrawnCards.First()} (turnEnded={result.TurnEnded})");
+
+            await _hubContext.Clients.Group(game.LobbyId).SendAsync("AiAction", new
+            {
+                username = ai.Username,
+                color = ai.Color,
+                type = "DrawFaceUp",
+                slot,
+                card = result.DrawnCards.First()
+            });
+
+            if (result.TurnEnded)
+            {
+                await AdvanceTurn(result.Game);
+                return;
+            }
+
+            // Prima tragere a fost non-joker → trebuie să mai facem una.
+            // Broadcast intermediar pentru ca omul să vadă slot-ul refăcut, apoi
+            // mai așteptăm 1.5-3s ca să nu fie totul instant.
+            await BroadcastGameState(result.Game);
+            await Task.Delay(Random.Shared.Next(1500, 3001));
+
+            if (game.IsPaused || game.TurnNonce != expectedNonce)
+                return; // omul s-a deconectat / turul s-a avansat altfel
+
+            var slot2 = _ai.PickSecondFaceUpSlot(game, ai);
+            if (slot2 == null)
+            {
+                // Nu mai există nicio carte non-joker pe sloturi → nu mai poate trage face-up.
+                // Conform regulilor face-up, dacă nu există slot non-joker valid, AI iese din tură.
+                // Forțăm avansarea (echivalent cu TimeoutAction).
+                Console.WriteLine($"[SP] AI {ai.Username} fără slot valid pentru a 2-a tragere — AdvanceTurn forțat.");
+                await AdvanceTurn(game);
+                return;
+            }
+
+            var res2 = _game.DrawFaceUpCard(ai.ConnectionId, slot2.Value);
+            if (res2 == null)
+            {
+                Console.WriteLine($"[SP] AI {ai.Username} 2nd DrawFaceUp REJECTED — AdvanceTurn fallback.");
+                await AdvanceTurn(game);
+                return;
+            }
+
+            await _hubContext.Clients.Group(game.LobbyId).SendAsync("AiAction", new
+            {
+                username = ai.Username,
+                color = ai.Color,
+                type = "DrawFaceUp",
+                slot = slot2.Value,
+                card = res2.DrawnCards.First()
+            });
+
+            await AdvanceTurn(res2.Game);
         }
 
         // ── Background timers ────────────────────────────────────────────────
@@ -782,7 +1092,9 @@ namespace Licență_sper.Hubs
                     else
                     {
                         await NotifyCurrentPlayer(game);
-                        _ = RunTurnTimeout(game, game.CurrentPlayer?.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
+                        // NotifyCurrentPlayer pornește singur RunAiTurn dacă e AI.
+                        if (game.CurrentPlayer is { IsAi: false })
+                            _ = RunTurnTimeout(game, game.CurrentPlayer.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
                     }
                     return;
                 }
