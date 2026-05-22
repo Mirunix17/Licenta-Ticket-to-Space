@@ -50,6 +50,9 @@ namespace Licență_sper.Models
         public HashSet<string> PlayersConfirmedRoutes { get; set; } = new();
         public Dictionary<string, List<DestinationCard>> PendingTurnRoutes { get; set; } = new();
 
+        /// <summary>True după ce am pornit faza de ture (BeginTurnPhase) — pentru idempotență.</summary>
+        public bool TurnPhaseStarted { get; set; } = false;
+
         // ── Turn / pause state (multiplayer) ────────────────────────────────
         public bool IsPaused { get; set; } = false;
         public string PausedPlayerConnectionId { get; set; } = "";

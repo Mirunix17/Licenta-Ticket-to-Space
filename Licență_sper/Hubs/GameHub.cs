@@ -209,12 +209,15 @@ namespace Licență_sper.Hubs
 
         public async Task ConfirmInitialRoutes(List<string> keptRouteIds)
         {
-            var game = _game.ConfirmInitialRoutes(Context.ConnectionId, keptRouteIds);
+            var (game, shouldStart) = _game.ConfirmInitialRoutes(Context.ConnectionId, keptRouteIds);
             if (game == null) return;
 
             await SendDestinationsToCaller(game, Context.ConnectionId);
 
-            if (game.AllPlayersConfirmedRoutes())
+            // Idempotent: doar UNA dintre Hub-method-invocations care detectează ultimul confirmer
+            // pornește faza de ture. Fără asta, dacă 2 jucători confirmau aproape simultan, două
+            // BeginTurnPhase-uri puteau rula => 2x YourTurn pentru player 1 si 2x RunTurnTimeout.
+            if (shouldStart)
                 await BeginTurnPhase(game);
         }
 
@@ -234,8 +237,15 @@ namespace Licență_sper.Hubs
 
         public async Task DrawBlindCards()
         {
+            Console.WriteLine($"[MP] DrawBlindCards from conn={Context.ConnectionId}");
             var result = _game.DrawBlindCards(Context.ConnectionId);
-            if (result == null) { await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return; }
+            if (result == null)
+            {
+                Console.WriteLine($"[MP] DrawBlindCards REJECTED for conn={Context.ConnectionId}");
+                await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return;
+            }
+
+            Console.WriteLine($"[MP] DrawBlindCards OK; current idx={result.Game.CurrentPlayerIndex}, currentConn={result.Game.CurrentPlayer?.ConnectionId}, players={result.Game.Players.Count}");
 
             await Clients.Caller.SendAsync("ActionResult",
                 new { type = "DrawCards", cards = result.DrawnCards });
@@ -244,8 +254,9 @@ namespace Licență_sper.Hubs
 
         public async Task ClaimRoute(string routeId, string color, int useColor, int useJoker)
         {
+            Console.WriteLine($"[MP] ClaimRoute from conn={Context.ConnectionId} route={routeId}");
             var result = _game.ClaimRoute(Context.ConnectionId, routeId, color, useColor, useJoker);
-            if (result == null) { await Clients.Caller.SendAsync("Error", "Nu poți revendica această rută."); return; }
+            if (result == null) { Console.WriteLine($"[MP] ClaimRoute REJECTED for conn={Context.ConnectionId}"); await Clients.Caller.SendAsync("Error", "Nu poți revendica această rută."); return; }
 
             await Clients.Caller.SendAsync("ActionResult", new { type = "ClaimRoute", routeId, color, usedCards = result.UsedCards });
             await SendHandStateToCaller(result.Game, Context.ConnectionId);
@@ -500,8 +511,23 @@ namespace Licență_sper.Hubs
 
         private async Task AdvanceTurn(GameState game)
         {
+            Console.WriteLine($"[MP] AdvanceTurn called. idx_before={game.CurrentPlayerIndex} players={game.Players.Count} ghost={string.Join(",", game.Players.Select(p => p.IsGhost ? "G" : (p.IsDisconnected ? "D" : "A")))} lastRound={game.LastRound}/{game.FinalLastRoundTurnsRemaining}");
+
             if (game.LastRound && game.FinalLastRoundTurnsRemaining == 0)
             {
+                Console.WriteLine($"[MP] AdvanceTurn -> EndGame (LastRound exhausted)");
+                await EndGame(game);
+                return;
+            }
+
+            // CRITIC: dacă a mai rămas <= 1 jucător activ (non-ghost & non-disconnected),
+            // jocul nu mai poate continua într-un mod corect.  Fără gardul ăsta,
+            // bucla de mai jos „găsește” mereu același singur jucător activ și îl
+            // notifică cu YourTurn la nesfârșit (efect: acțiuni infinite pentru el).
+            var activeCount = game.Players.Count(p => !p.IsGhost && !p.IsDisconnected);
+            if (activeCount <= 1)
+            {
+                Console.WriteLine($"[MP] AdvanceTurn -> EndGame (only {activeCount} active player)");
                 await EndGame(game);
                 return;
             }
@@ -510,6 +536,7 @@ namespace Licență_sper.Hubs
             for (var i = 0; i < Math.Max(1, game.Players.Count); i++)
             {
                 game.AdvanceTurn();
+                Console.WriteLine($"[MP] AdvanceTurn loop i={i}, after AdvanceTurn idx={game.CurrentPlayerIndex}, currentConn={game.CurrentPlayer?.ConnectionId}");
                 var cur = game.CurrentPlayer;
                 if (cur == null) break;
 
@@ -553,6 +580,8 @@ namespace Licență_sper.Hubs
 
             if (game.LastRound && game.FinalLastRoundTurnsRemaining > 0)
                 game.FinalLastRoundTurnsRemaining--;
+
+            Console.WriteLine($"[MP] NotifyCurrentPlayer -> {current.Username} (conn={current.ConnectionId}) lobby={game.LobbyId}, totalPlayers={game.Players.Count}");
 
             // reset per-turn state (o singură acțiune per tură)
             current.CardDrawsThisTurn = 0;
