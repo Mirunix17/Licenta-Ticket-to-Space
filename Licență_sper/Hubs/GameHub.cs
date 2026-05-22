@@ -737,12 +737,16 @@ namespace Licență_sper.Hubs
             // după un delay random de 10-20s ca să simuleze "gândirea".
             if (current.IsAi)
             {
+                // Folosim aceeași durată (TurnDurationSeconds) ca la jucătorii umani —
+                // așa userul vede un timer normal de „tură curentă" și pentru turele AI.
+                // În practică, RunAiTurn va termina mult mai repede (10-20s), iar bara
+                // pur și simplu se resetează când vine următorul TurnChanged.
                 await _hubContext.Clients.Group(game.LobbyId)
                     .SendAsync("TurnChanged", new
                     {
                         currentPlayerId = current.ConnectionId,
                         currentPlayerName = current.Username,
-                        timeSeconds = 0,        // 0 = nu porni timer la client; AI nu are timer
+                        timeSeconds = game.TurnSecondsLeft,
                         isOut = false,
                         isAi = true,
                         lastRound = game.LastRound,
@@ -895,15 +899,17 @@ namespace Licență_sper.Hubs
 
         private async Task ExecuteAiClaim(GameState game, GamePlayer ai, AiClaimRoute c)
         {
+            Console.WriteLine($"[SP] AI {ai.Username} încearcă ClaimRoute route={c.RouteId} color={c.Color} useColor={c.UseColor} useJoker={c.UseJoker} hand=[{string.Join(",", ai.Hand)}]");
             var result = _game.ClaimRoute(ai.ConnectionId, c.RouteId, c.Color, c.UseColor, c.UseJoker);
             if (result == null)
             {
-                Console.WriteLine($"[SP] AI {ai.Username} ClaimRoute REJECTED ({c.RouteId}); fallback la draw blind.");
+                Console.WriteLine($"[SP] AI {ai.Username} ClaimRoute REJECTED de server — încerc draw blind.");
                 await ExecuteAiDrawBlind(game, ai);
                 return;
             }
-            Console.WriteLine($"[SP] AI {ai.Username} a revendicat {c.RouteId} cu {c.UseColor}× {c.Color} + {c.UseJoker}× joker");
+            Console.WriteLine($"[SP] AI {ai.Username} a revendicat OK {c.RouteId}, score={ai.Score} pieces={ai.Pieces} claimsTotal={result.Game.ClaimedRoutes.Count}");
 
+            // 1) toast la grup (UX)
             await _hubContext.Clients.Group(game.LobbyId).SendAsync("AiAction", new
             {
                 username = ai.Username,
@@ -913,6 +919,11 @@ namespace Licență_sper.Hubs
                 trainColor = c.Color,
                 usedCards = result.UsedCards
             });
+
+            // 2) Broadcast EXPLICIT al stării — la fel ca în path-ul human ClaimRoute.
+            //    Astfel rutele revendicate apar IMEDIAT pe hartă, înainte ca AdvanceTurn
+            //    să noteze următorul jucător.
+            await BroadcastGameState(result.Game);
 
             if (result.BeganLastRound)
             {
@@ -934,7 +945,7 @@ namespace Licență_sper.Hubs
                 await AdvanceTurn(game);
                 return;
             }
-            Console.WriteLine($"[SP] AI {ai.Username} a tras {result.DrawnCards.Count} cărți orb.");
+            Console.WriteLine($"[SP] AI {ai.Username} a tras {result.DrawnCards.Count} cărți orb: {string.Join(",", result.DrawnCards)}");
 
             await _hubContext.Clients.Group(game.LobbyId).SendAsync("AiAction", new
             {
@@ -943,20 +954,21 @@ namespace Licență_sper.Hubs
                 type = "DrawBlind",
                 count = result.DrawnCards.Count
             });
-
+            await BroadcastGameState(result.Game);
             await AdvanceTurn(result.Game);
         }
 
         private async Task ExecuteAiDrawFaceUp(GameState game, GamePlayer ai, int slot, int expectedNonce)
         {
+            // PRIMA tragere
             var result = _game.DrawFaceUpCard(ai.ConnectionId, slot);
             if (result == null)
             {
-                Console.WriteLine($"[SP] AI {ai.Username} DrawFaceUp slot={slot} REJECTED — fallback draw blind.");
+                Console.WriteLine($"[SP] AI {ai.Username} 1st DrawFaceUp slot={slot} REJECTED — fallback draw blind.");
                 await ExecuteAiDrawBlind(game, ai);
                 return;
             }
-            Console.WriteLine($"[SP] AI {ai.Username} a luat face-up #{slot} = {result.DrawnCards.First()} (turnEnded={result.TurnEnded})");
+            Console.WriteLine($"[SP] AI {ai.Username} 1st face-up slot={slot} card={result.DrawnCards.First()} turnEnded={result.TurnEnded}");
 
             await _hubContext.Clients.Group(game.LobbyId).SendAsync("AiAction", new
             {
@@ -966,29 +978,34 @@ namespace Licență_sper.Hubs
                 slot,
                 card = result.DrawnCards.First()
             });
+            await BroadcastGameState(result.Game);
 
             if (result.TurnEnded)
             {
+                // Joker tras ca 1st → tura se încheie automat.
                 await AdvanceTurn(result.Game);
                 return;
             }
 
-            // Prima tragere a fost non-joker → trebuie să mai facem una.
-            // Broadcast intermediar pentru ca omul să vadă slot-ul refăcut, apoi
-            // mai așteptăm 1.5-3s ca să nu fie totul instant.
-            await BroadcastGameState(result.Game);
+            // A 2-A TRAGERE — întotdeauna încercăm; dacă nu reușim, AdvanceTurn la final.
             await Task.Delay(Random.Shared.Next(1500, 3001));
 
-            if (game.IsPaused || game.TurnNonce != expectedNonce)
-                return; // omul s-a deconectat / turul s-a avansat altfel
+            // OPRIM doar dacă jocul e pe pauză (om deconectat) — atunci RunAiTurn
+            // reapelat la resume va relua de la 0. Verificarea de nonce a fost
+            // ELIMINATĂ aici: între cele 2 trageri nimic nu schimbă legitim nonce-ul
+            // (RunTurnTimeout e dezactivat pentru AI), iar dacă cumva s-a schimbat
+            // tot vrem să încheiem turul prin AdvanceTurn — nu să rămânem suspendați.
+            if (game.IsPaused)
+            {
+                Console.WriteLine($"[SP] AI {ai.Username} 2nd face-up: joc pe pauză, ies (resume va reporni RunAiTurn).");
+                return;
+            }
 
             var slot2 = _ai.PickSecondFaceUpSlot(game, ai);
             if (slot2 == null)
             {
-                // Nu mai există nicio carte non-joker pe sloturi → nu mai poate trage face-up.
-                // Conform regulilor face-up, dacă nu există slot non-joker valid, AI iese din tură.
-                // Forțăm avansarea (echivalent cu TimeoutAction).
-                Console.WriteLine($"[SP] AI {ai.Username} fără slot valid pentru a 2-a tragere — AdvanceTurn forțat.");
+                // Toate sloturile sunt joker (sau goale) → AI nu mai poate trage face-up legal.
+                Console.WriteLine($"[SP] AI {ai.Username} 2nd face-up: niciun slot non-joker valid, AdvanceTurn forțat.");
                 await AdvanceTurn(game);
                 return;
             }
@@ -996,10 +1013,11 @@ namespace Licență_sper.Hubs
             var res2 = _game.DrawFaceUpCard(ai.ConnectionId, slot2.Value);
             if (res2 == null)
             {
-                Console.WriteLine($"[SP] AI {ai.Username} 2nd DrawFaceUp REJECTED — AdvanceTurn fallback.");
+                Console.WriteLine($"[SP] AI {ai.Username} 2nd DrawFaceUp slot={slot2} REJECTED — AdvanceTurn fallback.");
                 await AdvanceTurn(game);
                 return;
             }
+            Console.WriteLine($"[SP] AI {ai.Username} 2nd face-up slot={slot2} card={res2.DrawnCards.First()}");
 
             await _hubContext.Clients.Group(game.LobbyId).SendAsync("AiAction", new
             {
@@ -1009,7 +1027,7 @@ namespace Licență_sper.Hubs
                 slot = slot2.Value,
                 card = res2.DrawnCards.First()
             });
-
+            await BroadcastGameState(res2.Game);
             await AdvanceTurn(res2.Game);
         }
 
