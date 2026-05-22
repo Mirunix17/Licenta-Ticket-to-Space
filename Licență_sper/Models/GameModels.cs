@@ -107,6 +107,14 @@ namespace Licență_sper.Models
         public bool IsDisconnected { get; set; } = false;
         public DateTime? DisconnectedAtUtc { get; set; }
         public DateTime? DisconnectDeadlineUtc { get; set; }
+
+        /// <summary>
+        /// True pentru jucătorii AI (singleplayer). ConnectionId-ul lor este sintetic
+        /// (ex: "ai-1", "ai-2") și NU corespunde unui SignalR connection real, deci
+        /// hub-ul nu le trimite YourTurn / TurnChanged / RouteSelectionPhase. Acțiunile
+        /// lor sunt orchestrate server-side (AiPlayerService).
+        /// </summary>
+        public bool IsAi { get; set; } = false;
     }
 
     public class ClaimInfo

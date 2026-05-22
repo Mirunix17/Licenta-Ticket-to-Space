@@ -7,7 +7,7 @@
         <h1 class="mission-title">🚀 Launch your mission!</h1>
         <p class="mission-subtitle">Choose your journey, Commander.</p>
         <div class="mission-buttons">
-            <button class="btn-mission" onclick="startGame('singleplayer')">
+            <button class="btn-mission" onclick="enterSingleplayer()">
                 <span class="btn-mission-icon">🤖</span>
                 <span class="btn-mission-label">Singleplayer</span>
                 <span class="btn-mission-desc">Play against AI pilots</span>
@@ -16,6 +16,42 @@
                 <span class="btn-mission-icon">👥</span>
                 <span class="btn-mission-label">Multiplayer</span>
                 <span class="btn-mission-desc">Play with friends online</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Singleplayer: choose how many AI opponents -->
+<div id="spMenuModal" class="mission-modal-overlay" style="display:none;">
+    <div class="mission-modal-card" style="max-width:520px;">
+        <h1 class="mission-title">🤖 Singleplayer</h1>
+        <p class="mission-subtitle" style="margin-bottom:1rem;">Cu câți adversari AI vrei să joci?</p>
+        <div class="mp-mode-grid">
+            <button type="button" class="btn-mission mp-mode-btn" onclick="spStartWithAi(1)">
+                <span class="btn-mission-icon">1</span>
+                <span class="btn-mission-label">1 AI</span>
+                <span class="btn-mission-desc">Duel 1v1 — rapid</span>
+            </button>
+            <button type="button" class="btn-mission mp-mode-btn" onclick="spStartWithAi(2)">
+                <span class="btn-mission-icon">2</span>
+                <span class="btn-mission-label">2 AI</span>
+                <span class="btn-mission-desc">Echilibrat (recomandat)</span>
+            </button>
+            <button type="button" class="btn-mission mp-mode-btn" onclick="spStartWithAi(3)">
+                <span class="btn-mission-icon">3</span>
+                <span class="btn-mission-label">3 AI</span>
+                <span class="btn-mission-desc">Competiție strânsă</span>
+            </button>
+            <button type="button" class="btn-mission mp-mode-btn" onclick="spStartWithAi(4)">
+                <span class="btn-mission-icon">4</span>
+                <span class="btn-mission-label">4 AI</span>
+                <span class="btn-mission-desc">Toată tabla — provocare maximă</span>
+            </button>
+        </div>
+        <div class="mission-buttons" style="justify-content:center;margin-top:1.25rem;">
+            <button type="button" class="btn-mission" onclick="spBackToMission()">
+                <span class="btn-mission-icon">↩</span>
+                <span class="btn-mission-label">Înapoi</span>
             </button>
         </div>
     </div>
@@ -2037,6 +2073,36 @@
             document.getElementById('missionModal').style.display    = 'flex';
         }
 
+        // ── Singleplayer (vs AI) ───────────────────────────────────────────
+        // Folosește exact aceeași infrastructură SignalR ca MP (același hub,
+        // aceleași evenimente). Diferența e că serverul creează un lobby ascuns
+        // 1 om + N AI și ne dă imediat RouteSelectionPhase.
+        function enterSingleplayer(){
+            if(!isUserAuthenticated){
+                showToast('🔐 Autentifică-te pentru singleplayer (folosește SignalR ca multiplayer).');
+                window.location.href = '/Identity/Account/Login?ReturnUrl=' + encodeURIComponent(window.location.pathname + window.location.search);
+                return;
+            }
+            document.getElementById('missionModal').style.display = 'none';
+            document.getElementById('spMenuModal').style.display  = 'flex';
+        }
+
+        function spBackToMission(){
+            document.getElementById('spMenuModal').style.display   = 'none';
+            document.getElementById('missionModal').style.display    = 'flex';
+        }
+
+        function spStartWithAi(aiCount){
+            if(aiCount < 1 || aiCount > 4){ showToast('Numărul de AI trebuie 1..4.'); return; }
+            document.getElementById('spMenuModal').style.display = 'none';
+            ensureHubConnected().then(function(){
+                return hubConnection.invoke('StartSingleplayerGame', aiCount);
+            }).catch(function(err){
+                handleHubConnectError(err);
+                document.getElementById('spMenuModal').style.display = 'flex';
+            });
+        }
+
         function initHubIfNeeded(){
             if(hubConnection) return;
             hubConnection = new signalR.HubConnectionBuilder()
@@ -2057,6 +2123,7 @@
             hubConnection.on('YourTurn',           onYourTurn);
             hubConnection.on('TurnChanged',        onTurnChanged);
             hubConnection.on('ActionResult',       onActionResult);
+            hubConnection.on('AiAction',           onAiAction);
             hubConnection.on('LastRound',         onLastRound);
             hubConnection.on('GameOver',           onGameOver);
             hubConnection.on('GamePaused', function(d){
@@ -2352,6 +2419,19 @@
             document.getElementById('gameBoard').style.display = 'grid';
             gameStarted = true;
             randomizeBankCards();
+
+            // Singleplayer reconnect-hints: salvăm lobbyId + prev connectionId
+            // DEVREME (chiar din faza de route-selection), ca să putem reconecta
+            // pe refresh chiar dacă utilizatorul n-a ajuns încă la primul tur.
+            if(data && data.isSingleplayer){
+                try{
+                    if(data.lobbyId) sessionStorage.setItem('mpLobbyId', data.lobbyId);
+                    if(hubConnection && hubConnection.connectionId)
+                        sessionStorage.setItem('mpPrevGameConn', hubConnection.connectionId);
+                    sessionStorage.removeItem('mpJoinCode');
+                    sessionStorage.removeItem('mpWasPublic');
+                }catch(e){}
+            }
             // multiplayer: mâna reală vine de pe server prin HandState
             setupEventListeners();
             setActionsEnabled(false); // blocat până la rândul propriu
@@ -2778,6 +2858,27 @@
         // Câte cărți face-up am tras în turul curent (max 2). Folosit pentru a respecta
         // regula: după o carte colorată, a doua nu poate fi joker face-up.
         var myFaceUpDrawsThisTurn = 0;
+
+        // Singleplayer: server-ul emite AiAction când un AI a făcut o mutare (claim
+        // rută / tras orb / tras face-up). Afișăm un toast scurt ca să fie clar ce a
+        // făcut adversarul; restul UI-ului (counts, scor, hartă) se sincronizează
+        // singur prin GameState care urmează imediat.
+        function onAiAction(data){
+            if(!data) return;
+            var name = (data.username || 'AI');
+            switch(data.type){
+                case 'DrawBlind':
+                    showToast('🤖 ' + name + ' a tras 2 cărți din pachet');
+                    break;
+                case 'DrawFaceUp':
+                    showToast('🤖 ' + name + ' a luat o carte ' + (data.card || ''));
+                    break;
+                case 'ClaimRoute':
+                    var n = (data.usedCards && data.usedCards.length) || 0;
+                    showToast('🤖 ' + name + ' a revendicat o rută (' + n + ' segmente)');
+                    break;
+            }
+        }
 
         function onActionResult(data){
             if(data.type === 'DrawCards' && data.cards){
