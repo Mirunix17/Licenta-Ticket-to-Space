@@ -2268,9 +2268,18 @@
             renderReadyButton();
 
             var hostBtn = document.getElementById('hostStartBtn');
+            // Host-ul vede butonul Start DOAR dacă:
+            // - el e VIP-ul,
+            // - sunt minim 2 jucători Ready în total,
+            // - el însuși e Ready (altfel CreateGame îl kick-ează ca non-Ready
+            //   și jocul ar începe fără el).
+            var readyCountTotal = data.players.filter(function(p){ return p.isReady; }).length;
             var canHost = (String(data.vipConnectionId || '').trim() === String(myPlayerId || '').trim())
                 && myPlayerId !== ''
-                && data.players.length >= 2 && (data.timeLeft > 0);
+                && data.players.length >= 2
+                && readyCountTotal >= 2
+                && myIsReady
+                && (data.timeLeft > 0);
             hostBtn.style.display = canHost ? 'inline-flex' : 'none';
 
             var readyCount = data.players.filter(function(p){ return p.isReady; }).length;

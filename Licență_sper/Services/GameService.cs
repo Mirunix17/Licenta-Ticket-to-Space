@@ -254,6 +254,11 @@ namespace Licență_sper.Services
                 if (!_lobbies.TryGetValue(lobbyId, out var lobby)) return null;
                 if (lobby.GameStarted) return null;
                 if (lobby.VipConnectionId != connectionId) return null;
+                // Host-ul TREBUIE să fie Ready ca să poată porni jocul. Altfel,
+                // CreateGame îl kick-ează ca non-Ready și jocul începe fără el
+                // (vezi log: „players=2" deși erau 3 în lobby).
+                var host = lobby.Players.FirstOrDefault(p => p.ConnectionId == connectionId);
+                if (host == null || !host.IsReady) return null;
                 if (lobby.Players.Count(p => p.IsReady) < 2) return null;
                 if (lobby.TimeLeftSeconds <= 0) return null;
                 return lobby;
@@ -585,6 +590,34 @@ namespace Licență_sper.Services
                     routeDeckCount = game.RouteDeck.Count,
                     routeDiscardCount = game.RouteDiscard.Count
                 };
+            }
+        }
+
+        /// <summary>
+        /// Guard atomic pentru AdvanceTurn: returnează true DOAR pentru primul apelant
+        /// care intră, iar restul apelanților concurenți (timer server + TimeoutAction
+        /// client + acțiune-care-încheie-tura) văd flag-ul deja setat și ies imediat.
+        /// Fără asta, fiecare apel ar incrementa <see cref="GameState.CurrentPlayerIndex"/>
+        /// și jocul ar „sări" peste jucători (în 3-player se ajunge înapoi la cel care
+        /// tocmai jucase => „acțiuni infinite").
+        /// </summary>
+        public bool TryStartAdvanceTurn(GameState game)
+        {
+            if (game == null) return false;
+            lock (_lock)
+            {
+                if (game.IsAdvancingTurn) return false;
+                game.IsAdvancingTurn = true;
+                return true;
+            }
+        }
+
+        public void EndAdvanceTurn(GameState game)
+        {
+            if (game == null) return;
+            lock (_lock)
+            {
+                game.IsAdvancingTurn = false;
             }
         }
 
