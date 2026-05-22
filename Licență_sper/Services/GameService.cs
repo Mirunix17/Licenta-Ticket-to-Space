@@ -455,6 +455,38 @@ namespace Licență_sper.Services
                     return;
                 }
 
+                // Mid-game integrity: dacă mai există jucători activi, NU eliminăm fizic
+                // jucătorul (s-ar strica modulo în AdvanceTurn și s-ar pierde stările lui).
+                // Îl marcăm ca ghost — jocul continuă și turele lui sunt sărite. Doar dacă
+                // ar rămâne un singur jucător activ după plecare (sau zero), eliberăm jocul.
+                var p = game.Players.FirstOrDefault(x => x.ConnectionId == connectionId);
+                if (p != null)
+                {
+                    var otherActive = game.Players.Count(x =>
+                        x.ConnectionId != connectionId && !x.IsGhost && !x.IsDisconnected);
+
+                    if (otherActive >= 2)
+                    {
+                        p.IsGhost = true;
+                        p.IsDisconnected = false;
+                        p.DisconnectedAtUtc = null;
+                        p.DisconnectDeadlineUtc = null;
+                        _connToGame.Remove(connectionId);
+
+                        // Dacă jocul era pauzat din cauza acestui jucător, îl de-pauzăm
+                        // pentru ca ceilalți să poată continua.
+                        if (game.IsPaused && game.PausedPlayerConnectionId == connectionId)
+                        {
+                            game.IsPaused = false;
+                            game.PausedPlayerConnectionId = "";
+                            game.PausedPlayerName = "";
+                            game.PauseEndsAtUtc = null;
+                            game.TurnStartUtc = DateTime.UtcNow;
+                        }
+                        return;
+                    }
+                }
+
                 game.Players.RemoveAll(p => p.ConnectionId == connectionId);
                 _connToGame.Remove(connectionId);
                 if (game.Players.Count == 0)
@@ -711,14 +743,14 @@ namespace Licență_sper.Services
 
         // ── Confirmare rute inițiale ───────────────────────────────────────────
 
-        public GameState? ConfirmInitialRoutes(string connectionId, List<string> keptIds)
+        public (GameState? game, bool shouldStartTurnPhase) ConfirmInitialRoutes(string connectionId, List<string> keptIds)
         {
             lock (_lock)
             {
                 var game = GetGameByConnection(connectionId);
-                if (game == null) return null;
-                if (!game.PendingInitialRoutes.TryGetValue(connectionId, out var offered)) return null;
-                if (keptIds == null || keptIds.Count < 1) return null;
+                if (game == null) return (null, false);
+                if (!game.PendingInitialRoutes.TryGetValue(connectionId, out var offered)) return (null, false);
+                if (keptIds == null || keptIds.Count < 1) return (null, false);
 
                 var player = game.Players.First(p => p.ConnectionId == connectionId);
                 foreach (var card in offered)
@@ -729,7 +761,14 @@ namespace Licență_sper.Services
 
                 game.PendingInitialRoutes.Remove(connectionId);
                 game.PlayersConfirmedRoutes.Add(connectionId);
-                return game;
+
+                // Decide INSIDE the lock dacă această confirmare este cea care a încheiat
+                // setul, ca să garantăm că BeginTurnPhase rulează exact o singură dată chiar
+                // dacă mai mulți jucători apasă „Confirm” aproape simultan.
+                var shouldStart = !game.TurnPhaseStarted && game.AllPlayersConfirmedRoutes();
+                if (shouldStart) game.TurnPhaseStarted = true;
+
+                return (game, shouldStart);
             }
         }
 
