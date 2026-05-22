@@ -2626,12 +2626,23 @@
             // Actualizează rutele revendicate
             claimedRoutes = {};
             if(data.claimedRoutes){
+                var rcount = 0, unknownIds = [], lostColors = [];
                 Object.keys(data.claimedRoutes).forEach(function(rid){
                     var info  = data.claimedRoutes[rid];
                     var idx   = ['#3fe0ff','#ff4444','#ffcc00','#44ff88','#cc44ff'].indexOf(info.color);
+                    if(idx < 0) lostColors.push({rid: rid, color: info.color});
                     claimedRoutes[rid] = idx >= 0 ? idx : 0;
+                    rcount++;
+                    // Verifică că ruta există în catalogul client. Dacă nu — nu o vom putea desena.
+                    if(!ROUTES.find(function(r){ return r.id === rid; })) unknownIds.push(rid);
                 });
+                if(rcount > 0) console.log('[GameState] claimedRoutes:', rcount, 'total; sample:', Object.keys(claimedRoutes).slice(0,3), 'unknownIds:', unknownIds.length, unknownIds.slice(0,3), 'unknownColors:', lostColors.length, lostColors.slice(0,3));
             }
+            // CRITIC: forțăm re-render 3D la fiecare GameState (un AI care a claimat
+            // o rută trebuie să apară imediat). Resetăm `lastClaimedSnapshot` pentru
+            // ca `maybeRefreshRockets3D` să nu „sară" pe snapshot identic (deși nu
+            // ar trebui să fie identic, e o plasă de siguranță).
+            lastClaimedSnapshot = '__force__';
 
             // Actualizează cărțile față-sus (5 sloturi fixe; null = back)
             var fu = data.faceUpCards;
@@ -2867,6 +2878,7 @@
         function onAiAction(data){
             if(!data) return;
             var name = (data.username || 'AI');
+            console.log('[AiAction]', data);
             switch(data.type){
                 case 'DrawBlind':
                     showToast('🤖 ' + name + ' a tras 2 cărți din pachet');
@@ -2877,6 +2889,10 @@
                 case 'ClaimRoute':
                     var n = (data.usedCards && data.usedCards.length) || 0;
                     showToast('🤖 ' + name + ' a revendicat o rută (' + n + ' segmente)');
+                    // Diagnostic: dacă ruta nu există în catalog, raportăm imediat în consolă.
+                    if(data.routeId && !ROUTES.find(function(r){ return r.id === data.routeId; })){
+                        console.warn('[AiAction] route id NU există în catalogul client:', data.routeId);
+                    }
                     break;
             }
         }
