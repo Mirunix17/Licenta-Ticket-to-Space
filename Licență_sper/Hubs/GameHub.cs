@@ -284,11 +284,21 @@ namespace Licență_sper.Hubs
             //    și le marcăm confirmate. Asta ÎNAINTE să trimitem
             //    RouteSelectionPhase la om, ca în momentul în care omul confirmă
             //    el să fie ULTIMUL → BeginTurnPhase pornește instant.
-            var humanConn = Context.ConnectionId;
+            // Orice eroare în AiPlayerService aici nu trebuie să blocheze startul —
+            // în pire-caz alegem prima rută oferită ca fallback.
             foreach (var ai in created.game.Players.Where(p => p.IsAi).ToList())
             {
                 var offered = created.game.GetInitialRoutesForPlayer(ai.ConnectionId);
-                var keep = _ai.PickInitialRoutesToKeep(created.game, ai, offered);
+                List<string> keep;
+                try
+                {
+                    keep = _ai.PickInitialRoutesToKeep(created.game, ai, offered);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[SP] PickInitialRoutesToKeep EXCEPTION pentru {ai.Username}: {ex.Message}. Folosesc fallback.");
+                    keep = new List<string>();
+                }
                 if (keep.Count == 0 && offered.Count > 0)
                     keep = new List<string> { offered[0].Id }; // minim 1 — fallback defensiv
                 _game.ConfirmInitialRoutes(ai.ConnectionId, keep);
