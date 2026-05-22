@@ -1906,6 +1906,10 @@
             var bar = document.getElementById('turnTimerBar');
             if(bar) bar.style.display = 'none';
             resetOpponentUI();
+            // La revenirea în meniul multiplayer câmpul de cod trebuie să fie gol;
+            // altfel rămâne codul vechi din jocul anterior și utilizatorul ar putea
+            // încerca să intre din greșeală într-un lobby care nu mai există.
+            try{ var ci = document.getElementById('mpFriendsCodeInput'); if(ci) ci.value = ''; }catch(e){}
         }
 
         function resetOpponentUI(){
@@ -1979,6 +1983,18 @@
         var turnTimerInterval  = null;
         var lastLobbyMeta   = { joinCode: null, isPublic: false, vipConnectionId: '', lobbyId: '', timeLeft: 180 };
         var mpAutoLobbyRestore = false;
+        // Handle pt. setTimeout-ul de auto-confirm al rutelor INIȚIALE.
+        // Trebuie anulat manual când modalul este reutilizat pentru altceva (ex: tragere
+        // de rute din timpul turei) ca să nu închidă din greșeală modalul curent și să
+        // lase serverul cu PendingTurnRoutes nerezolvate (ceea ce ar bloca toate
+        // acțiunile viitoare ale jucătorului — exact simptomul de „tură infinită"
+        // care apărea când erau 3+ jucători și faza de rute dura suficient cât
+        // să intervină timer-ul).
+        var initialRouteAutoConfirmTimeout = null;
+        var initialRouteSelectionActive = false;
+        // True după ce am confirmat (sau auto-confirmat) rutele inițiale; ne ferim de
+        // dublu-click pe „Keep Selected" în faza inițială.
+        var initialRoutesAlreadyConfirmed = false;
 
         function clearMpReconnectHints(){
             try{
@@ -2212,6 +2228,7 @@
             var bar = document.getElementById('turnTimerBar');
             if(bar) bar.style.display = 'none';
             resetOpponentUI();
+            try{ var ci = document.getElementById('mpFriendsCodeInput'); if(ci) ci.value = ''; }catch(e){}
         }
 
         // ── Lobby events ────────────────────────────────────────
@@ -2328,6 +2345,12 @@
             // multiplayer: mâna reală vine de pe server prin HandState
             setupEventListeners();
             setActionsEnabled(false); // blocat până la rândul propriu
+            initialRouteSelectionActive = true;
+            initialRoutesAlreadyConfirmed = false;
+            if(initialRouteAutoConfirmTimeout){
+                clearTimeout(initialRouteAutoConfirmTimeout);
+                initialRouteAutoConfirmTimeout = null;
+            }
             requestAnimationFrame(function(){ requestAnimationFrame(function(){ setupCanvas(); }); });
             window.addEventListener('resize', setupCanvas);
 
@@ -2388,8 +2411,12 @@
             }catch(e){}
             document.getElementById('routeDrawModal').style.display = 'flex';
 
-            // Auto-confirm la expirarea timpului
-            setTimeout(function(){
+            // Auto-confirm la expirarea timpului — păstrăm handle-ul ca să-l putem
+            // anula când fie utilizatorul confirmă manual, fie modalul este reutilizat
+            // pentru altă fază (turn route draw).
+            initialRouteAutoConfirmTimeout = setTimeout(function(){
+                initialRouteAutoConfirmTimeout = null;
+                if(!initialRouteSelectionActive || initialRoutesAlreadyConfirmed) return;
                 if(document.getElementById('routeDrawModal').style.display !== 'none'){
                     var sel = document.querySelectorAll('#routeDrawCardsRow .dest-card.selected');
                     if(sel.length < 1){
@@ -2402,11 +2429,24 @@
         }
 
         function confirmInitialRoutesMP(){
+            // Guard împotriva dublei confirmări (click rapid sau click + auto-confirm).
+            // O a doua confirmare s-ar întoarce pe server cu PendingInitialRoutes deja
+            // eliminat — no-op pe server, dar pe client ar dubla cărțile în mână.
+            if(initialRoutesAlreadyConfirmed) return;
+            if(!initialRouteSelectionActive)  return;
+
             var kept = [];
             document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').forEach(function(d){
                 kept.push(d.dataset.cardId);
             });
             if(kept.length < 1){ showToast('Selectează cel puțin 1 rută!'); return; }
+
+            initialRoutesAlreadyConfirmed = true;
+            initialRouteSelectionActive   = false;
+            if(initialRouteAutoConfirmTimeout){
+                clearTimeout(initialRouteAutoConfirmTimeout);
+                initialRouteAutoConfirmTimeout = null;
+            }
 
             hubConnection.invoke('ConfirmInitialRoutes', kept);
 
@@ -2795,6 +2835,16 @@
         function openMPRouteDrawModal(routes){
             pendingDestCards = routes;
             isInitialDraw    = false;
+            // Modalul de rute este reutilizat pentru tragerile din turul curent —
+            // dezactivăm explicit timerul de auto-confirm al fazei INIȚIALE, ca să nu
+            // închidă din greșeală modalul curent (cu ConfirmInitialRoutes pe server,
+            // care e no-op, dar pe client ar lăsa PendingTurnRoutes nerezolvat și ar
+            // bloca toate acțiunile viitoare).
+            initialRouteSelectionActive = false;
+            if(initialRouteAutoConfirmTimeout){
+                clearTimeout(initialRouteAutoConfirmTimeout);
+                initialRouteAutoConfirmTimeout = null;
+            }
             // În tură, arătăm doar cele 3 rute scurte — fără ruta lungă (care e doar în faza inițială).
             try{
                 var forcedWrap = document.getElementById('forcedLongRouteWrap');

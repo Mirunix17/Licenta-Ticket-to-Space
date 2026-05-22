@@ -503,11 +503,88 @@ namespace Licență_sper.Services
             }
         }
 
+        /// <summary>
+        /// True dacă această conexiune (sau acest UserId) este deja în meciul activ
+        /// din <paramref name="lobbyId"/> ca jucător real (non-ghost). Folosit pentru a
+        /// trata silent re-invocările de Join după un Resume reușit, în loc să răspundem
+        /// cu „Jocul a început deja".
+        /// </summary>
+        public bool IsConnectionAlreadyInActiveGame(string connectionId, string? userId, string lobbyId)
+        {
+            if (string.IsNullOrWhiteSpace(lobbyId)) return false;
+            lock (_lock)
+            {
+                if (!_games.TryGetValue(lobbyId, out var game)) return false;
+                return game.Players.Any(p =>
+                    !p.IsGhost &&
+                    ((p.ConnectionId == connectionId) ||
+                     (!string.IsNullOrWhiteSpace(userId) &&
+                      !string.IsNullOrWhiteSpace(p.UserId) &&
+                      string.Equals(p.UserId, userId, StringComparison.Ordinal))));
+            }
+        }
+
+        /// <summary>Returnează lobbyId-ul pentru un cod (sau null dacă nu există).</summary>
+        public string? LobbyIdForJoinCode(string? joinCodeRaw)
+        {
+            var norm = NormalizeJoinCode(joinCodeRaw);
+            if (norm.Length < 6) return null;
+            lock (_lock)
+            {
+                return _joinCodeToLobbyId.TryGetValue(norm, out var lid) ? lid : null;
+            }
+        }
+
         public GameState? GetGameByLobby(string lobbyId)
         {
             lock (_lock)
             {
                 return _games.TryGetValue(lobbyId, out var g) ? g : null;
+            }
+        }
+
+        /// <summary>
+        /// Construiește un snapshot al stării jocului pentru BroadcastGameState. Acest
+        /// snapshot este FIX (independent de game), deci JSON-serialization-ul nu poate
+        /// întâlni „Collection was modified during enumeration" chiar dacă alt thread
+        /// mutează game.Players / game.ClaimedRoutes între timp.
+        /// </summary>
+        public object? SnapshotGameStateForBroadcast(GameState game)
+        {
+            if (game == null) return null;
+            lock (_lock)
+            {
+                var triggerName = "";
+                if (!string.IsNullOrEmpty(game.LastRoundTriggerPlayerId))
+                {
+                    var trp = game.Players.FirstOrDefault(p => p.ConnectionId == game.LastRoundTriggerPlayerId);
+                    if (trp != null) triggerName = trp.Username;
+                }
+
+                return new
+                {
+                    players = game.Players.Select(p => new
+                    {
+                        id = p.ConnectionId,
+                        username = p.Username,
+                        color = p.Color,
+                        score = p.Score,
+                        pieces = p.Pieces,
+                        cardCount = p.Hand.Count
+                    }).ToList(),
+                    claimedRoutes = game.ClaimedRoutes.ToDictionary(
+                        kv => kv.Key,
+                        kv => new { playerId = kv.Value.PlayerId, color = kv.Value.Color }),
+                    faceUpCards = (string?[])game.FaceUpCards.Clone(),
+                    currentPlayerId = game.CurrentPlayer?.ConnectionId,
+                    lastRound = game.LastRound,
+                    finalLastRoundTurnsRemaining = game.FinalLastRoundTurnsRemaining,
+                    lastRoundTriggerName = triggerName,
+                    drawDeckCount = game.DrawDeck.Count,
+                    cardDiscardCount = game.CardDiscard.Count,
+                    routeDeckCount = game.RouteDeck.Count,
+                    routeDiscardCount = game.RouteDiscard.Count
+                };
             }
         }
 
