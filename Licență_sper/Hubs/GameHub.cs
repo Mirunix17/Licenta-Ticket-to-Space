@@ -83,6 +83,18 @@ namespace Licență_sper.Hubs
                     _ = RunTurnTimeout(resumed, resumed.CurrentPlayer?.ConnectionId, resumed.TurnNonce, resumed.TurnSecondsLeft);
                     return;
                 }
+
+                // No-op silent: dacă un ResumeActiveGame anterior tocmai ne-a băgat în meciul
+                // activ (același user / același connection), nu mai cădem în TrySwitchToLobbyByCode
+                // care ar răspunde cu "Jocul a început deja." Acoperă race-ul din auto-restore
+                // (ResumeActiveGame + JoinLobbyByCode invocate consecutiv din client).
+                var lobbyIdForCode = _game.LobbyIdForJoinCode(joinCode);
+                if (lobbyIdForCode != null &&
+                    _game.IsConnectionAlreadyInActiveGame(Context.ConnectionId, uid, lobbyIdForCode))
+                {
+                    await Groups.AddToGroupAsync(Context.ConnectionId, lobbyIdForCode);
+                    return;
+                }
             }
 
             var (oldGid, broadcastOld, joined, err) =
@@ -126,6 +138,13 @@ namespace Licență_sper.Hubs
                     await SendDestinationsToCaller(resumed, Context.ConnectionId);
                     await SendTurnStateToCaller(resumed);
                     _ = RunTurnTimeout(resumed, resumed.CurrentPlayer?.ConnectionId, resumed.TurnNonce, resumed.TurnSecondsLeft);
+                    return;
+                }
+
+                // No-op silent: vezi nota din JoinLobbyByCode — același race auto-restore.
+                if (_game.IsConnectionAlreadyInActiveGame(Context.ConnectionId, uid, lobbyId!.Trim()))
+                {
+                    await Groups.AddToGroupAsync(Context.ConnectionId, lobbyId.Trim());
                     return;
                 }
             }
@@ -390,38 +409,16 @@ namespace Licență_sper.Hubs
 
         private async Task BroadcastGameState(GameState game)
         {
-            var triggerName = "";
-            if (!string.IsNullOrEmpty(game.LastRoundTriggerPlayerId))
-            {
-                var trp = game.Players.FirstOrDefault(p => p.ConnectionId == game.LastRoundTriggerPlayerId);
-                if (trp != null) triggerName = trp.Username;
-            }
-
-            await _hubContext.Clients.Group(game.LobbyId).SendAsync("GameState", new
-            {
-                players = game.Players.Select(p => new
-                {
-                    id = p.ConnectionId,
-                    username = p.Username,
-                    color = p.Color,
-                    score = p.Score,
-                    pieces = p.Pieces,
-                    cardCount = p.Hand.Count
-                }),
-                claimedRoutes = game.ClaimedRoutes.ToDictionary(
-                    kv => kv.Key,
-                    kv => new { playerId = kv.Value.PlayerId, color = kv.Value.Color }),
-                faceUpCards = game.FaceUpCards,
-                currentPlayerId = game.CurrentPlayer?.ConnectionId,
-                lastRound = game.LastRound,
-                finalLastRoundTurnsRemaining = game.FinalLastRoundTurnsRemaining,
-                lastRoundTriggerName = triggerName,
-                // Counturi pentru badge-urile celor 4 pile vizibile pe ecran.
-                drawDeckCount = game.DrawDeck.Count,
-                cardDiscardCount = game.CardDiscard.Count,
-                routeDeckCount = game.RouteDeck.Count,
-                routeDiscardCount = game.RouteDiscard.Count
-            });
+            // Snapshot-ul se face cu lock-ul service-ului ținut, ca SerDes JSON din
+            // SendAsync să NU itereze peste colecții care pot fi mutate concurent
+            // (claim simultan, exit-as-ghost, resume etc.). Cu 2 jucători șansa de
+            // coliziune e mică; cu 3+ jucători crește vizibil — și o singură
+            // excepție „Collection was modified" rupe broadcast-ul (clienții nu mai
+            // primesc GameState, deci nu se mai actualizează currentPlayerId →
+            // jocul pare blocat / „tură infinită").
+            var snap = _game.SnapshotGameStateForBroadcast(game);
+            if (snap == null) return;
+            await _hubContext.Clients.Group(game.LobbyId).SendAsync("GameState", snap);
         }
 
         private async Task SendHandStateToCaller(GameState game, string connectionId)
@@ -589,8 +586,11 @@ namespace Licență_sper.Hubs
 
             game.TurnNonce++;
             game.TurnStartUtc = DateTime.UtcNow;
-            if (game.TurnSecondsLeft <= 0 || game.TurnSecondsLeft > TurnDurationSeconds)
-                game.TurnSecondsLeft = TurnDurationSeconds;
+            // O tură nouă pleacă MEREU de la TurnDurationSeconds — altfel,
+            // dacă turul precedent fusese tăiat de o pauză (SuspendOnDisconnect
+            // scade TurnSecondsLeft), valoarea redusă s-ar transfera la jucătorul
+            // următor și ar primi mai puțin timp decât trebuie.
+            game.TurnSecondsLeft = TurnDurationSeconds;
 
             var tr = !string.IsNullOrEmpty(game.LastRoundTriggerPlayerId) &&
                 string.Equals(current.ConnectionId, game.LastRoundTriggerPlayerId, StringComparison.Ordinal);
