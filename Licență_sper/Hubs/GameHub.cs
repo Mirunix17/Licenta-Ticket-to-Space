@@ -193,7 +193,7 @@ namespace Licență_sper.Hubs
             if (lobby == null)
             {
                 await Clients.Caller.SendAsync("Error",
-                    "Doar primul intrat (VIP) poate da start, cu minim 2 jucători gata (Ready), în timpul lobby-ului.");
+                    "Doar host-ul (VIP) poate da Start, și DOAR dacă el însuși a apăsat Ready, cu minim 2 jucători Ready în total.");
                 return;
             }
 
@@ -244,8 +244,15 @@ namespace Licență_sper.Hubs
 
         public async Task DrawFaceUpCard(int slotIndex)
         {
+            Console.WriteLine($"[MP] DrawFaceUpCard from conn={Context.ConnectionId} slot={slotIndex}");
             var result = _game.DrawFaceUpCard(Context.ConnectionId, slotIndex);
-            if (result == null) { await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return; }
+            if (result == null)
+            {
+                Console.WriteLine($"[MP] DrawFaceUpCard REJECTED for conn={Context.ConnectionId} (not your turn / committed / pending route choice / >=2 draws / invalid slot)");
+                await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return;
+            }
+
+            Console.WriteLine($"[MP] DrawFaceUpCard OK conn={Context.ConnectionId} card={string.Join(",", result.DrawnCards)} turnEnded={result.TurnEnded} currentIdx={result.Game.CurrentPlayerIndex}");
 
             await Clients.Caller.SendAsync("ActionResult",
                 new { type = "DrawCards", cards = result.DrawnCards });
@@ -293,8 +300,11 @@ namespace Licență_sper.Hubs
 
         public async Task DrawRouteCards()
         {
+            Console.WriteLine($"[MP] DrawRouteCards from conn={Context.ConnectionId}");
             var result = _game.DrawRouteCards(Context.ConnectionId);
-            if (result == null) { await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return; }
+            if (result == null) { Console.WriteLine($"[MP] DrawRouteCards REJECTED for conn={Context.ConnectionId}"); await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return; }
+
+            Console.WriteLine($"[MP] DrawRouteCards OK conn={Context.ConnectionId} routes={result.Routes.Count}");
 
             await Clients.Caller.SendAsync("ActionResult", new
             {
@@ -308,13 +318,14 @@ namespace Licență_sper.Hubs
 
         public async Task ConfirmRoutes(List<string> keptRouteIds)
         {
+            Console.WriteLine($"[MP] ConfirmRoutes from conn={Context.ConnectionId} kept={(keptRouteIds == null ? 0 : keptRouteIds.Count)}");
             if (keptRouteIds == null || keptRouteIds.Count < 1)
             {
                 await Clients.Caller.SendAsync("Error", "Trebuie să păstrezi minim 1 rută.");
                 return;
             }
             var game = _game.ConfirmRoutes(Context.ConnectionId, keptRouteIds);
-            if (game == null) return;
+            if (game == null) { Console.WriteLine($"[MP] ConfirmRoutes REJECTED for conn={Context.ConnectionId} (no pending routes / not in game)"); return; }
             await SendDestinationsToCaller(game, Context.ConnectionId);
             await AdvanceTurn(game);
         }
@@ -507,6 +518,29 @@ namespace Licență_sper.Hubs
         }
 
         private async Task AdvanceTurn(GameState game)
+        {
+            // Guard atomic împotriva apelurilor concurente. Scenariul real care a stricat
+            // jocul cu 3 jucători: client-ul P1 cheamă TimeoutAction la t=120s, FIX în
+            // același timp RunTurnTimeout server fire-ează AdvanceTurn, plus dacă P1
+            // tocmai a apăsat o acțiune care încheie tura, hub-ul cheamă AdvanceTurn a
+            // 3-a oară. Fără guard, fiecare apel face CurrentPlayerIndex++ și se sare
+            // peste P2/P3 (cu 3 jucători, 3 incrementări readuc la P1, etc.).
+            if (!_game.TryStartAdvanceTurn(game))
+            {
+                Console.WriteLine($"[MP] AdvanceTurn SKIPPED (concurrent advance in progress) lobby={game.LobbyId} idx={game.CurrentPlayerIndex}");
+                return;
+            }
+            try
+            {
+                await AdvanceTurnCore(game);
+            }
+            finally
+            {
+                _game.EndAdvanceTurn(game);
+            }
+        }
+
+        private async Task AdvanceTurnCore(GameState game)
         {
             Console.WriteLine($"[MP] AdvanceTurn called. idx_before={game.CurrentPlayerIndex} players={game.Players.Count} ghost={string.Join(",", game.Players.Select(p => p.IsGhost ? "G" : (p.IsDisconnected ? "D" : "A")))} lastRound={game.LastRound}/{game.FinalLastRoundTurnsRemaining}");
 

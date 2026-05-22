@@ -64,6 +64,15 @@ namespace Licență_sper.Models
         public DateTime TurnStartUtc { get; set; } = DateTime.UtcNow;
         public int TurnSecondsLeft { get; set; } = 120;
 
+        /// <summary>
+        /// Guard atomic împotriva concurrent-AdvanceTurn (timer client TimeoutAction +
+        /// RunTurnTimeout server + acțiune player care încheie turul = până la 3 apeluri
+        /// simultane). Fără ăsta, fiecare cheamă <see cref="AdvanceTurn"/> și sare cu 1
+        /// poziție în <see cref="CurrentPlayerIndex"/> => în 3-player se ajunge înapoi
+        /// la același jucător, iar el „face acțiuni infinite".
+        /// </summary>
+        public bool IsAdvancingTurn { get; set; } = false;
+
         public GamePlayer? CurrentPlayer =>
             Players.Count > 0 ? Players[CurrentPlayerIndex % Players.Count] : null;
 
