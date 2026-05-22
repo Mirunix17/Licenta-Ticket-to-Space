@@ -2270,14 +2270,15 @@
             var hostBtn = document.getElementById('hostStartBtn');
             // Host-ul vede butonul Start DOAR dacă:
             // - el e VIP-ul,
-            // - sunt minim 2 jucători Ready în total,
-            // - el însuși e Ready (altfel CreateGame îl kick-ează ca non-Ready
-            //   și jocul ar începe fără el).
+            // - sunt minim 2 jucători în lobby,
+            // - TOȚI jucătorii din lobby sunt Ready (inclusiv host-ul) — altfel,
+            //   în varianta veche, oricine nu era Ready era kick-at tăcut la Start.
             var readyCountTotal = data.players.filter(function(p){ return p.isReady; }).length;
+            var allReady = data.players.length > 0 && readyCountTotal === data.players.length;
             var canHost = (String(data.vipConnectionId || '').trim() === String(myPlayerId || '').trim())
                 && myPlayerId !== ''
                 && data.players.length >= 2
-                && readyCountTotal >= 2
+                && allReady
                 && myIsReady
                 && (data.timeLeft > 0);
             hostBtn.style.display = canHost ? 'inline-flex' : 'none';

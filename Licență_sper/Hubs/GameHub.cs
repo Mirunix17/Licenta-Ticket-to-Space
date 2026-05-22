@@ -193,12 +193,12 @@ namespace Licență_sper.Hubs
             if (lobby == null)
             {
                 await Clients.Caller.SendAsync("Error",
-                    "Doar host-ul (VIP) poate da Start, și DOAR dacă el însuși a apăsat Ready, cu minim 2 jucători Ready în total.");
+                    "Doar host-ul (VIP) poate da Start, și DOAR dacă TOȚI jucătorii din lobby (minim 2) sunt Ready.");
                 return;
             }
 
             if (!await StartGame(lobby))
-                await Clients.Caller.SendAsync("Error", "Sunt necesari minim 2 jucători cu Ready.");
+                await Clients.Caller.SendAsync("Error", "Toți jucătorii din lobby trebuie să fie Ready.");
         }
 
         public async Task SetReady(bool isReady)
