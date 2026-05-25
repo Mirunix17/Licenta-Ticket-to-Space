@@ -303,7 +303,12 @@
             <div class="zone-left-routes-block">
                 <div class="side-divider"></div>
                 <div class="side-dest-label">🗺️ Routes</div>
-                <div class="side-dest-grid" id="myDestinationCards"></div>
+                <div class="side-dest-carousel" id="myDestinationCarousel">
+                    <button type="button" class="dest-carousel-arrow dest-carousel-prev" id="destCarouselPrev" onclick="destCarouselPrev()" aria-label="Anterior">‹</button>
+                    <div class="dest-carousel-viewport" id="myDestinationCards"></div>
+                    <button type="button" class="dest-carousel-arrow dest-carousel-next" id="destCarouselNext" onclick="destCarouselNext()" aria-label="Următor">›</button>
+                </div>
+                <div class="dest-carousel-dots" id="destCarouselDots"></div>
             </div>
         </div>
 
@@ -1008,12 +1013,78 @@
         text-align: center;
     }
 
-    .side-dest-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 3px;
+    /* ── Carusel destinații (un singur card vizibil + săgeți + dots) ── */
+    .side-dest-carousel {
+        position: relative;
         width: 100%;
+        display: flex;
+        align-items: stretch;
+        gap: 4px;
     }
+
+    .dest-carousel-viewport {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+    }
+
+    .dest-carousel-arrow {
+        flex: 0 0 auto;
+        align-self: center;
+        width: 22px;
+        height: 56px;
+        padding: 0;
+        border: 1px solid rgba(63,224,255,0.2);
+        background: rgba(5,7,30,0.7);
+        color: rgba(63,224,255,0.85);
+        font-family: 'Orbitron',sans-serif;
+        font-size: 1.1rem;
+        line-height: 1;
+        cursor: pointer;
+        border-radius: 6px;
+        transition: background 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s;
+    }
+
+        .dest-carousel-arrow:hover:not(:disabled) {
+            background: rgba(63,224,255,0.12);
+            border-color: rgba(63,224,255,0.5);
+            color: #fff;
+        }
+
+        .dest-carousel-arrow:disabled {
+            opacity: 0.25;
+            cursor: default;
+        }
+
+    .dest-carousel-dots {
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        margin-top: 4px;
+        flex-wrap: wrap;
+    }
+
+    .dest-carousel-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.18);
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        transition: background 0.15s, transform 0.15s;
+    }
+
+        .dest-carousel-dot:hover {
+            background: rgba(63,224,255,0.55);
+        }
+
+        .dest-carousel-dot.active {
+            background: #3fe0ff;
+            transform: scale(1.25);
+        }
 
     .my-dest-card-mini {
         margin: 0;
@@ -1028,10 +1099,11 @@
         display: flex;
         flex-direction: column;
         align-items: stretch;
+        width: 100%;
     }
 
         .my-dest-card-mini:hover {
-            opacity: 0.9;
+            opacity: 0.95;
             filter: brightness(1.08);
         }
 
@@ -1039,7 +1111,7 @@
         .my-dest-card-mini img.route-thumb-plain {
             width: 100%;
             height: auto;
-            max-height: 48px;
+            max-height: 120px;
             object-fit: contain;
             object-position: center;
             background: transparent;
@@ -1052,19 +1124,33 @@
         }
 
     .my-dest-card-mini-label {
-        font-size: 0.4rem;
-        color: rgba(255,255,255,0.78);
-        padding: 2px 1px 0;
+        font-size: 0.82rem;
+        color: #e8f4ff;
+        padding: 6px 4px 8px;
         text-align: center;
         line-height: 1.25;
-        background: rgba(0,0,0,0.5);
-        border-radius: 0 0 3px 3px;
+        background: rgba(0,0,0,0.55);
+        border-radius: 0 0 6px 6px;
+        font-family: 'Orbitron',sans-serif;
+        letter-spacing: 0.3px;
     }
 
         .my-dest-card-mini-label .dest-pts {
             color: #ffd700;
             font-family: 'Orbitron',sans-serif;
+            font-size: 0.7rem;
+            display: inline-block;
+            margin-top: 4px;
         }
+
+    .dest-carousel-empty {
+        color: rgba(255,255,255,0.32);
+        font-family: 'Orbitron',sans-serif;
+        font-size: 0.6rem;
+        text-align: center;
+        padding: 18px 6px;
+        width: 100%;
+    }
 
     /* ── MAP ── */
     .zone-map {
@@ -1882,7 +1968,81 @@
         function toggleDestCard(div){div.classList.toggle('selected');var mk=routeDrawMinKeep;document.getElementById('routeDrawOkBtn').disabled=document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').length<mk;}
         function confirmRouteDraw(){var kept=[];document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').forEach(function(d){kept.push(d.dataset.cardId);});pendingDestCards.forEach(function(c){if(kept.indexOf(c.id)>=0)myDestinationHand.push(c);else destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];renderMyDestinationHand();showToast('🗺️ '+kept.length+' route'+(kept.length>1?'s':'')+' added!');}
         function cancelRouteDraw(){pendingDestCards.forEach(function(c){destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];}
-        function renderMyDestinationHand(){var g=document.getElementById('myDestinationCards');if(!g)return;g.innerHTML='';myDestinationHand.forEach(function(c){var div=document.createElement('div');div.className='my-dest-card-mini';div.title=c.from+' → '+c.to+' ('+c.points+' pts) — click pentru mărire';div.onclick=function(){openRouteInspect(c);};div.innerHTML='<img class="route-card-img route-thumb-plain" src="'+routeImgSrc(c)+'" alt=""/>'+'<div class="my-dest-card-mini-label">'+c.from+' → '+c.to+'<br/><span class="dest-pts">'+c.points+'pt '+(c.type==='long'?'🌟':'⭐')+'</span></div>';g.appendChild(div);});}
+        // Index-ul rutei curent vizibile în caruselul "Routes". Persistă între re-render-uri
+        // dacă numărul de rute nu s-a schimbat; altfel se clamp-uiește la limită.
+        var destCarouselIndex = 0;
+
+        function destCarouselPrev(){
+            if(destCarouselIndex > 0){
+                destCarouselIndex--;
+                renderMyDestinationHand();
+            }
+        }
+        function destCarouselNext(){
+            if(destCarouselIndex < myDestinationHand.length - 1){
+                destCarouselIndex++;
+                renderMyDestinationHand();
+            }
+        }
+        function destCarouselGoTo(i){
+            if(i < 0 || i >= myDestinationHand.length) return;
+            destCarouselIndex = i;
+            renderMyDestinationHand();
+        }
+
+        function renderMyDestinationHand(){
+            var viewport = document.getElementById('myDestinationCards');
+            var dotsHost = document.getElementById('destCarouselDots');
+            var prevBtn  = document.getElementById('destCarouselPrev');
+            var nextBtn  = document.getElementById('destCarouselNext');
+            if(!viewport) return;
+
+            var total = myDestinationHand.length;
+            if(destCarouselIndex >= total) destCarouselIndex = Math.max(0, total - 1);
+            if(destCarouselIndex < 0) destCarouselIndex = 0;
+
+            viewport.innerHTML = '';
+            if(total === 0){
+                var empty = document.createElement('div');
+                empty.className = 'dest-carousel-empty';
+                empty.textContent = '— nicio destinație —';
+                viewport.appendChild(empty);
+                if(prevBtn) prevBtn.disabled = true;
+                if(nextBtn) nextBtn.disabled = true;
+                if(dotsHost) dotsHost.innerHTML = '';
+                return;
+            }
+
+            var c = myDestinationHand[destCarouselIndex];
+            var div = document.createElement('div');
+            div.className = 'my-dest-card-mini';
+            div.title = c.from + ' → ' + c.to + ' (' + c.points + ' pts) — click pentru mărire';
+            div.onclick = function(){ openRouteInspect(c); };
+            div.innerHTML =
+                '<img class="route-card-img route-thumb-plain" src="' + routeImgSrc(c) + '" alt=""/>' +
+                '<div class="my-dest-card-mini-label">' +
+                    escHtml(c.from) + ' → ' + escHtml(c.to) +
+                    '<br/><span class="dest-pts">' + c.points + ' pts ' + (c.type === 'long' ? '🌟' : '⭐') + '</span>' +
+                '</div>';
+            viewport.appendChild(div);
+
+            if(prevBtn) prevBtn.disabled = (destCarouselIndex === 0);
+            if(nextBtn) nextBtn.disabled = (destCarouselIndex >= total - 1);
+
+            if(dotsHost){
+                dotsHost.innerHTML = '';
+                if(total > 1){
+                    for(var i = 0; i < total; i++){
+                        var dot = document.createElement('button');
+                        dot.type = 'button';
+                        dot.className = 'dest-carousel-dot' + (i === destCarouselIndex ? ' active' : '');
+                        dot.setAttribute('aria-label', 'Destinație ' + (i + 1));
+                        (function(idx){ dot.onclick = function(){ destCarouselGoTo(idx); }; })(i);
+                        dotsHost.appendChild(dot);
+                    }
+                }
+            }
+        }
 
         // ── SCORING ──────────────────────────────────────────
         var SCORE_MAP = {1:1, 2:2, 3:4, 4:7, 5:10, 6:15, 7:18, 8:21};
@@ -1974,6 +2134,10 @@
         var selectedColor=null;
         // Planul ales pentru claim: { color, useColor, useJoker }
         var selectedClaimPlan=null;
+        // True când panoul a afișat lista de variante și utilizatorul a ales explicit
+        // ce cărți folosește (rute gri cu >1 opțiune). În acest caz NU mai cerem
+        // confirmare separată pentru joker — deja a ales conștient.
+        var claimChoicesShown=false;
         var jokerCallback=null;
 
         var mapImage = new Image();
@@ -3412,12 +3576,15 @@
             var color    = selectedClaimPlan.color;
             var useColor = selectedClaimPlan.useColor;
             var useJoker = selectedClaimPlan.useJoker;
+            // Dacă a ales explicit din lista de variante, sărim peste dialogul de joker
+            // (alegerea e deja conștientă, nu mai are sens să confirme încă o dată).
+            var skipJokerDialog = claimChoicesShown;
             selectedColor = color;
 
             if(myPieces < n){ showToast('Not enough pieces! (' + myPieces + ' left)'); cancelClaim(); return; }
 
             if(isMultiplayer){
-                if(useJoker > 0){
+                if(useJoker > 0 && !skipJokerDialog){
                     document.getElementById('jokerMsg').textContent =
                         'Ai nevoie de ' + useJoker + ' Joker(s) în plus față de ' + useColor + ' × ' + color + '. Folosești?';
                     document.getElementById('jokerDialog').style.display = 'flex';
@@ -3433,11 +3600,11 @@
                     };
                 } else {
                     cancelClaim();
-                    hubConnection.invoke('ClaimRoute', route.id, color, useColor, 0);
+                    hubConnection.invoke('ClaimRoute', route.id, color, useColor, useJoker);
                 }
             } else {
                 // singleplayer original
-                if(useJoker > 0){
+                if(useJoker > 0 && !skipJokerDialog){
                     document.getElementById('jokerMsg').textContent =
                         'You need ' + useJoker + ' Joker(s) in addition to ' + useColor + ' ' + color + ' card(s). Use them?';
                     document.getElementById('jokerDialog').style.display = 'flex';
@@ -3448,7 +3615,7 @@
                     };
                 } else {
                     cancelClaim();
-                    doDiscard(color, useColor, 0, route);
+                    doDiscard(color, useColor, useJoker, route);
                 }
             }
         }
@@ -4487,7 +4654,10 @@
             return plan.useColor + ' × ' + c + ' + ' + plan.useJoker + ' joker';
         }
 
-        /** Toate variantele valide de cărți pentru această rută (o culoare + jokeri). */
+        /** Toate variantele valide de cărți pentru această rută.
+         *  Pentru fiecare culoare candidat (toate non-joker la rute gri, doar culoarea rutei la rute colorate)
+         *  enumerăm TOATE split-urile valide (useColor + useJoker = n), nu doar pe cel cu min jokeri.
+         *  Așa jucătorul poate să-și salveze cărțile colorate folosind mai mulți jokeri, dacă vrea. */
         function buildClaimOptions(route){
             var n = route.segments.length;
             var jokers = counts['joker'] || 0;
@@ -4498,11 +4668,15 @@
             colors.forEach(function(color){
                 var have = counts[color] || 0;
                 if(have + jokers < n) return;
-                var useColor = Math.min(have, n);
-                var useJoker = n - useColor;
-                opts.push({ color: color, useColor: useColor, useJoker: useJoker });
+                // Toate split-urile (uc, uj) cu uc+uj=n, uc<=have, uj<=jokers.
+                var maxUc = Math.min(have, n);
+                var minUc = Math.max(0, n - jokers);
+                for(var uc = maxUc; uc >= minUc; uc--){
+                    opts.push({ color: color, useColor: uc, useJoker: n - uc });
+                }
             });
             opts.sort(function(a, b){
+                // Mai puțini jokeri = mai sus în listă (varianta cea mai „ieftină").
                 if(a.useJoker !== b.useJoker) return a.useJoker - b.useJoker;
                 if(b.useColor !== a.useColor) return b.useColor - a.useColor;
                 return a.color.localeCompare(b.color);
@@ -4581,6 +4755,7 @@
             cardsDiv.innerHTML = '';
             selectedClaimPlan = null;
             selectedColor = null;
+            claimChoicesShown = false;
 
             var options = buildClaimOptions(route);
 
@@ -4596,8 +4771,12 @@
                 return;
             }
 
-            if(isGray && options.length > 1){
-                infoEl.textContent = 'Rută gri · ' + n + ' segmente · alege cu ce cărți vrei să plasezi:';
+            if(options.length > 1){
+                claimChoicesShown = true;
+                var routeLbl = isGray
+                    ? ('Rută gri · ' + n + ' segmente')
+                    : ('Rută ' + (CLAIM_COLOR_LABELS[route.color] || route.color) + ' · ' + n + ' segmente');
+                infoEl.textContent = routeLbl + ' · alege cu ce cărți vrei să plasezi:';
                 infoEl.className = 'confirm-info';
                 optionsDiv.style.display = 'flex';
                 var optionButtons = [];
@@ -4646,6 +4825,7 @@
             selectedRoute = null;
             selectedColor = null;
             selectedClaimPlan = null;
+            claimChoicesShown = false;
             jokerCallback = null;
             document.getElementById('confirmPanel').style.display = 'none';
             document.getElementById('jokerDialog').style.display = 'none';
