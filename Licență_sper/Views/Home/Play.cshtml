@@ -606,11 +606,25 @@
         border-left: 1px solid rgba(255,255,255,0.08);
     }
 
-    .route-back-img {
-        height: 36px;
-        width: auto;
-        border-radius: 3px;
+    /* Wrapper + rotație 90° pentru cărțile de destinație ale oponenților.
+       Layout box-ul rămâne portret (28×40), imaginea (landscape natural) e centrată
+       și rotită vizual ca să arate ca un card vertical, la fel cu backcard-ul. */
+    .route-back-slot {
+        display: inline-block;
+        width: 28px;
+        height: 40px;
+        position: relative;
         flex-shrink: 0;
+    }
+
+    .route-back-img {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        height: 28px;
+        width: auto;
+        transform: translate(-50%, -50%) rotate(90deg);
+        border-radius: 3px;
         box-shadow: 0 1px 4px rgba(0,0,0,0.5);
     }
 
@@ -3249,11 +3263,14 @@
                     var rvis = Math.min(maxRVis, rn);
                     rrow.innerHTML = '';
                     for(var rc = 0; rc < rvis; rc++){
+                        var rslot = document.createElement('span');
+                        rslot.className = 'route-back-slot';
                         var rimg = document.createElement('img');
                         rimg.className = 'route-back-img';
                         rimg.src = '/images/cards/backroute.png';
                         rimg.alt = 'route';
-                        rrow.appendChild(rimg);
+                        rslot.appendChild(rimg);
+                        rrow.appendChild(rslot);
                     }
                     if(rn > maxRVis){
                         var rmore = document.createElement('span');
