@@ -176,10 +176,11 @@
     <div class="confirm-inner">
         <div class="confirm-title" id="confirmTitle"></div>
         <div class="confirm-info" id="confirmInfo"></div>
+        <div class="confirm-options" id="confirmOptions"></div>
         <div class="confirm-cards" id="confirmCards"></div>
         <div class="confirm-btns">
-            <button class="tb-btn btn-green" id="claimBtn" onclick="claimRoute()">✓ Claim Route</button>
-            <button class="tb-btn btn-red" onclick="cancelClaim()">✕ Cancel</button>
+            <button class="tb-btn btn-green" id="claimBtn" onclick="claimRoute()">✓ Revendică ruta</button>
+            <button class="tb-btn btn-red" onclick="cancelClaim()">✕ Anulează</button>
         </div>
     </div>
 </div>
@@ -1085,73 +1086,140 @@
     /* ── CONFIRM / JOKER ── */
     .confirm-panel {
         position: fixed;
-        bottom: 80px;
+        bottom: 72px;
         left: 50%;
         transform: translateX(-50%);
         z-index: 300;
-        min-width: 300px;
+        min-width: min(520px, 94vw);
+        max-width: 640px;
     }
 
     .confirm-inner {
-        background: rgba(5,7,30,0.97);
-        border: 1px solid rgba(63,224,255,0.3);
-        border-radius: 14px;
-        padding: 16px 22px;
-        box-shadow: 0 0 40px rgba(63,224,255,0.12);
+        background: rgba(5,7,30,0.98);
+        border: 1px solid rgba(63,224,255,0.35);
+        border-radius: 18px;
+        padding: 22px 28px 20px;
+        box-shadow: 0 0 50px rgba(63,224,255,0.18);
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        align-items: center;
+        gap: 14px;
+        align-items: stretch;
+        width: 100%;
     }
 
     .confirm-title {
         font-family: 'Orbitron',sans-serif;
         color: #3fe0ff;
-        font-size: 0.9rem;
+        font-size: 1.15rem;
+        letter-spacing: 0.5px;
+        text-align: center;
     }
 
     .confirm-info {
-        font-size: 0.72rem;
-        color: rgba(255,255,255,0.55);
+        font-size: 0.82rem;
+        color: rgba(255,255,255,0.6);
+        text-align: center;
+        line-height: 1.4;
     }
 
         .confirm-info.bad {
             color: #f88;
         }
 
-    .confirm-cards {
+    .confirm-options {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: 100%;
+        max-height: 280px;
+        overflow-y: auto;
+        padding: 2px 0;
+    }
+
+    .confirm-option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        width: 100%;
+        padding: 12px 16px;
+        border-radius: 12px;
+        border: 1px solid rgba(255,255,255,0.12);
+        background: rgba(255,255,255,0.04);
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+        text-align: left;
+    }
+
+        .confirm-option:hover {
+            border-color: rgba(63,224,255,0.45);
+            background: rgba(63,224,255,0.06);
+        }
+
+        .confirm-option.selected {
+            border-color: rgba(63,224,255,0.75);
+            background: rgba(63,224,255,0.1);
+            box-shadow: 0 0 16px rgba(63,224,255,0.2);
+        }
+
+    .confirm-option-label {
+        font-family: 'Orbitron',sans-serif;
+        font-size: 0.78rem;
+        color: #e8f4ff;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .confirm-option-cards {
         display: flex;
         gap: 5px;
+        flex-shrink: 0;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    .confirm-cards {
+        display: flex;
+        gap: 6px;
         flex-wrap: wrap;
         justify-content: center;
-        min-height: 32px;
+        min-height: 48px;
+        padding: 4px 0;
     }
 
     .confirm-card-mini {
-        width: 22px;
-        height: 32px;
-        border-radius: 3px;
+        width: 34px;
+        height: 48px;
+        border-radius: 5px;
         object-fit: cover;
-        border: 1px solid rgba(255,255,255,0.2);
+        border: 1px solid rgba(255,255,255,0.25);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.35);
     }
 
     .confirm-card-gray {
-        width: 22px;
-        height: 32px;
-        border-radius: 3px;
+        width: 34px;
+        height: 48px;
+        border-radius: 5px;
         background: rgba(140,140,140,0.25);
         border: 1px dashed rgba(200,200,200,0.3);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 11px;
+        font-size: 14px;
         color: rgba(255,255,255,0.4);
     }
 
     .confirm-btns {
         display: flex;
-        gap: 10px;
+        gap: 12px;
+        justify-content: center;
+        margin-top: 4px;
     }
+
+        .confirm-btns .tb-btn {
+            padding: 10px 20px;
+            font-size: 0.8rem;
+        }
 
     .tb-btn {
         padding: 6px 14px;
@@ -1904,6 +1972,8 @@
         var claimedRoutes={};
         var selectedRoute=null;
         var selectedColor=null;
+        // Planul ales pentru claim: { color, useColor, useJoker }
+        var selectedClaimPlan=null;
         var jokerCallback=null;
 
         var mapImage = new Image();
@@ -1968,6 +2038,7 @@
             document.getElementById('mpMenuModal').style.display='none';
             cancelClaim();
             isMultiplayer = false;
+            isServerGame = false;
             myIsReady = false;
             isMyTurn = false;
             // Curățăm highlight-ul de "rândul curent" — la game over / exit nu mai are sens.
@@ -2048,6 +2119,8 @@
 
         var hubConnection   = null;
         var isMultiplayer   = false;
+        // Joc cu stare pe server (multiplayer SAU singleplayer vs AI) — același hub SignalR.
+        var isServerGame    = false;
         var myPlayerId      = '';
         var myPlayerColor   = '#3fe0ff';
         var myIsReady       = false;
@@ -2454,10 +2527,13 @@
         }
 
         function onRouteSelectionPhase(data){
-            // Pornește board-ul
+            // Pornește board-ul (multiplayer + singleplayer vs AI)
+            isServerGame = true;
             document.getElementById('gameBoard').style.display = 'grid';
             gameStarted = true;
             randomizeBankCards();
+            if(hubConnection && hubConnection.connectionId)
+                myPlayerId = hubConnection.connectionId;
 
             // Singleplayer reconnect-hints: salvăm lobbyId + prev connectionId
             // DEVREME (chiar din faza de route-selection), ca să putem reconecta
@@ -2592,7 +2668,7 @@
 
         function onHandState(d){
             if(!d || !d.hand) return;
-            // sync complet cu mâna reală de pe server (multiplayer)
+            // sync complet cu mâna reală de pe server (multiplayer + singleplayer)
             allCards.forEach(function(c){ counts[c] = 0; });
             d.hand.forEach(function(c){
                 counts[c] = (counts[c] || 0) + 1;
@@ -2692,8 +2768,8 @@
                 if(bc) bc.querySelector('img').src = '/images/cards/' + c + '.png';
             }
 
-            // Sincronizează isMyTurn cu sursa de adevăr (server) — evită „nu e rândul tău” după rețea/desync
-            if(isMultiplayer && myPlayerId && data && data.currentPlayerId != null){
+            // Sincronizează isMyTurn cu sursa de adevăr (server) — MP și singleplayer vs AI
+            if(isServerGame && myPlayerId && data && data.currentPlayerId != null){
                 var pOv = null;
                 try{ pOv = document.getElementById('pauseOverlay'); }catch(e0){}
                 var paused = pOv && pOv.style.display === 'flex';
@@ -3323,64 +3399,68 @@
         // ── Overrides pentru multiplayer ─────────────────────────
 
         function onRouteClick(route){
-            if(isMultiplayer){
-                if(!isMyTurn){ showToast('Nu e rândul tău!'); return; }
-                if(claimedRoutes[route.id] !== undefined){ return; }
-                selectedRoute = route;
-                showConfirmPanel(route);
-            } else {
-                if(claimedRoutes[route.id] !== undefined) return;
-                selectedRoute = route;
-                showConfirmPanel(route);
+            if(claimedRoutes[route.id] !== undefined) return;
+            if(isServerGame && !isMyTurn){ showToast('Nu e rândul tău!'); return; }
+            selectedRoute = route;
+            showConfirmPanel(route);
+        }
+
+        function submitClaimToServer(route, color, useColor, useJoker){
+            cancelClaim();
+            if(!hubConnection){
+                showToast('Nu ești conectat la server.');
+                return;
             }
+            hubConnection.invoke('ClaimRoute', route.id, color, useColor, useJoker).catch(function(err){
+                console.error('[ClaimRoute]', err);
+                showToast('Nu s-a putut revendica ruta.');
+            });
         }
 
         function claimRoute(){
-            if(!selectedRoute || !selectedColor) return;
+            if(!selectedRoute || !selectedClaimPlan) return;
             var route    = selectedRoute;
             var n        = route.segments.length;
-            var color    = selectedColor;
-            var have     = counts[color] || 0;
-            var j        = counts['joker'] || 0;
-            var useColor = Math.min(have, n);
-            var useJoker = n - useColor;
+            var color    = selectedClaimPlan.color;
+            var useColor = selectedClaimPlan.useColor;
+            var useJoker = selectedClaimPlan.useJoker;
+            selectedColor = color;
+            var colorLbl = CLAIM_COLOR_LABELS[color] || color;
 
-            if(myPieces < n){ showToast('Not enough pieces! (' + myPieces + ' left)'); cancelClaim(); return; }
+            if(myPieces < n){ showToast('Nu ai destule piese! (' + myPieces + ' rămase)'); cancelClaim(); return; }
 
-            if(isMultiplayer){
+            // Multiplayer + singleplayer vs AI: același panou de alegere + același ClaimRoute pe server.
+            if(isServerGame){
                 if(useJoker > 0){
                     document.getElementById('jokerMsg').textContent =
-                        'Ai nevoie de ' + useJoker + ' Joker(s) în plus față de ' + useColor + ' × ' + color + '. Folosești?';
+                        'Vei folosi ' + useColor + ' × ' + colorLbl + ' și ' + useJoker + ' joker'
+                        + (useJoker > 1 ? 'i' : '') + '. Continui?';
                     document.getElementById('jokerDialog').style.display = 'flex';
                     jokerCallback = function(yes){
                         document.getElementById('jokerDialog').style.display = 'none';
-                        if(yes){
-                            cancelClaim();
-                            hubConnection.invoke('ClaimRoute', route.id, color, useColor, useJoker);
-                        } else {
-                            showToast('Nu ai suficiente cărți ' + color + ' fără jokers!');
-                            cancelClaim();
-                        }
+                        if(yes) submitClaimToServer(route, color, useColor, useJoker);
+                        else cancelClaim();
                     };
                 } else {
-                    cancelClaim();
-                    hubConnection.invoke('ClaimRoute', route.id, color, useColor, 0);
+                    submitClaimToServer(route, color, useColor, 0);
                 }
+                return;
+            }
+
+            // Mod local vechi (demo/offline) — păstrat doar dacă startGame() fără server.
+            if(useJoker > 0){
+                document.getElementById('jokerMsg').textContent =
+                    'Vei folosi ' + useColor + ' × ' + colorLbl + ' și ' + useJoker + ' joker'
+                    + (useJoker > 1 ? 'i' : '') + '. Continui?';
+                document.getElementById('jokerDialog').style.display = 'flex';
+                jokerCallback = function(yes){
+                    document.getElementById('jokerDialog').style.display = 'none';
+                    if(yes) doDiscard(color, useColor, useJoker, route);
+                    else cancelClaim();
+                };
             } else {
-                // singleplayer original
-                if(useJoker > 0){
-                    document.getElementById('jokerMsg').textContent =
-                        'You need ' + useJoker + ' Joker(s) in addition to ' + useColor + ' ' + color + ' card(s). Use them?';
-                    document.getElementById('jokerDialog').style.display = 'flex';
-                    jokerCallback = function(yes){
-                        document.getElementById('jokerDialog').style.display = 'none';
-                        if(yes){ doDiscard(color, useColor, useJoker, route); }
-                        else { showToast('Not enough ' + color + ' cards without jokers!'); cancelClaim(); }
-                    };
-                } else {
-                    cancelClaim();
-                    doDiscard(color, useColor, 0, route);
-                }
+                cancelClaim();
+                doDiscard(color, useColor, 0, route);
             }
         }
 
@@ -4401,62 +4481,188 @@
         }
 
         function canAfford(route){
-            var n=route.segments.length;
-            if(route.color==='gray'){ var j=counts['joker']||0; return allCards.some(function(c){return c!=='joker'&&(counts[c]||0)+j>=n;}); }
-            return (counts[route.color]||0)+(counts['joker']||0)>=n;
+            return buildClaimOptions(route).length > 0;
+        }
+
+        var CLAIM_COLOR_LABELS = {
+            white:'alb', blue:'albastru', purple:'mov', magenta:'roz',
+            red:'roșu', orange:'portocaliu', yellow:'galben', green:'verde', gray:'gri'
+        };
+
+        function claimPlanLabel(plan){
+            var c = CLAIM_COLOR_LABELS[plan.color] || plan.color;
+            if(plan.useJoker === 0)
+                return plan.useColor + ' × ' + c;
+            if(plan.useColor === 0)
+                return plan.useJoker + ' × joker';
+            return plan.useColor + ' × ' + c + ' + ' + plan.useJoker + ' joker';
+        }
+
+        /** Toate variantele valide de cărți pentru această rută (o culoare + jokeri). */
+        function buildClaimOptions(route){
+            var n = route.segments.length;
+            var jokers = counts['joker'] || 0;
+            var colors = route.color === 'gray'
+                ? allCards.filter(function(c){ return c !== 'joker'; })
+                : [route.color];
+            var opts = [];
+            colors.forEach(function(color){
+                var have = counts[color] || 0;
+                if(have + jokers < n) return;
+                var useColor = Math.min(have, n);
+                var useJoker = n - useColor;
+                opts.push({ color: color, useColor: useColor, useJoker: useJoker });
+            });
+            opts.sort(function(a, b){
+                if(a.useJoker !== b.useJoker) return a.useJoker - b.useJoker;
+                if(b.useColor !== a.useColor) return b.useColor - a.useColor;
+                return a.color.localeCompare(b.color);
+            });
+            return opts;
+        }
+
+        function renderConfirmCardPreviews(container, plan){
+            if(!container) return;
+            container.innerHTML = '';
+            if(!plan){
+                for(var i = 0; i < (selectedRoute ? selectedRoute.segments.length : 0); i++){
+                    var ph = document.createElement('div');
+                    ph.className = 'confirm-card-gray';
+                    ph.textContent = '?';
+                    container.appendChild(ph);
+                }
+                return;
+            }
+            var ci;
+            for(ci = 0; ci < plan.useColor; ci++){
+                var img = document.createElement('img');
+                img.className = 'confirm-card-mini';
+                img.src = '/images/cards/' + plan.color + '.png';
+                img.alt = plan.color;
+                container.appendChild(img);
+            }
+            for(ci = 0; ci < plan.useJoker; ci++){
+                var jimg = document.createElement('img');
+                jimg.className = 'confirm-card-mini';
+                jimg.src = '/images/cards/joker.png';
+                jimg.alt = 'joker';
+                container.appendChild(jimg);
+            }
+        }
+
+        function selectClaimPlan(plan, optionButtons){
+            selectedClaimPlan = plan;
+            selectedColor = plan ? plan.color : null;
+            var cardsDiv = document.getElementById('confirmCards');
+            var infoEl = document.getElementById('confirmInfo');
+            renderConfirmCardPreviews(cardsDiv, plan);
+            if(infoEl && plan){
+                var route = selectedRoute;
+                var n = route ? route.segments.length : 0;
+                if(route && route.color === 'gray'){
+                    infoEl.textContent = 'Rută gri · ' + n + ' segmente · folosești: ' + claimPlanLabel(plan);
+                } else if(plan.useJoker > 0){
+                    infoEl.textContent = 'Necesită ' + n + ' × ' + (CLAIM_COLOR_LABELS[plan.color] || plan.color)
+                        + ' (' + plan.useJoker + ' joker' + (plan.useJoker > 1 ? 'i' : '') + ')';
+                } else {
+                    infoEl.textContent = 'Necesită ' + n + ' × ' + (CLAIM_COLOR_LABELS[plan.color] || plan.color);
+                }
+                infoEl.className = 'confirm-info';
+            }
+            if(optionButtons){
+                optionButtons.forEach(function(btn, idx){
+                    var p = btn._claimPlan;
+                    btn.classList.toggle('selected', p && plan && p.color === plan.color
+                        && p.useColor === plan.useColor && p.useJoker === plan.useJoker);
+                });
+            }
         }
 
         function showConfirmPanel(route){
-            var n=route.segments.length; var isGray=route.color==='gray';
-            var panel=document.getElementById('confirmPanel');
-            document.getElementById('confirmTitle').textContent=route.from+' → '+route.to;
-            var cardsDiv=document.getElementById('confirmCards'); cardsDiv.innerHTML='';
-            var infoEl=document.getElementById('confirmInfo'); var claimBtn=document.getElementById('claimBtn');
-            if(isGray){
-                var bestColor=null, bestHave=0;
-                allCards.forEach(function(c){ if(c==='joker')return; var h=counts[c]||0; if(h>bestHave){bestHave=h;bestColor=c;} });
-                selectedColor=bestColor;
-                if(bestColor && bestHave>=n){
-                    infoEl.textContent='Needs '+n+' × '+bestColor; infoEl.className='confirm-info';
-                    for(var i=0;i<n;i++){var img=document.createElement('img');img.className='confirm-card-mini';img.src='/images/cards/'+bestColor+'.png';cardsDiv.appendChild(img);}
-                    claimBtn.style.display='inline-block';
-                } else {
-                    var j=counts['joker']||0; var bestWithJoker=null, bestHaveJ=0;
-                    allCards.forEach(function(c){ if(c==='joker')return; var h=(counts[c]||0); if(h+j>=n && h>bestHaveJ){bestHaveJ=h;bestWithJoker=c;} });
-                    selectedColor=bestWithJoker;
-                    if(bestWithJoker){
-                        var useColor=counts[bestWithJoker]||0;
-                        infoEl.textContent='Needs '+n+' × '+bestWithJoker+' (will need jokers)'; infoEl.className='confirm-info';
-                        for(var i=0;i<useColor;i++){var img=document.createElement('img');img.className='confirm-card-mini';img.src='/images/cards/'+bestWithJoker+'.png';cardsDiv.appendChild(img);}
-                        claimBtn.style.display='inline-block';
-                    } else {
-                        infoEl.textContent='Not enough cards for any color! Need '+n+' cards.'; infoEl.className='confirm-info bad';
-                        for(var i=0;i<n;i++){var ph=document.createElement('div');ph.className='confirm-card-gray';ph.textContent='?';cardsDiv.appendChild(ph);}
-                        claimBtn.style.display='none';
-                    }
-                }
-            } else {
-                var color=route.color; selectedColor=color;
-                var have=counts[color]||0; var j=counts['joker']||0;
-                if(have>=n){
-                    infoEl.textContent='Needs '+n+' × '+color; infoEl.className='confirm-info';
-                    for(var i=0;i<n;i++){var img=document.createElement('img');img.className='confirm-card-mini';img.src='/images/cards/'+color+'.png';cardsDiv.appendChild(img);}
-                    claimBtn.style.display='inline-block';
-                } else if(have+j>=n){
-                    infoEl.textContent='Needs '+n+' × '+color+' (will need '+(n-have)+' joker(s))'; infoEl.className='confirm-info';
-                    for(var i=0;i<have;i++){var img=document.createElement('img');img.className='confirm-card-mini';img.src='/images/cards/'+color+'.png';cardsDiv.appendChild(img);}
-                    claimBtn.style.display='inline-block';
-                } else {
-                    infoEl.textContent='Not enough cards! Need '+n+' × '+color+', have '+have+(j>0?' + '+j+' joker(s)':'')+'.'; infoEl.className='confirm-info bad';
-                    for(var i=0;i<have;i++){var img=document.createElement('img');img.className='confirm-card-mini';img.src='/images/cards/'+color+'.png';cardsDiv.appendChild(img);}
-                    for(var i=0;i<j;i++){var img=document.createElement('img');img.className='confirm-card-mini';img.src='/images/cards/joker.png';cardsDiv.appendChild(img);}
-                    claimBtn.style.display='none';
-                }
+            var n = route.segments.length;
+            var isGray = route.color === 'gray';
+            var panel = document.getElementById('confirmPanel');
+            var optionsDiv = document.getElementById('confirmOptions');
+            var cardsDiv = document.getElementById('confirmCards');
+            var infoEl = document.getElementById('confirmInfo');
+            var claimBtn = document.getElementById('claimBtn');
+
+            document.getElementById('confirmTitle').textContent = route.from + ' → ' + route.to;
+            optionsDiv.innerHTML = '';
+            cardsDiv.innerHTML = '';
+            selectedClaimPlan = null;
+            selectedColor = null;
+
+            var options = buildClaimOptions(route);
+
+            if(options.length === 0){
+                infoEl.textContent = isGray
+                    ? 'Nu ai suficiente cărți pentru nicio culoare! Ai nevoie de ' + n + ' cărți.'
+                    : 'Nu ai suficiente cărți! Ai nevoie de ' + n + ' × ' + (CLAIM_COLOR_LABELS[route.color] || route.color) + '.';
+                infoEl.className = 'confirm-info bad';
+                optionsDiv.style.display = 'none';
+                renderConfirmCardPreviews(cardsDiv, null);
+                claimBtn.style.display = 'none';
+                panel.style.display = 'flex';
+                return;
             }
-            panel.style.display='flex';
+
+            if(isGray && options.length > 1){
+                infoEl.textContent = 'Rută gri · ' + n + ' segmente · alege cu ce cărți vrei să plasezi:';
+                infoEl.className = 'confirm-info';
+                optionsDiv.style.display = 'flex';
+                var optionButtons = [];
+                options.forEach(function(plan){
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'confirm-option';
+                    btn._claimPlan = plan;
+                    var lbl = document.createElement('div');
+                    lbl.className = 'confirm-option-label';
+                    lbl.textContent = claimPlanLabel(plan);
+                    var mini = document.createElement('div');
+                    mini.className = 'confirm-option-cards';
+                    renderConfirmCardPreviews(mini, plan);
+                    btn.appendChild(lbl);
+                    btn.appendChild(mini);
+                    btn.addEventListener('click', function(){
+                        selectClaimPlan(plan, optionButtons);
+                    });
+                    optionsDiv.appendChild(btn);
+                    optionButtons.push(btn);
+                });
+                selectClaimPlan(options[0], optionButtons);
+                cardsDiv.style.display = 'none';
+            } else {
+                var plan = options[0];
+                optionsDiv.style.display = 'none';
+                cardsDiv.style.display = 'flex';
+                if(isGray){
+                    infoEl.textContent = 'Rută gri · ' + n + ' segmente · folosești: ' + claimPlanLabel(plan);
+                } else if(plan.useJoker > 0){
+                    infoEl.textContent = 'Necesită ' + n + ' × ' + (CLAIM_COLOR_LABELS[plan.color] || plan.color)
+                        + ' (' + plan.useJoker + ' joker' + (plan.useJoker > 1 ? 'i' : '') + ')';
+                } else {
+                    infoEl.textContent = 'Necesită ' + n + ' × ' + (CLAIM_COLOR_LABELS[plan.color] || plan.color);
+                }
+                infoEl.className = 'confirm-info';
+                selectClaimPlan(plan, null);
+            }
+
+            claimBtn.style.display = 'inline-block';
+            panel.style.display = 'flex';
         }
 
-        function cancelClaim(){ selectedRoute=null;selectedColor=null;jokerCallback=null; document.getElementById('confirmPanel').style.display='none'; document.getElementById('jokerDialog').style.display='none'; }
+        function cancelClaim(){
+            selectedRoute = null;
+            selectedColor = null;
+            selectedClaimPlan = null;
+            jokerCallback = null;
+            document.getElementById('confirmPanel').style.display = 'none';
+            document.getElementById('jokerDialog').style.display = 'none';
+            var opt = document.getElementById('confirmOptions');
+            if(opt) opt.innerHTML = '';
+        }
 
         function jokerAnswer(yes){if(jokerCallback)jokerCallback(yes);jokerCallback=null;}
 
