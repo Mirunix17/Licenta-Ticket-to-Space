@@ -2810,8 +2810,12 @@
             zones.forEach(function(zone, i){
                 if(!zone) return;
                 var opp = opponents[i];
-                if(!opp){ zone.style.display = 'none'; return; }
+                if(!opp){ zone.style.display = 'none'; zone.removeAttribute('data-username'); zone.removeAttribute('data-color'); return; }
                 zone.style.display = '';
+                // Markeri folosiți la animațiile AI: cărți care zboară spre/dinspre
+                // zona oponentului sunt identificate după username.
+                zone.setAttribute('data-username', opp.username);
+                zone.setAttribute('data-color', opp.color);
                 var lbl = zone.querySelector('.player-label');
                 var pcs = zone.querySelector('.pieces-counter');
                 var row = zone.querySelector('.cards-row');
@@ -2871,29 +2875,141 @@
         // regula: după o carte colorată, a doua nu poate fi joker face-up.
         var myFaceUpDrawsThisTurn = 0;
 
+        // ── Helpers pentru animațiile AI ─────────────────────────
+        function findOpponentZoneByUsername(name){
+            if(!name) return null;
+            var zs = document.querySelectorAll('.player-zone.opponent[data-username]');
+            for(var i = 0; i < zs.length; i++){
+                if(zs[i].getAttribute('data-username') === name) return zs[i];
+            }
+            return null;
+        }
+
+        // Zboară un card (img) de la srcEl spre zona unui oponent. cardName = numele
+        // imaginii (ex: 'yellow', 'backcard'). Apelează onComplete când animația s-a
+        // terminat ȘI clona a fost ștearsă din DOM.
+        function flyCardToOpponent(srcEl, cardName, opponentZone, onComplete){
+            if(!srcEl){ if(onComplete) onComplete(); return; }
+            var sr = srcEl.getBoundingClientRect();
+            var tr;
+            if(opponentZone){
+                var oz = opponentZone.getBoundingClientRect();
+                tr = { left: oz.left + oz.width/2, top: oz.top + oz.height/2 };
+            } else {
+                tr = { left: window.innerWidth/2, top: 60 };
+            }
+            var f = document.createElement('img');
+            f.src = '/images/cards/' + cardName + '.png';
+            f.style.cssText = 'position:fixed;left:'+sr.left+'px;top:'+sr.top+'px;'
+                + 'width:'+sr.width+'px;height:'+sr.height+'px;'
+                + 'border-radius:8px;z-index:999;pointer-events:none;object-fit:contain;'
+                + 'transition:left 0.55s cubic-bezier(0.4,0,0.2,1),top 0.55s cubic-bezier(0.4,0,0.2,1),'
+                +              'transform 0.55s,opacity 0.4s;'
+                + 'box-shadow:0 0 22px rgba(255,200,80,0.55);';
+            document.body.appendChild(f);
+            requestAnimationFrame(function(){ requestAnimationFrame(function(){
+                f.style.left = (tr.left - sr.width/2) + 'px';
+                f.style.top  = (tr.top  - sr.height/2) + 'px';
+                f.style.transform = 'scale(0.5) rotate(-8deg)';
+                f.style.opacity = '0';
+            }); });
+            setTimeout(function(){
+                if(f.parentNode) document.body.removeChild(f);
+                if(onComplete) onComplete();
+            }, 620);
+        }
+
+        // Zboară un card din zona unui oponent spre pila de cărți folosite.
+        // Folosit pentru ClaimRoute (AI-ul „consumă" cărțile).
+        function flyCardFromOpponentToDiscard(opponentZone, cardName, onComplete){
+            if(!opponentZone){ if(onComplete) onComplete(); return; }
+            var oz = opponentZone.getBoundingClientRect();
+            // Sursă: în mijlocul zonei oponentului. Mărime aproximativă a unui card.
+            var cw = 60, ch = 84;
+            var sr = { left: oz.left + oz.width/2 - cw/2, top: oz.top + oz.height/2 - ch/2,
+                       width: cw, height: ch };
+            var discardPile = document.getElementById('cardDiscardPile');
+            var tr;
+            if(discardPile){
+                var dr = discardPile.getBoundingClientRect();
+                tr = { left: dr.left + dr.width/2, top: dr.top + dr.height/2 };
+            } else {
+                tr = { left: window.innerWidth - 120, top: window.innerHeight / 2 };
+            }
+            var f = document.createElement('img');
+            f.src = '/images/cards/' + cardName + '.png';
+            f.style.cssText = 'position:fixed;left:'+sr.left+'px;top:'+sr.top+'px;'
+                + 'width:'+sr.width+'px;height:'+sr.height+'px;'
+                + 'border-radius:7px;z-index:999;pointer-events:none;object-fit:contain;'
+                + 'transition:left 0.55s cubic-bezier(0.4,0,0.2,1),top 0.55s cubic-bezier(0.4,0,0.2,1),'
+                +              'transform 0.55s,opacity 0.4s;'
+                + 'box-shadow:0 0 18px rgba(255,214,107,0.5);';
+            document.body.appendChild(f);
+            requestAnimationFrame(function(){ requestAnimationFrame(function(){
+                f.style.left    = (tr.left - sr.width/2) + 'px';
+                f.style.top     = (tr.top  - sr.height/2) + 'px';
+                f.style.transform = 'scale(0.4) rotate(15deg)';
+                f.style.opacity = '0';
+            }); });
+            setTimeout(function(){
+                if(f.parentNode) document.body.removeChild(f);
+                if(onComplete) onComplete();
+            }, 600);
+        }
+
         // Singleplayer: server-ul emite AiAction când un AI a făcut o mutare (claim
-        // rută / tras orb / tras face-up). Afișăm un toast scurt ca să fie clar ce a
-        // făcut adversarul; restul UI-ului (counts, scor, hartă) se sincronizează
-        // singur prin GameState care urmează imediat.
+        // rută / tras orb / tras face-up). Pe lângă toast, animăm cărțile zburând
+        // spre/dinspre zona oponentului AI ca să fie vizibil ce face.
         function onAiAction(data){
             if(!data) return;
             var name = (data.username || 'AI');
             console.log('[AiAction]', data);
+            var zone = findOpponentZoneByUsername(name);
             switch(data.type){
-                case 'DrawBlind':
-                    showToast('🤖 ' + name + ' a tras 2 cărți din pachet');
+                case 'DrawBlind': {
+                    var de = document.getElementById('cardDeckDraw');
+                    var n = (typeof data.count === 'number' && data.count > 0) ? data.count : 2;
+                    for(var bi = 0; bi < n; bi++){
+                        (function(delayMs){
+                            setTimeout(function(){
+                                flyCardToOpponent(de, 'backcard', zone, function(){});
+                            }, delayMs);
+                        })(bi * 280);
+                    }
+                    showToast('🤖 ' + name + ' a tras ' + n + ' cărți din pachet');
                     break;
-                case 'DrawFaceUp':
-                    showToast('🤖 ' + name + ' a luat o carte ' + (data.card || ''));
+                }
+                case 'DrawFaceUp': {
+                    var card = (data.card || '').toString();
+                    var bc = (typeof data.slot === 'number')
+                        ? document.getElementById('bankCard' + data.slot)
+                        : null;
+                    flyCardToOpponent(bc, card || 'backcard', zone, function(){});
+                    showToast('🤖 ' + name + ' a luat o carte ' + (card || ''));
                     break;
-                case 'ClaimRoute':
-                    var n = (data.usedCards && data.usedCards.length) || 0;
-                    showToast('🤖 ' + name + ' a revendicat o rută (' + n + ' segmente)');
+                }
+                case 'ClaimRoute': {
+                    var used = Array.isArray(data.usedCards) ? data.usedCards.slice() : [];
+                    var k = 0;
+                    function nextDiscard(){
+                        if(k >= used.length) return;
+                        var c = used[k]; k++;
+                        flyCardFromOpponentToDiscard(zone, c, function(){
+                            setTimeout(nextDiscard, 130);
+                        });
+                    }
+                    nextDiscard();
+                    showToast('🤖 ' + name + ' a revendicat o rută (' + used.length + ' segmente)');
                     // Diagnostic: dacă ruta nu există în catalog, raportăm imediat în consolă.
                     if(data.routeId && !ROUTES.find(function(r){ return r.id === data.routeId; })){
                         console.warn('[AiAction] route id NU există în catalogul client:', data.routeId);
                     }
+                    // Triggerează spawn-ul animat al rachetelor pentru noua rută.
+                    if(data.routeId){
+                        scheduleRouteSpawnAnimation(data.routeId);
+                    }
                     break;
+                }
             }
         }
 
@@ -3799,6 +3915,11 @@
                     var color = PLAYER_COLORS[idx];
                     if(!color) return;
 
+                    // Factor de spawn animat: 0 → ~1 (cu ușor overshoot) pe durata
+                    // SPAWN_DURATION_MS, ca rachetele să „crească" vizibil când o
+                    // rută e claimată (de orice jucător, inclusiv AI).
+                    var spawnScale = currentSpawnScale(route.id);
+
                     route.segments.forEach(function(seg){
                         var rocket = buildRocketMesh(color);
 
@@ -3807,7 +3928,7 @@
                         //   - wing-span model = 2.78 unități (fin-uri la radius 1.39)
                         var sLen = (seg.w * 1.05) / 4.05;
                         var sWid = (seg.h * 1.9 ) / 2.78;
-                        var s    = Math.min(sLen, sWid);
+                        var s    = Math.min(sLen, sWid) * spawnScale;
                         rocket.scale.setScalar(s);
                         rocket.position.set(seg.x, seg.y, 0);
                         var phi = seg.angle * Math.PI / 180 - Math.PI / 2;
@@ -3835,10 +3956,85 @@
             try {
                 var snap = JSON.stringify(claimedRoutes);
                 if(snap !== lastClaimedSnapshot){
+                    // Detectează rutele NOU claimate față de ULTIMUL set cunoscut
+                    // (tracker dedicat — nu folosim lastClaimedSnapshot care poate
+                    // fi resetat la '__force__' pentru re-randare forțată).
+                    // La prima sincronizare (reconnect mid-game sau load inițial),
+                    // doar populăm setul fără să declanșăm animații — altfel toate
+                    // rutele existente ar „țâșni" deodată.
+                    if(knownClaimsInitialized){
+                        Object.keys(claimedRoutes).forEach(function(rid){
+                            if(!knownClaimedSet[rid]) scheduleRouteSpawnAnimation(rid);
+                        });
+                    }
+                    knownClaimedSet = {};
+                    Object.keys(claimedRoutes).forEach(function(rid){ knownClaimedSet[rid] = true; });
+                    knownClaimsInitialized = true;
                     lastClaimedSnapshot = snap;
                     refreshRockets3D();
                 }
             } catch(err){ console.warn('[3D rockets] maybeRefresh failed', err); }
+        }
+
+        // ── Animație spawn pentru piesele unei rute revendicate ───────────
+        // routeSpawnState[routeId] = { startedAt: ms } cât timp animația rulează.
+        var routeSpawnState = {};
+        var spawnRafHandle  = null;
+        // Setul rutelor pe care le-am observat deja drept claimate. Folosit ca să
+        // diferențiem o rută NOU claimată (care trebuie animată) de una deja
+        // afișată (re-randare fără efect de spawn).
+        var knownClaimedSet = {};
+        // True după primul GameState — împiedică animația de spawn să se declanșeze
+        // pentru rutele existente la load/reconnect.
+        var knownClaimsInitialized = false;
+        var SPAWN_DURATION_MS = 700; // ~bouncy ease-out, vizibil clar pe ecran
+
+        function easeOutBack(t){
+            // Variantă „pop" cu mic overshoot la final pentru efect satisfăcător.
+            var s = 1.4;
+            t = t - 1;
+            return t*t*((s+1)*t + s) + 1;
+        }
+
+        function scheduleRouteSpawnAnimation(routeId){
+            if(!routeId) return;
+            if(claimedRoutes[routeId] === undefined) return; // ruta nu e claimată
+            routeSpawnState[routeId] = { startedAt: performance.now() };
+            startSpawnLoopIfNeeded();
+        }
+
+        function startSpawnLoopIfNeeded(){
+            if(spawnRafHandle !== null) return;
+            spawnRafHandle = requestAnimationFrame(spawnLoopTick);
+        }
+
+        function spawnLoopTick(){
+            spawnRafHandle = null;
+            var now = performance.now();
+            var anyAlive = false;
+            Object.keys(routeSpawnState).forEach(function(rid){
+                var st = routeSpawnState[rid];
+                var t = (now - st.startedAt) / SPAWN_DURATION_MS;
+                if(t >= 1){ delete routeSpawnState[rid]; }
+                else { anyAlive = true; }
+            });
+            // Forțăm un re-render 3D la fiecare tick cât există spawn-uri active.
+            try { refreshRockets3D(); } catch(e){}
+            if(anyAlive){
+                spawnRafHandle = requestAnimationFrame(spawnLoopTick);
+            }
+        }
+
+        // Returnează scale-ul curent pentru o rută în animație (1.0 dacă nu e
+        // în spawn).
+        function currentSpawnScale(routeId){
+            var st = routeSpawnState[routeId];
+            if(!st) return 1;
+            var t = (performance.now() - st.startedAt) / SPAWN_DURATION_MS;
+            if(t >= 1) return 1;
+            if(t < 0) t = 0;
+            // Pornim de la 0, ajungem la ~1 cu mic „overshoot".
+            return Math.max(0.05, easeOutBack(t));
         }
 
         // Pornim setup-ul când DOM-ul + Three.js sunt gata.

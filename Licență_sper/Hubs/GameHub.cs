@@ -933,6 +933,15 @@ namespace Licență_sper.Hubs
                     triggerUsername = result.LastRoundTriggerUsername ?? ""
                 });
             }
+
+            // Așteptăm să se termine animațiile client-side înainte să trecem la
+            // următorul jucător: fiecare carte folosită zboară din zona AI-ului
+            // spre pila Used Cards (≈550ms + ~130ms stagger între ele) + animația
+            // de spawn 3D a rachetelor pe rută (≈600ms). Folosim un buffer ușor.
+            var usedCount = result.UsedCards?.Count ?? c.UseColor + c.UseJoker;
+            var claimAnimMs = 700 + Math.Max(0, usedCount) * 160 + 350;
+            await Task.Delay(claimAnimMs);
+
             await AdvanceTurn(result.Game);
         }
 
@@ -955,6 +964,12 @@ namespace Licență_sper.Hubs
                 count = result.DrawnCards.Count
             });
             await BroadcastGameState(result.Game);
+
+            // Animația client-side: 2 cărți face-down zboară pe rând din deck spre
+            // zona AI-ului (≈600ms fiecare, cu ~250ms stagger între ele). Așteptăm
+            // suficient cât să se vadă pe ecran înainte de AdvanceTurn.
+            await Task.Delay(1450);
+
             await AdvanceTurn(result.Game);
         }
 
@@ -982,12 +997,16 @@ namespace Licență_sper.Hubs
 
             if (result.TurnEnded)
             {
-                // Joker tras ca 1st → tura se încheie automat.
+                // Joker tras ca 1st → tura se încheie automat. Așteptăm să se termine
+                // animația client-side a cărții înainte să avansăm turul.
+                await Task.Delay(750);
                 await AdvanceTurn(result.Game);
                 return;
             }
 
             // A 2-A TRAGERE — întotdeauna încercăm; dacă nu reușim, AdvanceTurn la final.
+            // Așteptăm minim suficient cât animația primei cărți să se completeze
+            // (≈600ms) plus încă o pauză de „gândire" naturală.
             await Task.Delay(Random.Shared.Next(1500, 3001));
 
             // OPRIM doar dacă jocul e pe pauză (om deconectat) — atunci RunAiTurn
@@ -1028,6 +1047,11 @@ namespace Licență_sper.Hubs
                 card = res2.DrawnCards.First()
             });
             await BroadcastGameState(res2.Game);
+
+            // Așteptăm să se termine animația celei de-a doua cărți (≈600ms) înainte
+            // ca turul să avanseze la următorul jucător.
+            await Task.Delay(750);
+
             await AdvanceTurn(res2.Game);
         }
 
