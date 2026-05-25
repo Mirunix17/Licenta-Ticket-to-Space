@@ -340,6 +340,25 @@ namespace Licență_sper.Hubs
             await Clients.Caller.SendAsync("ActionResult",
                 new { type = "DrawCards", cards = result.DrawnCards });
 
+            // Notificăm OBSERVATORII (ceilalți jucători din lobby) că un coleg a
+            // tras o carte face-up — pentru animația vizuală a cărții zburând din
+            // bank-slot spre zona adversarului. Trebuie să fie ÎNAINTE de
+            // BroadcastGameState/AdvanceTurn, ca handler-ul OpponentAction de pe
+            // client să prindă încă vechea valoare a bank-slotului.
+            var actor = result.Game.Players.FirstOrDefault(p => p.ConnectionId == Context.ConnectionId);
+            if (actor != null)
+            {
+                await _hubContext.Clients.GroupExcept(result.Game.LobbyId, Context.ConnectionId)
+                    .SendAsync("OpponentAction", new
+                    {
+                        username = actor.Username,
+                        color = actor.Color,
+                        type = "DrawFaceUp",
+                        slot = slotIndex,
+                        card = result.DrawnCards.FirstOrDefault()
+                    });
+            }
+
             if (result.TurnEnded) await AdvanceTurn(result.Game);
             else await BroadcastGameState(result.Game);
         }
@@ -358,6 +377,23 @@ namespace Licență_sper.Hubs
 
             await Clients.Caller.SendAsync("ActionResult",
                 new { type = "DrawCards", cards = result.DrawnCards });
+
+            // Notificăm ceilalți: el a tras 2 cărți face-down — pentru animația
+            // pe care o au și AI-urile (carte „backcard" zboară din pachet spre
+            // zona adversarului).
+            var actor = result.Game.Players.FirstOrDefault(p => p.ConnectionId == Context.ConnectionId);
+            if (actor != null)
+            {
+                await _hubContext.Clients.GroupExcept(result.Game.LobbyId, Context.ConnectionId)
+                    .SendAsync("OpponentAction", new
+                    {
+                        username = actor.Username,
+                        color = actor.Color,
+                        type = "DrawBlind",
+                        count = result.DrawnCards.Count
+                    });
+            }
+
             await AdvanceTurn(result.Game);
         }
 
@@ -368,6 +404,27 @@ namespace Licență_sper.Hubs
             if (result == null) { Console.WriteLine($"[MP] ClaimRoute REJECTED for conn={Context.ConnectionId}"); await Clients.Caller.SendAsync("Error", "Nu poți revendica această rută."); return; }
 
             await Clients.Caller.SendAsync("ActionResult", new { type = "ClaimRoute", routeId, color, usedCards = result.UsedCards });
+
+            // Notificăm ceilalți: adversarul a revendicat o rută — declanșează
+            // pe client-ul lor animația de cărți zburând din zona adversarului
+            // spre pila Used Cards. (Animația rachetelor zburând spre segmente
+            // se declanșează automat din `maybeRefreshRockets3D` când GameState-ul
+            // de mai jos sosește și adaugă ruta în `claimedRoutes`.)
+            var actor = result.Game.Players.FirstOrDefault(p => p.ConnectionId == Context.ConnectionId);
+            if (actor != null)
+            {
+                await _hubContext.Clients.GroupExcept(result.Game.LobbyId, Context.ConnectionId)
+                    .SendAsync("OpponentAction", new
+                    {
+                        username = actor.Username,
+                        color = actor.Color,
+                        type = "ClaimRoute",
+                        routeId,
+                        trainColor = color,
+                        usedCards = result.UsedCards
+                    });
+            }
+
             await SendHandStateToCaller(result.Game, Context.ConnectionId);
             await BroadcastGameState(result.Game);
             if (result.BeganLastRound)
@@ -883,6 +940,9 @@ namespace Licență_sper.Hubs
                     case AiDrawFaceUp face:
                         await ExecuteAiDrawFaceUp(game, ai, face.Slot, expectedNonce);
                         break;
+                    case AiDrawDestinations:
+                        await ExecuteAiDrawDestinations(game, ai);
+                        break;
                     default:
                         // safety fallback — n-ar trebui să ajungă aici
                         await AdvanceTurn(game);
@@ -1053,6 +1113,58 @@ namespace Licență_sper.Hubs
             await Task.Delay(750);
 
             await AdvanceTurn(res2.Game);
+        }
+
+        private async Task ExecuteAiDrawDestinations(GameState game, GamePlayer ai)
+        {
+            Console.WriteLine($"[SP] AI {ai.Username} trage destinații noi");
+            var drawResult = _game.DrawRouteCards(ai.ConnectionId);
+            if (drawResult == null)
+            {
+                Console.WriteLine($"[SP] AI {ai.Username} DrawRouteCards REJECTED — fallback blind.");
+                await ExecuteAiDrawBlind(game, ai);
+                return;
+            }
+
+            // Broadcast: toți jucătorii văd badge-ul de Routes Deck scăzând.
+            await BroadcastGameState(drawResult.Game);
+
+            // AI-ul decide ce destinații păstrează (minim 1).
+            List<string> kept;
+            try
+            {
+                kept = _ai.PickInTurnRoutesToKeep(drawResult.Game, ai, drawResult.Routes);
+                if (kept.Count == 0) kept = new List<string> { drawResult.Routes[0].Id };
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[SP] PickInTurnRoutesToKeep EX: {ex.Message} — păstrez prima.");
+                kept = new List<string> { drawResult.Routes[0].Id };
+            }
+
+            // Notificăm UX-ul printr-un AiAction (toast, fără animație de carte).
+            await _hubContext.Clients.Group(game.LobbyId).SendAsync("AiAction", new
+            {
+                username = ai.Username,
+                color = ai.Color,
+                type = "DrawDestinations",
+                count = kept.Count
+            });
+
+            // Mic delay ca toast-ul să fie vizibil înainte de progres.
+            await Task.Delay(900);
+
+            var afterConfirm = _game.ConfirmRoutes(ai.ConnectionId, kept);
+            if (afterConfirm == null)
+            {
+                Console.WriteLine($"[SP] AI {ai.Username} ConfirmRoutes REJECTED — forțez AdvanceTurn.");
+                await AdvanceTurn(game);
+                return;
+            }
+            Console.WriteLine($"[SP] AI {ai.Username} a păstrat {kept.Count} destinații noi (total destinații={ai.DestinationCards.Count})");
+
+            await BroadcastGameState(afterConfirm);
+            await AdvanceTurn(afterConfirm);
         }
 
         // ── Background timers ────────────────────────────────────────────────

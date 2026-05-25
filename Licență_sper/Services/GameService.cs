@@ -1278,7 +1278,7 @@ namespace Licență_sper.Services
             {"sun-mercury-1771606337904",2},{"vega-mercury-1771606393316",2},
             {"deneb-mercury-1771606451950",2},{"vega-earth-1771606503944",2},
             {"gacrux-earth-1771606652777",2},{"gacrux-zaniah-1771606767919",3},
-            {"earth-zaniah-1771606905845",4},{"haedi-zaniah-1771606996143",6},
+            {"earth-zaniah-1771606905845",4},{"zaniah-saturn-1771606996143",6},
             {"haedi-gacrux-1771607124466",4},{"haedi-zosma-1771607249673",4},
             {"haedi-kraz-1771607307548",3},{"zosma-kraz-1771607372479",2},
             {"zosma-mercury-1771607430304",3},{"zosma-deneb-1771607504743",3},
