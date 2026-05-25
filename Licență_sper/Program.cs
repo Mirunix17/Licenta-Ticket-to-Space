@@ -51,6 +51,7 @@ builder.Services.AddSignalR()
             System.Text.Json.JsonNamingPolicy.CamelCase;
     });
 builder.Services.AddSingleton<GameService>();
+builder.Services.AddSingleton<AiPlayerService>();
 
 // Email Sender
 builder.Services.AddTransient<IEmailSender, EmailSender>();
