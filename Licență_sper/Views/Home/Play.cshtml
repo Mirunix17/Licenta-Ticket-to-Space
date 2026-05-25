@@ -682,30 +682,16 @@
     }
 
     /* "Active turn" highlight — aplicat doar pe chip-ul jucătorului al cărui rând este.
-       Folosește aceeași paletă auriu ca lider-ul vechi, plus un puls subtil ca să fie
-       evident că e indicator de „acum joacă", nu de cine duce în clasament. */
+       Aceeași estetică subtilă ca vechiul „leading" (auriu blând pe puncte + tint pe fundal),
+       fără puls / fără box-shadow, ca să nu distragă. */
     .score-row-active .score-chip-pts {
         color: #ffd66b !important;
-        text-shadow: 0 0 10px rgba(255, 214, 107, 0.85);
+        text-shadow: 0 0 8px rgba(255, 214, 107, 0.7);
     }
 
     .score-row-active {
-        background: rgba(255, 214, 107, 0.12);
+        background: rgba(255, 214, 107, 0.07);
         border-radius: 12px;
-        box-shadow: 0 0 0 1px rgba(255, 214, 107, 0.45) inset,
-                    0 0 14px rgba(255, 214, 107, 0.25);
-        animation: scoreActivePulse 1.6s ease-in-out infinite;
-    }
-
-    @@keyframes scoreActivePulse {
-        0%, 100% {
-            box-shadow: 0 0 0 1px rgba(255, 214, 107, 0.45) inset,
-                        0 0 12px rgba(255, 214, 107, 0.2);
-        }
-        50% {
-            box-shadow: 0 0 0 1px rgba(255, 214, 107, 0.7) inset,
-                        0 0 22px rgba(255, 214, 107, 0.45);
-        }
     }
 
     /* ── MIDDLE ── */
