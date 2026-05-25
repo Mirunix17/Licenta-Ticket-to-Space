@@ -240,7 +240,14 @@
     </div>
 
     <div class="zone-top">
-        <div class="player-zone opponent"><div class="player-label">👾 Opponent 1</div><div class="cards-row"><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /></div><div class="pieces-counter">🚀 48</div></div>
+        <div class="player-zone opponent">
+            <div class="opponent-info">
+                <div class="player-label">👾 Opponent 1</div>
+                <div class="pieces-counter">🚀 48</div>
+            </div>
+            <div class="cards-row"></div>
+            <div class="routes-row"></div>
+        </div>
 
         <!-- SCORE BAR — horizontal centre of top bar -->
         <div class="score-bar">
@@ -278,7 +285,14 @@
             </div>
         </div>
 
-        <div class="player-zone opponent"><div class="player-label">👾 Opponent 2</div><div class="cards-row"><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /></div><div class="pieces-counter">🚀 48</div></div>
+        <div class="player-zone opponent">
+            <div class="opponent-info">
+                <div class="player-label">👾 Opponent 2</div>
+                <div class="pieces-counter">🚀 48</div>
+            </div>
+            <div class="cards-row"></div>
+            <div class="routes-row"></div>
+        </div>
     </div>
 
     <div class="zone-middle">
@@ -302,7 +316,7 @@
             </div>
             <div class="zone-left-routes-block">
                 <div class="side-divider"></div>
-                <div class="side-dest-label">🗺️ Routes</div>
+                <div class="side-dest-label">🗺️ Your Routes</div>
                 <div class="side-dest-carousel" id="myDestinationCarousel">
                     <button type="button" class="dest-carousel-arrow dest-carousel-prev" id="destCarouselPrev" onclick="destCarouselPrev()" aria-label="Anterior">‹</button>
                     <div class="dest-carousel-viewport" id="myDestinationCards"></div>
@@ -382,8 +396,22 @@
     </div>
 
     <div class="zone-bottom">
-        <div class="player-zone opponent"><div class="player-label">👾 Opponent 3</div><div class="cards-row"><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /></div><div class="pieces-counter">🚀 48</div></div>
-        <div class="player-zone opponent"><div class="player-label">👾 Opponent 4</div><div class="cards-row"><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /><img class="card-back-img" src="/images/cards/backcard.png" alt="back" /></div><div class="pieces-counter">🚀 48</div></div>
+        <div class="player-zone opponent">
+            <div class="opponent-info">
+                <div class="player-label">👾 Opponent 3</div>
+                <div class="pieces-counter">🚀 48</div>
+            </div>
+            <div class="cards-row"></div>
+            <div class="routes-row"></div>
+        </div>
+        <div class="player-zone opponent">
+            <div class="opponent-info">
+                <div class="player-label">👾 Opponent 4</div>
+                <div class="pieces-counter">🚀 48</div>
+            </div>
+            <div class="cards-row"></div>
+            <div class="routes-row"></div>
+        </div>
     </div>
 </div>
 
@@ -523,35 +551,72 @@
 
     .player-zone {
         display: flex;
-        flex-direction: column;
+        flex-direction: row;
         align-items: center;
-        gap: 3px;
+        gap: 10px;
+    }
+
+    /* Stâng: nume sus, piese dedesubt (ambele de mărimea contorului de piese din "Your Hand"). */
+    .opponent-info {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 2px;
+        min-width: 0;
     }
 
     .player-label {
-        font-size: 0.6rem;
-        color: rgba(255,255,255,0.45);
+        font-size: 0.8rem;
+        color: rgba(255,255,255,0.92);
         font-family: 'Orbitron',sans-serif;
         white-space: nowrap;
+        letter-spacing: 0.5px;
     }
 
     .pieces-counter {
-        font-size: 0.55rem;
-        color: rgba(255,255,255,0.4);
+        font-size: 0.8rem;
+        color: rgba(63,224,255,0.85);
         font-family: 'Orbitron',sans-serif;
+        letter-spacing: 0.5px;
+        white-space: nowrap;
     }
 
     .cards-row {
         display: flex;
         gap: 3px;
-        align-items: flex-end;
-        flex-wrap: wrap;
-        max-width: 220px;
-        justify-content: center;
+        align-items: center;
+        flex-wrap: nowrap;
+        max-width: 200px;
+        justify-content: flex-start;
+        overflow: hidden;
     }
 
-    .opponent-cards-more {
-        font-size: 0.6rem;
+    /* Dreapta: backroute × N (rute de destinație ascunse — nu vedem ce sunt, doar câte). */
+    .routes-row {
+        display: flex;
+        gap: 3px;
+        align-items: center;
+        flex-wrap: nowrap;
+        max-width: 110px;
+        justify-content: flex-start;
+        overflow: hidden;
+        margin-left: 4px;
+        padding-left: 6px;
+        border-left: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .route-back-img {
+        height: 36px;
+        width: auto;
+        border-radius: 3px;
+        flex-shrink: 0;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+    }
+
+    .opponent-cards-more,
+    .opponent-routes-more {
+        font-size: 0.7rem;
         color: rgba(200, 230, 255, 0.95);
         font-family: 'Orbitron', sans-serif;
         align-self: center;
@@ -588,10 +653,11 @@
 
     .score-bar-title {
         font-family: 'Orbitron', sans-serif;
-        font-size: 0.78rem;
-        color: rgba(255, 214, 107, 0.78);
+        font-size: 1rem;
+        color: rgba(255, 214, 107, 0.95);
         letter-spacing: 3px;
         text-transform: uppercase;
+        text-shadow: 0 0 10px rgba(255, 214, 107, 0.35);
     }
 
     .score-bar-players {
@@ -759,26 +825,34 @@
 
     .side-panel-label {
         font-family: 'Orbitron',sans-serif;
-        font-size: 0.72rem;
+        font-size: 1rem;
         text-align: center;
         white-space: nowrap;
         flex-shrink: 0;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        margin: 4px 0 6px;
+        width: 100%;
     }
 
         .side-panel-label.cyan {
             color: #3fe0ff;
+            text-shadow: 0 0 8px rgba(63,224,255,0.35);
         }
 
         .side-panel-label.gold {
-            color: rgba(255,214,107,0.85);
+            color: rgba(255,214,107,0.95);
+            text-shadow: 0 0 8px rgba(255,214,107,0.3);
         }
 
     .side-pieces-counter {
-        font-size: 0.6rem;
-        color: rgba(63,224,255,0.65);
+        font-size: 0.8rem;
+        color: rgba(63,224,255,0.85);
         font-family: 'Orbitron',sans-serif;
         text-align: center;
         flex-shrink: 0;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
     }
 
     .side-divider {
@@ -789,10 +863,16 @@
     }
 
     .side-dest-label {
-        font-size: 0.58rem;
-        color: rgba(255,255,255,0.38);
+        font-size: 1rem;
+        color: #3fe0ff;
         font-family: 'Orbitron',sans-serif;
         flex-shrink: 0;
+        text-align: center;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        margin: 4px 0 6px;
+        text-shadow: 0 0 8px rgba(63,224,255,0.35);
+        width: 100%;
     }
 
     .card-row-ls {
@@ -1004,13 +1084,14 @@
         }
 
     .deck-ls-label {
-        margin-top: 2px;
-        margin-bottom: 2px;
-        font-size: 0.48rem;
-        color: rgba(255,255,255,0.42);
+        margin-top: 3px;
+        margin-bottom: 3px;
+        font-size: 0.8rem;
+        color: rgba(255,255,255,0.7);
         font-family: 'Orbitron',sans-serif;
         white-space: nowrap;
         text-align: center;
+        letter-spacing: 0.5px;
     }
 
     /* ── Carusel destinații (un singur card vizibil + săgeți + dots) ── */
@@ -1111,7 +1192,7 @@
         .my-dest-card-mini img.route-thumb-plain {
             width: 100%;
             height: auto;
-            max-height: 120px;
+            max-height: 96px;
             object-fit: contain;
             object-position: center;
             background: transparent;
@@ -1124,7 +1205,7 @@
         }
 
     .my-dest-card-mini-label {
-        font-size: 0.82rem;
+        font-size: 0.72rem;
         color: #e8f4ff;
         padding: 6px 4px 8px;
         text-align: center;
@@ -1132,15 +1213,26 @@
         background: rgba(0,0,0,0.55);
         border-radius: 0 0 6px 6px;
         font-family: 'Orbitron',sans-serif;
-        letter-spacing: 0.3px;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
+
+        .my-dest-card-mini-label .dest-route-line {
+            display: block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
 
         .my-dest-card-mini-label .dest-pts {
             color: #ffd700;
             font-family: 'Orbitron',sans-serif;
-            font-size: 0.7rem;
+            font-size: 0.65rem;
             display: inline-block;
             margin-top: 4px;
+            white-space: nowrap;
         }
 
     .dest-carousel-empty {
@@ -1525,45 +1617,47 @@
         display: flex;
     }
 
-    /* ── ROUTE INSPECT (thumb → bottom sheet; harta rămâne vizibilă) ── */
+    /* ── ROUTE INSPECT (thumb → panou stânga-sus, peste zona mâinii; harta rămâne vizibilă) ── */
     .route-inspect-overlay {
         position: fixed;
         inset: 0;
         z-index: 650;
-        background: rgba(5, 7, 26, 0.38);
+        background: transparent; /* fără văl întunecat — vrem să rămână jocul complet vizibil */
         display: none;
-        align-items: flex-end;
-        justify-content: center;
-        padding: 10px 12px max(14px, env(safe-area-inset-bottom, 14px)) 12px;
+        align-items: flex-start;
+        justify-content: flex-start;
+        padding: 10px 12px;
+        pointer-events: none; /* doar cardul prinde click-uri; fundalul lasă harta utilizabilă */
     }
 
     .route-inspect-card {
         position: relative;
-        width: min(88vw, 440px);
-        max-width: min(88vw, 440px);
-        margin-bottom: max(6vh, 48px);
-        border-radius: 14px;
-        border: 1px solid rgba(63,224,255,0.28);
-        background: rgba(8, 10, 28, 0.82);
-        backdrop-filter: blur(6px);
-        -webkit-backdrop-filter: blur(6px);
-        padding: 10px 12px 12px;
-        box-shadow: 0 -12px 40px rgba(0,0,0,0.45);
+        pointer-events: auto;
+        width: min(40vw, 480px);
+        max-width: min(40vw, 480px);
+        margin: 8px 0 0 8px;
+        border-radius: 16px;
+        border: 1px solid rgba(63,224,255,0.38);
+        background: rgba(5, 7, 26, 0.94);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        padding: 14px 18px 18px;
+        box-shadow: 0 12px 44px rgba(0,0,0,0.55), 0 0 28px rgba(63,224,255,0.18);
     }
 
     .route-inspect-close {
         position: absolute;
-        top: 6px;
-        right: 8px;
+        top: 8px;
+        right: 10px;
         z-index: 2;
-        width: 30px;
-        height: 30px;
+        width: 34px;
+        height: 34px;
         border-radius: 8px;
         border: 1px solid rgba(255,255,255,0.22);
-        background: rgba(0,0,0,0.45);
-        color: rgba(255,255,255,0.9);
+        background: rgba(0,0,0,0.55);
+        color: rgba(255,255,255,0.92);
         font-family: 'Orbitron',sans-serif;
-        font-size: 0.72rem;
+        font-size: 0.85rem;
         cursor: pointer;
         line-height: 1;
         padding: 0;
@@ -1577,24 +1671,40 @@
     .route-inspect-img {
         display: block;
         max-width: 100%;
-        max-height: min(32vh, 300px);
+        max-height: min(38vh, 360px);
         width: auto;
         height: auto;
         margin: 0 auto;
         object-fit: contain;
         object-position: center;
         background: transparent;
-        border-radius: 8px;
+        border-radius: 10px;
     }
 
     .route-inspect-caption {
-        margin-top: 8px;
+        margin-top: 14px;
         text-align: center;
         font-family: 'Orbitron',sans-serif;
-        font-size: 0.7rem;
-        color: rgba(63,224,255,0.95);
-        line-height: 1.35;
+        font-size: 1.35rem;
+        font-weight: 600;
+        color: #3fe0ff;
+        line-height: 1.3;
+        letter-spacing: 0.5px;
+        text-shadow: 0 0 12px rgba(63,224,255,0.4);
+        word-break: break-word;
     }
+
+        .route-inspect-caption .ri-route {
+            display: block;
+        }
+
+        .route-inspect-caption .ri-meta {
+            display: block;
+            margin-top: 6px;
+            font-size: 0.95rem;
+            color: #ffd66b;
+            letter-spacing: 1px;
+        }
 
     .route-draw-actions {
         display: flex;
@@ -1920,8 +2030,10 @@
             if(!img||!cap||!ov)return;
             img.src=routeImgSrc(c);
             img.alt=(c.from||'')+' → '+(c.to||'');
-            var t=(c.type&&String(c.type).toLowerCase()==='long')?'Long':'Short';
-            cap.textContent=(c.from||'')+' → '+(c.to||'')+' · '+(c.points||0)+' pts · '+t;
+            var t=(c.type&&String(c.type).toLowerCase()==='long')?'🌟 Long':'⭐ Short';
+            cap.innerHTML =
+                '<span class="ri-route">' + escHtml((c.from||'') + ' → ' + (c.to||'')) + '</span>' +
+                '<span class="ri-meta">' + (c.points||0) + ' pts · ' + t + '</span>';
             ov.style.display='flex';
         }
         function closeRouteInspect(){
@@ -2021,8 +2133,10 @@
             div.innerHTML =
                 '<img class="route-card-img route-thumb-plain" src="' + routeImgSrc(c) + '" alt=""/>' +
                 '<div class="my-dest-card-mini-label">' +
-                    escHtml(c.from) + ' → ' + escHtml(c.to) +
-                    '<br/><span class="dest-pts">' + c.points + ' pts ' + (c.type === 'long' ? '🌟' : '⭐') + '</span>' +
+                    '<span class="dest-route-line" title="' + escHtml(c.from + ' → ' + c.to) + '">' +
+                        escHtml(c.from) + ' → ' + escHtml(c.to) +
+                    '</span>' +
+                    '<span class="dest-pts">' + c.points + ' pts ' + (c.type === 'long' ? '🌟' : '⭐') + '</span>' +
                 '</div>';
             viewport.appendChild(div);
 
@@ -3106,10 +3220,11 @@
                 var lbl = zone.querySelector('.player-label');
                 var pcs = zone.querySelector('.pieces-counter');
                 var row = zone.querySelector('.cards-row');
+                var rrow = zone.querySelector('.routes-row');
                 if(lbl) lbl.innerHTML = '<span style="color:' + opp.color + '">👾</span> ' + escHtml(opp.username);
-                if(pcs) pcs.textContent = '🚀 ' + opp.pieces;
+                if(pcs) pcs.textContent = '🚀 ' + opp.pieces + ' piese';
                 if(row){
-                    var maxVis = 15;
+                    var maxVis = 12;
                     var n = Math.max(0, Number(opp.cardCount) || 0);
                     var vis = Math.min(maxVis, n);
                     row.innerHTML = '';
@@ -3126,6 +3241,26 @@
                         more.textContent = '+' + (n - maxVis);
                         more.title = n + ' carduri în mână';
                         row.appendChild(more);
+                    }
+                }
+                if(rrow){
+                    var maxRVis = 6;
+                    var rn = Math.max(0, Number(opp.destinationCount) || 0);
+                    var rvis = Math.min(maxRVis, rn);
+                    rrow.innerHTML = '';
+                    for(var rc = 0; rc < rvis; rc++){
+                        var rimg = document.createElement('img');
+                        rimg.className = 'route-back-img';
+                        rimg.src = '/images/cards/backroute.png';
+                        rimg.alt = 'route';
+                        rrow.appendChild(rimg);
+                    }
+                    if(rn > maxRVis){
+                        var rmore = document.createElement('span');
+                        rmore.className = 'opponent-routes-more';
+                        rmore.textContent = '+' + (rn - maxRVis);
+                        rmore.title = rn + ' rute de destinație';
+                        rrow.appendChild(rmore);
                     }
                 }
             });
