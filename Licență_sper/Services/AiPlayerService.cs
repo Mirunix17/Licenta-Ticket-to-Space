@@ -6,24 +6,32 @@ namespace Licență_sper.Services
     // ── Discriminated AI actions ──────────────────────────────────────────────
     // Reprezintă DECIZIA AI-ului pentru un tur. Orchestrator-ul din hub o
     // traduce în apeluri către GameService (DrawBlindCards / DrawFaceUpCard /
-    // ClaimRoute), păstrând toate regulile server-side intacte.
+    // ClaimRoute / DrawRouteCards + ConfirmRoutes), păstrând toate regulile
+    // server-side intacte.
 
     public abstract record AiAction;
     public sealed record AiDrawBlind() : AiAction;
     public sealed record AiDrawFaceUp(int Slot) : AiAction;
     public sealed record AiClaimRoute(string RouteId, string Color, int UseColor, int UseJoker) : AiAction;
+    public sealed record AiDrawDestinations() : AiAction;
 
     /// <summary>
     /// Logica de decizie pentru AI-uri în singleplayer.
     ///
-    /// Modelul AI:
-    /// - Vede DOAR ce vede un jucător uman: propria mână, propriile destinații,
-    ///   face-up cards, ClaimedRoutes (publice), countul deck-urilor. NU
-    ///   citește mâinile altora și NU se uită în deck.
-    /// - Folosește Dijkstra peste graful rutelor neclaimate (sau claimate de
-    ///   el însuși) ca să planifice drumuri spre destinațiile sale, apoi
-    ///   alege fie un Claim pe o rută din plan, fie tragere de cărți de
-    ///   culoarea de care are nevoie.
+    /// MODELUL AI (vede ce vede un jucător uman):
+    /// - Propria mână de cărți / destinații, ClaimedRoutes publice, FaceUpCards,
+    ///   countul deck-urilor, piesele rămase ale tuturor. NU citește mâinile
+    ///   altora și NU se uită în deck.
+    ///
+    /// STRATEGIE (heuristic value-based, nu MCTS):
+    /// - Calculează drumurile Dijkstra pentru fiecare destinație neîncheiată.
+    /// - Evaluează FIECARE acțiune candidată (claim/draw face-up/draw blind/
+    ///   draw destinations) printr-o funcție de utilitate care ține cont de:
+    ///   * Punctele câștigate (curba TtR: 1→1, 2→2, 3→4, 4→7, 5→10, 6→15…).
+    ///   * Progresul spre completarea destinațiilor (urgent: completionsare).
+    ///   * Costul jokerilor consumați (jokerii sunt resurse rare).
+    ///   * Faza de joc (early/mid/end) — endgame înseamnă dump pe orice.
+    /// - Alege acțiunea cu valoarea maximă (decisive, nu probabilistic).
     /// </summary>
     public class AiPlayerService
     {
@@ -76,8 +84,6 @@ namespace Licență_sper.Services
                 var json = File.ReadAllText(path);
                 using var doc = JsonDocument.Parse(json);
 
-                // Structura fișierului e { "routes": [ {…}, … ] } — NU un array la root.
-                // Dacă cumva schimbă structura, fallback la rootul ca array (pentru compatibilitate).
                 JsonElement arr;
                 if (doc.RootElement.ValueKind == JsonValueKind.Array)
                     arr = doc.RootElement;
@@ -101,11 +107,6 @@ namespace Licență_sper.Services
                         segCount = segsEl.GetArrayLength();
                     if (segCount <= 0) continue;
 
-                    // ID-urile au formatul "city1-city2-timestamp". ParseRouteEndpoints
-                    // din GameService folosește exact aceleași 2 prefixe lowercase
-                    // pentru scoring (Union-Find la final). Deci pentru AI e CRITIC
-                    // să folosim aceleași string-uri ca să planificăm pe același
-                    // graf pe care se face și scoringul.
                     var parts = id.Split('-');
                     if (parts.Length < 2) continue;
                     var fromCity = parts[0].Trim().ToLowerInvariant();
@@ -118,8 +119,6 @@ namespace Licență_sper.Services
             }
             catch (Exception ex)
             {
-                // Nu lăsăm o eroare de I/O sau JSON să dărâme StartSingleplayerGame —
-                // AI-ul va trage orb / face-up și jocul va merge oricum.
                 Console.WriteLine($"[AI] EROARE la încărcare routes.json: {ex.Message}. AI-ul va folosi graf gol.");
                 return new List<RouteEdge>();
             }
@@ -143,21 +142,46 @@ namespace Licență_sper.Services
         // ── Public API — folosită de orchestrator-ul din hub ──────────────────
 
         /// <summary>
-        /// La startul jocului, AI-ul primește 3 rute scurte oferite și o rută
-        /// lungă forțată (deja în mână). Trebuie să păstreze minim 1 din cele 3.
-        /// Strategia: alegem un număr RANDOM între 1 și 3 (la fel ca un om care
-        /// decide câte vrea să țină) și păstrăm pe cele mai bune N după ratio
-        /// puncte/segmente (cu cât drumul cel mai scurt necesită mai puține piese,
-        /// cu atât e mai realist de completat).
+        /// La startul jocului, AI-ul primește 3 rute scurte oferite (plus 1 lungă
+        /// forțată, deja adăugată în mână).  Trebuie să păstreze minim 1 din cele
+        /// 3 oferite.  Strategia: scor expected-value = (1 − 2·prob_fail)·points,
+        /// unde prob_fail crește cu lungimea drumului celui mai scurt prin graf.
+        /// Păstrăm pe cele cu EV pozitiv (sau cea mai bună dacă toate sunt rele),
+        /// fără limită superioară de 3 — mai multe destinații = mai multe puncte
+        /// dacă le poți face.
         /// </summary>
         public List<string> PickInitialRoutesToKeep(
             GameState game,
             GamePlayer ai,
             List<DestinationCard> offered)
+            => PickRoutesToKeepCore(game, ai, offered, isInitial: true);
+
+        /// <summary>
+        /// În timpul jocului (DrawRouteCards), AI-ul primește 3 destinații dintre
+        /// care trebuie să păstreze minim 1.  Aceeași logică ca la inițial dar
+        /// mai conservativă — în mijlocul jocului pieselor le-au mai rămas mai
+        /// puține și e mai greu să mai facă rute lungi.
+        /// </summary>
+        public List<string> PickInTurnRoutesToKeep(
+            GameState game,
+            GamePlayer ai,
+            List<DestinationCard> offered)
+            => PickRoutesToKeepCore(game, ai, offered, isInitial: false);
+
+        private List<string> PickRoutesToKeepCore(
+            GameState game,
+            GamePlayer ai,
+            List<DestinationCard> offered,
+            bool isInitial)
         {
             if (offered == null || offered.Count == 0) return new List<string>();
 
-            var scored = new List<(DestinationCard card, double score)>();
+            // Piesele rămase definește cât de „realiste" sunt rute lungi noi.
+            int piecesAvail = ai.Pieces;
+            // Penalizare suplimentară mid-game — am mai puține piese și timp.
+            double midGameAdjust = isInitial ? 1.0 : 1.4;
+
+            var scored = new List<(DestinationCard card, double ev, int segments)>();
             foreach (var d in offered)
             {
                 var from = (d.From ?? "").Trim().ToLowerInvariant();
@@ -165,108 +189,220 @@ namespace Licență_sper.Services
                 var path = FindShortestPath(from, to, ai, game);
                 if (path == null)
                 {
-                    scored.Add((d, -100));
+                    // Nicio rută posibilă → eșec garantat. EV foarte negativ.
+                    scored.Add((d, -d.Points * 2.0, 999));
                     continue;
                 }
-                var ratio = d.Points / Math.Max(1.0, path.Value.totalSegments);
-                scored.Add((d, ratio));
+                int seg = path.Value.totalSegments;
+
+                // Probabilitate empirică de eșec: crește cu lungimea, scade când
+                // ai mai multe piese disponibile.
+                double pFail = seg switch
+                {
+                    <= 3 => 0.04,
+                    <= 5 => 0.08,
+                    <= 7 => 0.15,
+                    <= 10 => 0.30,
+                    <= 13 => 0.50,
+                    <= 16 => 0.70,
+                    _ => 0.85,
+                };
+                pFail *= midGameAdjust;
+                // Penalty când nu prea ai piese.
+                if (seg > piecesAvail) pFail = Math.Min(0.95, pFail + 0.3);
+                if (pFail > 0.95) pFail = 0.95;
+
+                // EV = (1-p)*points - p*points = (1 - 2p) * points
+                double ev = (1 - 2 * pFail) * d.Points;
+                scored.Add((d, ev, seg));
             }
 
-            // Pick random count 1..3 — exact ca un jucător uman care decide:
-            // uneori păstrează doar 1 (sigur), uneori toate 3 (lacom). Apoi luăm
-            // cele mai bune N după ratio.
-            int keepCount = Math.Min(offered.Count, Random.Shared.Next(1, 4));
-            return scored
-                .OrderByDescending(x => x.score)
-                .Take(keepCount)
-                .Select(x => x.card.Id)
-                .ToList();
+            // Forțat: păstrăm minim cea mai bună (regula jocului) ; restul DOAR
+            // dacă EV-ul lor e clar pozitiv.
+            var sorted = scored.OrderByDescending(x => x.ev).ToList();
+            var kept = new List<string> { sorted[0].card.Id };
+            foreach (var item in sorted.Skip(1))
+            {
+                if (item.ev > 0.5) kept.Add(item.card.Id);
+            }
+            Console.WriteLine($"[AI] {ai.Username} keeps {kept.Count}/{offered.Count} destinations (EVs: {string.Join(",", sorted.Select(s => $"{s.card.Id}={s.ev:F1}"))})");
+            return kept;
         }
 
         /// <summary>
-        /// Decide acțiunea principală pentru turul unui AI activ.
-        /// Returnează una dintre <see cref="AiClaimRoute"/>, <see cref="AiDrawFaceUp"/>
-        /// sau <see cref="AiDrawBlind"/>. NU returnează DrawRoutes (AI-ul nu trage
-        /// destinații suplimentare — joacă doar cu cele inițiale, e mai sigur și
-        /// suficient de bun la nivel Hard).
+        /// Decide acțiunea principală pentru turul unui AI activ.  Folosește un
+        /// sistem de evaluare value-based: fiecare acțiune candidată primește un
+        /// scor numeric, iar cea cu scorul maxim e aleasă.  Acțiuni candidate:
+        ///   • <see cref="AiClaimRoute"/> pentru fiecare rută claimable cu mâna curentă
+        ///   • <see cref="AiDrawFaceUp"/> pentru fiecare slot ne-null din bank
+        ///   • <see cref="AiDrawBlind"/> mereu disponibil
+        ///   • <see cref="AiDrawDestinations"/> doar în anumite condiții
         /// </summary>
         public AiAction DecideTurnAction(GameState game, GamePlayer ai)
         {
-            var openDests = GetOpenDestinations(ai, game);
             var counts = HandCounts(ai);
             var jokers = counts.GetValueOrDefault("joker", 0);
+            var openDests = GetOpenDestinations(ai, game);
 
-            // 1) Calculăm cel mai scurt drum pentru fiecare destinație neîncheiată.
-            // Sortăm planurile după cost (drumuri scurte primele = mai aproape de finalizare).
+            // ── 1) Planuri Dijkstra pentru destinațiile încă deschise ──────
             var plans = new List<(DestinationCard dest, int cost, List<RouteEdge> path)>();
             foreach (var d in openDests)
             {
                 var from = (d.From ?? "").Trim().ToLowerInvariant();
                 var to = (d.To ?? "").Trim().ToLowerInvariant();
-                var path = FindShortestPath(from, to, ai, game);
-                if (path == null) continue;
-                plans.Add((d, path.Value.totalSegments, path.Value.path));
+                var p = FindShortestPath(from, to, ai, game);
+                if (p == null) continue;
+                // Dacă drumul cere mai multe piese decât avem → DESTINAȚIE
+                // ABANDONATĂ (n-o putem completa).  O excludem din plan ca să
+                // nu construim mâna pentru ea inutil.
+                if (p.Value.totalSegments > ai.Pieces) continue;
+                plans.Add((d, p.Value.totalSegments, p.Value.path));
             }
             plans = plans.OrderBy(p => p.cost).ToList();
 
-            // 2) Strângem ID-urile rutelor relevante (în ordinea priorității) și
-            // cele de pe drumuri ca să știm și culorile de care avem nevoie.
-            var routesInPlan = new List<RouteEdge>();
+            // Set de ID-uri de rute pe planuri (neclaimate), cu multiplicitate
+            // (de câte ori apare ruta — sinergie între destinații).
+            var planRouteFreq = new Dictionary<string, int>();
+            var planRouteEdges = new Dictionary<string, RouteEdge>();
             foreach (var (_, _, path) in plans)
                 foreach (var e in path)
-                    if (!game.ClaimedRoutes.ContainsKey(e.Id) && !routesInPlan.Any(x => x.Id == e.Id))
-                        routesInPlan.Add(e);
+                {
+                    if (game.ClaimedRoutes.ContainsKey(e.Id)) continue;
+                    planRouteFreq[e.Id] = planRouteFreq.GetValueOrDefault(e.Id, 0) + 1;
+                    planRouteEdges[e.Id] = e;
+                }
 
-            // 3) Dacă putem revendica o rută de pe drumul planificat — facem asta.
-            // Preferăm rute mai SCURTE pe planuri prioritare (cost mic per claim).
-            foreach (var edge in routesInPlan)
+            // Culorile de care AI-ul are nevoie (pe planuri).
+            var planColors = new Dictionary<string, int>(); // color → cărți necesare cumulat
+            foreach (var (_, _, path) in plans)
             {
+                // Folosim cărțile pe care nu le avem deja.
+                var localCounts = new Dictionary<string, int>(counts);
+                int localJokers = jokers;
+                foreach (var e in path)
+                {
+                    if (game.ClaimedRoutes.ContainsKey(e.Id)) continue;
+                    var col = e.Color;
+                    if (col == "gray")
+                    {
+                        // Gray → folosește orice culoare. Adaugă la „needed" o
+                        // suprafață proporțională, dar nu e o culoare anume.
+                        continue;
+                    }
+                    int have = localCounts.GetValueOrDefault(col, 0);
+                    int need = Math.Max(0, e.Segments - have - localJokers);
+                    if (need > 0) planColors[col] = planColors.GetValueOrDefault(col, 0) + need;
+                    // simulează consumul ipotetic pentru următoarele rute
+                    int useColor = Math.Min(have, e.Segments);
+                    int useJoker = Math.Min(localJokers, e.Segments - useColor);
+                    localCounts[col] = have - useColor;
+                    localJokers -= useJoker;
+                }
+            }
+
+            // ── 2) Identifică „ruta țintă" — cea mai aproape de a fi claimable ──
+            // Definim deficitul = nr de cărți care lipsesc pentru a claim-ui.
+            (RouteEdge? edge, int deficit) nextTarget = (null, int.MaxValue);
+            foreach (var kv in planRouteEdges)
+            {
+                var edge = kv.Value;
+                if (ai.Pieces < edge.Segments) continue;
+                int def = ComputeCardDeficit(edge, counts, jokers);
+                // Sinergie: rutele cu multiplicitate mai mare au prioritate.
+                int adjustedDef = def - (planRouteFreq[edge.Id] - 1) * 2;
+                if (adjustedDef < nextTarget.deficit)
+                {
+                    nextTarget = (edge, adjustedDef);
+                }
+            }
+
+            // ── 3) Evaluăm toate acțiunile candidate ──
+            var candidates = new List<(AiAction action, double value, string why)>();
+
+            // 3a) ClaimRoute — pentru fiecare rută neclaimată ce poate fi compus claim valid
+            foreach (var edge in Edges)
+            {
+                if (game.ClaimedRoutes.ContainsKey(edge.Id)) continue;
                 if (ai.Pieces < edge.Segments) continue;
                 var claim = TryComposeClaim(edge, counts, jokers);
-                if (claim != null) return claim;
+                if (claim is not AiClaimRoute c) continue;
+
+                bool onPlan = planRouteFreq.ContainsKey(edge.Id);
+                bool completes = onPlan && DoesClaimCompleteDestination(edge, plans, ai, game);
+
+                double v = SegmentValue(edge.Segments); // baza: puncte câștigate
+
+                if (onPlan)
+                {
+                    // Bonus uriaș pentru rute pe drum: progres SIGUR spre destinații.
+                    v += edge.Segments * 6;
+                    // Sinergie: dacă ruta servește mai multe destinații, bonus extra.
+                    v += (planRouteFreq[edge.Id] - 1) * 8;
+                }
+                else if (openDests.Count > 0)
+                {
+                    // Filler — nu ajută la destinații deschise, are pondere mai mică.
+                    // Cu cât AI mai are destinații deschise, cu atât e mai risipitor
+                    // să consume piese pe filler.
+                    v *= edge.Segments >= 4 ? 0.55 : 0.30;
+                }
+
+                // Completare destinație → mare bonus (recuperăm punctele care
+                // altfel ar fi devenit penalizare).
+                if (completes)
+                {
+                    var completedDest = plans.FirstOrDefault(p => DoesClaimCompleteThisPlan(edge, p, ai, game));
+                    if (completedDest.dest != null)
+                        v += completedDest.dest.Points * 2.0; // +points la completion + scape penalitatea
+                }
+
+                // Cost joker — jokerii sunt valoroși; preferă să nu îi cheltui.
+                v -= c.UseJoker * 4.5;
+
+                // Endgame: piese ≤ 4 → claim agresiv pentru a goli; chiar și filler bun.
+                if (ai.Pieces <= 4)
+                {
+                    v += 15; // bonus general pentru orice claim în endgame
+                    if (game.LastRound) v += 10; // și mai urgent dacă deja s-a tras alarma
+                }
+
+                candidates.Add((c, v, onPlan ? (completes ? "claim+complete" : "claim plan") : "claim filler"));
             }
 
-            // 3.5) GREEDY FALLBACK: dacă nimic din plan nu e claimable, încearcă
-            // orice rută neclaimată de pe tablă care e accesibilă (puncte/segmente
-            // bune și destule cărți în mână). Asta:
-            //  - face AI-ul vizibil mai activ (userul vede mutări de claim mai des),
-            //  - blochează adversarii pe rute strategice chiar dacă nu sunt pe drumul
-            //    nostru, ceea ce e o strategie defensivă rezonabilă.
-            // Sortăm după valoare/segmente desc, apoi după segmente asc (rute scurte ușor de revendicat).
-            var allUnclaimed = Edges
-                .Where(e => !game.ClaimedRoutes.ContainsKey(e.Id))
-                .Where(e => ai.Pieces >= e.Segments)
-                .OrderByDescending(e => SegmentValue(e.Segments) / (double)e.Segments) // puncte/piesă desc
-                .ThenBy(e => e.Segments)
-                .ToList();
-            foreach (var edge in allUnclaimed)
-            {
-                var claim = TryComposeClaim(edge, counts, jokers);
-                if (claim != null) return claim;
-            }
-
-            // 4) Nici greedy nu găsește o rută — tragem cărți.
-            // 4a) Identificăm culorile de care avem nevoie pe rutele din plan.
-            var neededColors = new HashSet<string>();
-            foreach (var edge in routesInPlan)
-            {
-                if (edge.Color == "gray") continue; // gray e flexibil, nu o culoare anume
-                neededColors.Add(edge.Color);
-            }
-
-            // 4b) Dacă există o carte face-up de culoarea necesară (sau joker), o luăm.
-            // Joker e mereu util DAR nu poate fi tras ca a doua carte; orchestrator-ul
-            // gestionează asta când caută slot 2.
+            // 3b) DrawFaceUp — pentru fiecare slot non-null
             for (int i = 0; i < game.FaceUpCards.Length; i++)
             {
-                var c = game.FaceUpCards[i];
-                if (c == null) continue;
-                if (c == "joker") return new AiDrawFaceUp(i);
-                if (neededColors.Contains(c)) return new AiDrawFaceUp(i);
+                var card = game.FaceUpCards[i];
+                if (card == null) continue;
+                double v = ValueOfFaceUpCard(card, planColors, nextTarget.edge, counts, ai, game);
+                candidates.Add((new AiDrawFaceUp(i), v, $"face-up {card}"));
             }
 
-            // 4c) Niciun face-up util — tragem orb (deck). Garantat 2 cărți, încheie turul.
-            return new AiDrawBlind();
+            // 3c) DrawBlind — mereu disponibil
+            {
+                double v = ValueOfBlindDraw(ai, plans, planColors);
+                candidates.Add((new AiDrawBlind(), v, "blind"));
+            }
+
+            // 3d) DrawDestinations — doar în condiții speciale
+            if (ShouldConsiderDestinationDraw(game, ai, openDests, plans))
+            {
+                double v = ValueOfDestinationDraw(game, ai, openDests, plans);
+                candidates.Add((new AiDrawDestinations(), v, "draw destinations"));
+            }
+
+            // ── 4) Pick best ──
+            if (candidates.Count == 0)
+            {
+                // Fallback: blind este mereu legal.
+                return new AiDrawBlind();
+            }
+            var best = candidates.OrderByDescending(c => c.value).First();
+            Console.WriteLine(
+                $"[AI] {ai.Username} pieces={ai.Pieces} hand=[{string.Join(",", ai.Hand)}] " +
+                $"openDests={openDests.Count} planRoutes={planRouteFreq.Count} → " +
+                $"chose '{best.why}' value={best.value:F1}");
+            return best.action;
         }
 
         /// <summary>
@@ -287,48 +423,235 @@ namespace Licență_sper.Services
         };
 
         /// <summary>
-        /// Alege un slot pentru a DOUA tragere face-up. Joker e interzis ca a doua carte.
-        /// Preferă culori utile; fallback: orice non-joker; dacă nu există, returnează null
-        /// (orchestrator-ul va ignora și turul se va încheia natural când CardDrawsThisTurn=2
-        /// nu mai poate fi atins — server-ul oricum nu va lăsa joker ca a 2-a).
+        /// Alege un slot pentru a DOUA tragere face-up. Joker e interzis ca a doua
+        /// carte. Preferă culori utile (țintă / plan / mâna majoritară); fallback:
+        /// orice non-joker; dacă nu există returnează null.
         /// </summary>
         public int? PickSecondFaceUpSlot(GameState game, GamePlayer ai)
         {
-            // Re-calculăm planurile o singură dată — e ieftin.
+            var counts = HandCounts(ai);
+            var jokers = counts.GetValueOrDefault("joker", 0);
             var openDests = GetOpenDestinations(ai, game);
-            var neededColors = new HashSet<string>();
+
+            var plans = new List<(DestinationCard dest, int cost, List<RouteEdge> path)>();
             foreach (var d in openDests)
             {
                 var from = (d.From ?? "").Trim().ToLowerInvariant();
                 var to = (d.To ?? "").Trim().ToLowerInvariant();
-                var path = FindShortestPath(from, to, ai, game);
-                if (path == null) continue;
-                foreach (var e in path.Value.path)
-                {
-                    if (game.ClaimedRoutes.ContainsKey(e.Id)) continue;
-                    if (e.Color != "gray") neededColors.Add(e.Color);
-                }
+                var p = FindShortestPath(from, to, ai, game);
+                if (p == null) continue;
+                if (p.Value.totalSegments > ai.Pieces) continue;
+                plans.Add((d, p.Value.totalSegments, p.Value.path));
             }
 
-            int? fallbackNonJoker = null;
+            var planColors = new HashSet<string>();
+            foreach (var (_, _, path) in plans)
+                foreach (var e in path)
+                {
+                    if (game.ClaimedRoutes.ContainsKey(e.Id)) continue;
+                    if (e.Color != "gray") planColors.Add(e.Color);
+                }
+
+            // Pasul 1: caută EXACT o culoare necesară pe plan.
             for (int i = 0; i < game.FaceUpCards.Length; i++)
             {
                 var c = game.FaceUpCards[i];
                 if (c == null) continue;
-                if (c == "joker") continue; // ilegal ca a 2-a tragere
-                if (neededColors.Contains(c)) return i;
-                fallbackNonJoker ??= i;
+                if (c == "joker") continue;
+                if (planColors.Contains(c)) return i;
             }
-            return fallbackNonJoker;
+
+            // Pasul 2: caută culoarea pe care o AI deja mulți (≥2) — accumulation.
+            int? bestSlot = null;
+            int bestCount = 0;
+            for (int i = 0; i < game.FaceUpCards.Length; i++)
+            {
+                var c = game.FaceUpCards[i];
+                if (c == null) continue;
+                if (c == "joker") continue;
+                int have = counts.GetValueOrDefault(c, 0);
+                if (have > bestCount)
+                {
+                    bestCount = have;
+                    bestSlot = i;
+                }
+            }
+            if (bestSlot != null && bestCount >= 2) return bestSlot;
+
+            // Pasul 3: orice non-joker disponibil.
+            for (int i = 0; i < game.FaceUpCards.Length; i++)
+            {
+                var c = game.FaceUpCards[i];
+                if (c == null) continue;
+                if (c == "joker") continue;
+                return i;
+            }
+            return null;
+        }
+
+        // ── Funcții de evaluare a valorii (heuristic) ───────────────────────
+
+        private double ValueOfFaceUpCard(
+            string card,
+            Dictionary<string, int> planColors,
+            RouteEdge? targetEdge,
+            Dictionary<string, int> counts,
+            GamePlayer ai,
+            GameState game)
+        {
+            // Joker: extrem de util (singura constrângere e că nu poate fi a 2-a
+            // tragere — orchestrator-ul gestionează asta).
+            if (card == "joker") return 11.0;
+
+            double v = 1.8; // baza pentru orice carte
+
+            // Culoarea exactă a țintei imediate → bonus mare.
+            if (targetEdge != null && targetEdge.Color != "gray" && targetEdge.Color == card)
+            {
+                v = 9.0;
+                // Cu cât suntem mai aproape de a claim-ui (deficit mic), cu atât e mai urgent.
+                int deficit = ComputeCardDeficit(targetEdge, counts, counts.GetValueOrDefault("joker", 0));
+                if (deficit <= 2) v += 3.0;
+            }
+            // Culoare necesară pe orice plan.
+            else if (planColors.TryGetValue(card, out var needed) && needed > 0)
+            {
+                v = 5.5;
+                v += Math.Min(2.0, needed * 0.3); // mai mult necesar → mai valoros
+            }
+            else
+            {
+                // Carte de o culoare pe care o AVEM mulți deja → util pentru filler / rute gray.
+                int have = counts.GetValueOrDefault(card, 0);
+                if (have >= 3) v = 3.0;
+            }
+
+            // Penalizare: dacă mâna e deja saturată cu culoarea asta, e redundant.
+            int hand = counts.GetValueOrDefault(card, 0);
+            if (hand >= 6) v -= 1.5;
+
+            return v;
+        }
+
+        private double ValueOfBlindDraw(
+            GamePlayer ai,
+            List<(DestinationCard dest, int cost, List<RouteEdge> path)> plans,
+            Dictionary<string, int> planColors)
+        {
+            // 2 cărți random. Valoarea așteptată = 2 × util mediu.
+            // Cu cât AVEM mai puține cărți, cu atât blind e mai valoros (variety).
+            double v = 4.5;
+            if (ai.Hand.Count < 4) v += 1.5;
+            // Dacă FaceUpCards arată numai joker / culori inutile, blind devine
+            // automat mai bun ca alternativă.
+            return v;
+        }
+
+        private bool ShouldConsiderDestinationDraw(
+            GameState game,
+            GamePlayer ai,
+            List<DestinationCard> openDests,
+            List<(DestinationCard dest, int cost, List<RouteEdge> path)> plans)
+        {
+            // Nu trage destinații dacă jocul e în ultima rundă — nu ai timp să le faci.
+            if (game.LastRound) return false;
+            // Nu trage dacă ai prea puține piese — drumuri lungi noi ar fi sinucidere.
+            if (ai.Pieces < 14) return false;
+            // Dacă toate destinațiile sunt completate sau abandonate (nu sunt în plans)
+            // ȘI mai ai piese suficiente — ai nevoie de scop nou.
+            int activelyPursued = plans.Count;
+            int openCount = openDests.Count;
+            // Caz 1: toate destinațiile completate (openDests=0) → trage neapărat.
+            if (openCount == 0) return true;
+            // Caz 2: toate destinațiile rămase sunt ABANDONATE (în openDests dar
+            // NU în plans, fiindcă plans le-a exclus când cost > pieces).
+            if (openCount > 0 && activelyPursued == 0) return true;
+            // Caz 3: 1 destinație ușoară aproape gata + multe piese → poți risca încă una.
+            if (openCount <= 1 && ai.Pieces >= 22 && activelyPursued >= 1) return true;
+            return false;
+        }
+
+        private double ValueOfDestinationDraw(
+            GameState game,
+            GamePlayer ai,
+            List<DestinationCard> openDests,
+            List<(DestinationCard dest, int cost, List<RouteEdge> path)> plans)
+        {
+            // Valoarea așteptată e moderată (3 destinații noi random, max 1-3 ținute).
+            double v = 6.5;
+            if (openDests.Count == 0) v += 6.0; // urgent: ai rămas fără scop
+            if (ai.Pieces >= 22) v += 2.0;       // pot face rute lungi
+            if (ai.Pieces < 16) v -= 5.0;        // risc de eșec
+            return v;
+        }
+
+        /// <summary>
+        /// Câte cărți IPOTENICE i-ar lipsi AI-ului pentru a revendica această
+        /// rută acum (dacă ar avea pieselele suficiente).  Folosit la prioritizare.
+        /// </summary>
+        private static int ComputeCardDeficit(
+            RouteEdge edge,
+            Dictionary<string, int> counts,
+            int jokers)
+        {
+            int seg = edge.Segments;
+            if (edge.Color != "gray")
+            {
+                int have = counts.GetValueOrDefault(edge.Color, 0);
+                int deficit = Math.Max(0, seg - have - jokers);
+                return deficit;
+            }
+            else
+            {
+                // Gray → cu culoarea cea mai abundentă.
+                int best = 0;
+                foreach (var kv in counts)
+                {
+                    if (kv.Key == "joker") continue;
+                    if (kv.Value > best) best = kv.Value;
+                }
+                return Math.Max(0, seg - best - jokers);
+            }
+        }
+
+        /// <summary>Verifică dacă claim-uirea acestei rute închide TOATE rutele pe drumul unui plan.</summary>
+        private bool DoesClaimCompleteDestination(
+            RouteEdge edge,
+            List<(DestinationCard dest, int cost, List<RouteEdge> path)> plans,
+            GamePlayer ai,
+            GameState game)
+        {
+            foreach (var p in plans)
+                if (DoesClaimCompleteThisPlan(edge, p, ai, game))
+                    return true;
+            return false;
+        }
+
+        private bool DoesClaimCompleteThisPlan(
+            RouteEdge edge,
+            (DestinationCard dest, int cost, List<RouteEdge> path) plan,
+            GamePlayer ai,
+            GameState game)
+        {
+            // Toate rutele de pe drumul planului ar trebui să fie:
+            //  - claimate deja de noi, SAU
+            //  - exact muchia pe care vrem să o revendicăm acum.
+            foreach (var e in plan.path)
+            {
+                if (e.Id == edge.Id) continue;
+                if (!game.ClaimedRoutes.TryGetValue(e.Id, out var info)) return false;
+                if (info.PlayerId != ai.ConnectionId) return false;
+            }
+            return true;
         }
 
         // ── Dijkstra ──────────────────────────────────────────────────────────
 
         /// <summary>
         /// Cel mai scurt drum (în număr de segmente) între două orașe, prin rute
-        /// neclaimate sau claimate de noi. Costul rutelor noastre = 0 (deja le
-        /// avem), costul rutelor neclaimate = segments. Cele claimate de alți
-        /// jucători sunt excluse complet (nu se pot folosi).
+        /// neclaimate sau claimate de noi. Costul rutelor noastre = 0, cel al
+        /// rutelor neclaimate = segments. Cele claimate de alți jucători sunt
+        /// excluse complet.
         /// </summary>
         private (int totalSegments, List<RouteEdge> path)? FindShortestPath(
             string fromCity, string toCity, GamePlayer ai, GameState game)
@@ -352,12 +675,11 @@ namespace Licență_sper.Services
 
                 foreach (var e in neighbors)
                 {
-                    // Determinăm dacă putem folosi muchia:
                     int cost;
                     if (game.ClaimedRoutes.TryGetValue(e.Id, out var info))
                     {
-                        if (info.PlayerId != ai.ConnectionId) continue; // claimată de un adversar
-                        cost = 0; // deja a noastră
+                        if (info.PlayerId != ai.ConnectionId) continue;
+                        cost = 0;
                     }
                     else
                     {
@@ -399,11 +721,7 @@ namespace Licență_sper.Services
             return d;
         }
 
-        /// <summary>
-        /// Destinațiile care NU sunt încă complete (From și To nu sunt în aceeași
-        /// componentă conexă în graful rutelor revendicate de noi). Folosește
-        /// același Union-Find ca <c>EvaluateAllPlayers</c>.
-        /// </summary>
+        /// <summary>Destinațiile încă nedeschise (capete neconectate în graful nostru).</summary>
         private List<DestinationCard> GetOpenDestinations(GamePlayer ai, GameState game)
         {
             var myRouteEndpoints = new List<(string a, string b)>();
@@ -415,7 +733,6 @@ namespace Licență_sper.Services
                 myRouteEndpoints.Add((parts[0].Trim().ToLowerInvariant(), parts[1].Trim().ToLowerInvariant()));
             }
 
-            // Union-Find simplu pe orașele atinse de rutele noastre
             var parent = new Dictionary<string, string>();
             string Find(string x)
             {
@@ -433,7 +750,6 @@ namespace Licență_sper.Services
                 var from = (d.From ?? "").Trim().ToLowerInvariant();
                 var to = (d.To ?? "").Trim().ToLowerInvariant();
                 if (string.IsNullOrEmpty(from) || string.IsNullOrEmpty(to)) continue;
-                // Dacă vreun capăt nu apare deloc în rutele noastre → cu siguranță nu e încă conex.
                 if (!parent.ContainsKey(from) || !parent.ContainsKey(to)) { result.Add(d); continue; }
                 if (Find(from) != Find(to)) result.Add(d);
             }
@@ -462,7 +778,6 @@ namespace Licență_sper.Services
             }
             else
             {
-                // Gray: alegem culoarea cu cele mai multe cărți (≠ joker).
                 var bestColor = "";
                 int bestCount = 0;
                 foreach (var kv in counts)
@@ -472,7 +787,6 @@ namespace Licență_sper.Services
                 }
                 if (bestColor.Length == 0)
                 {
-                    // Doar jokeri în mână — încercăm claim cu 0 cărți de culoare + jokeri.
                     if (jokers >= seg) return new AiClaimRoute(edge.Id, "white", 0, seg);
                     return null;
                 }
