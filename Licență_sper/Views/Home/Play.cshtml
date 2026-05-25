@@ -681,6 +681,33 @@
         border-radius: 12px;
     }
 
+    /* "Active turn" highlight — aplicat doar pe chip-ul jucătorului al cărui rând este.
+       Folosește aceeași paletă auriu ca lider-ul vechi, plus un puls subtil ca să fie
+       evident că e indicator de „acum joacă", nu de cine duce în clasament. */
+    .score-row-active .score-chip-pts {
+        color: #ffd66b !important;
+        text-shadow: 0 0 10px rgba(255, 214, 107, 0.85);
+    }
+
+    .score-row-active {
+        background: rgba(255, 214, 107, 0.12);
+        border-radius: 12px;
+        box-shadow: 0 0 0 1px rgba(255, 214, 107, 0.45) inset,
+                    0 0 14px rgba(255, 214, 107, 0.25);
+        animation: scoreActivePulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes scoreActivePulse {
+        0%, 100% {
+            box-shadow: 0 0 0 1px rgba(255, 214, 107, 0.45) inset,
+                        0 0 12px rgba(255, 214, 107, 0.2);
+        }
+        50% {
+            box-shadow: 0 0 0 1px rgba(255, 214, 107, 0.7) inset,
+                        0 0 22px rgba(255, 214, 107, 0.45);
+        }
+    }
+
     /* ── MIDDLE ── */
     /* Lățime plafonată: pe monitoare late 0.33fr face coloane de sute de px → cărți „uriașe”. Același plafon = mână = bancă, consistent între browsere. */
     .zone-middle {
@@ -1814,6 +1841,15 @@
 
         var playerScores = { me: 0, opp1: 0, opp2: 0, opp3: 0, opp4: 0 };
 
+        // Cui îi e rândul ACUM (ConnectionId, sau '' / null = nimănui — ex. selecție inițială de rute, game over).
+        // Sursa de adevăr este serverul: `data.currentPlayerId` din GameState și `data.currentPlayerId` din TurnChanged.
+        var currentTurnPlayerId = '';
+
+        // Maparea slot-uri oponent → ConnectionId (paralel cu chip-urile #scoreOpp1..4).
+        // Populat la fiecare `updateOpponentDisplay`; folosit în `updateScoreTable` ca să decidem
+        // care chip primește highlight-ul „rândul curent".
+        var opponentIds = ['', '', '', ''];
+
         function addScore(playerId, segments) {
             var pts = segmentsToPoints(segments);
             playerScores[playerId] = (playerScores[playerId] || 0) + pts;
@@ -1843,8 +1879,15 @@
             var ids = ['me','opp1','opp2','opp3','opp4'];
             var domIds = ['scoreMe','scoreOpp1','scoreOpp2','scoreOpp3','scoreOpp4'];
             var chips = document.querySelectorAll('#scoreTableBody .score-chip');
-            var maxScore = 0;
-            ids.forEach(function(id){ if(playerScores[id] > maxScore) maxScore = playerScores[id]; });
+            // Slot-uri → ConnectionId. Slot 0 = "me", restul vin din opponentIds (în ordinea zonelor).
+            var slotPlayerIds = [
+                String(myPlayerId || ''),
+                String(opponentIds[0] || ''),
+                String(opponentIds[1] || ''),
+                String(opponentIds[2] || ''),
+                String(opponentIds[3] || '')
+            ];
+            var activeId = String(currentTurnPlayerId || '');
             ids.forEach(function(id, i) {
                 var el = document.getElementById(domIds[i]);
                 if (!el) return;
@@ -1858,8 +1901,12 @@
                     setTimeout(function(){ el.classList.remove('score-flash'); }, 600);
                 }
                 if (chips[i]) {
-                    if (maxScore > 0 && newVal === maxScore) chips[i].classList.add('score-row-leading');
-                    else chips[i].classList.remove('score-row-leading');
+                    // Highlight: doar jucătorul al cărui rând este (NU mai folosim max-score).
+                    var isActive = !!activeId && slotPlayerIds[i] === activeId;
+                    if (isActive) chips[i].classList.add('score-row-active');
+                    else chips[i].classList.remove('score-row-active');
+                    // Cleanup: în caz că pe undeva e încă aplicată vechea clasă „leading", o curățăm.
+                    chips[i].classList.remove('score-row-leading');
                 }
             });
             applyMyColorToScoreChip();
@@ -1937,6 +1984,10 @@
             isMultiplayer = false;
             myIsReady = false;
             isMyTurn = false;
+            // Curățăm highlight-ul de "rândul curent" — la game over / exit nu mai are sens.
+            currentTurnPlayerId = '';
+            opponentIds = ['', '', '', ''];
+            try{ updateScoreTable(); }catch(e){}
             stopLobbyTimer();
             stopTurnTimer();
             var bar = document.getElementById('turnTimerBar');
@@ -2667,6 +2718,13 @@
                 }catch(e1){}
             }
 
+            // Sincronizează highlight-ul "rândul curent" cu data.currentPlayerId din GameState.
+            // Aplicabil atât în multiplayer cât și în singleplayer (turele AI-urilor sunt și ele
+            // raportate prin currentPlayerId — ConnectionId sintetic ai-{lobby}-{n}).
+            if(data && Object.prototype.hasOwnProperty.call(data, 'currentPlayerId')){
+                currentTurnPlayerId = String(data.currentPlayerId || '');
+            }
+
             // Actualizează scorul și piesele mele
             if(data.players){
                 data.players.forEach(function(p){
@@ -2698,6 +2756,9 @@
         function onYourTurn(data){
             isMyTurn = true;
             myFaceUpDrawsThisTurn = 0;
+            // Acum jucătorul ACTIV sunt eu — actualizăm highlight-ul „rândul curent".
+            currentTurnPlayerId = String(myPlayerId || '');
+            try{ updateScoreTable(); }catch(e){}
             setActionsEnabled(true);
             var label = '🧑‍🚀 Rândul tău!';
             if(data && data.lastRound){
@@ -2716,11 +2777,16 @@
             if(data && data.isOut){
                 setActionsEnabled(false);
                 stopTurnTimer();
+                // Jucătorul „out" nu mai are tură — păstrăm currentTurnPlayerId așa cum e
+                // (serverul va trimite TurnChanged separat cu noul jucător activ).
                 showTurnIndicator('👾 ' + escHtml(data.currentPlayerName) + ' - out');
                 return;
             }
             isMyTurn = (data.currentPlayerId === myPlayerId);
             myFaceUpDrawsThisTurn = 0;
+            // Sincronizează highlight-ul cu jucătorul al cărui rând este conform serverului.
+            currentTurnPlayerId = String(data.currentPlayerId || '');
+            try{ updateScoreTable(); }catch(e){}
             setActionsEnabled(isMyTurn);
             if(!isMyTurn){
                 var label = '👾 Rând: ' + escHtml(data.currentPlayerName);
@@ -2849,6 +2915,8 @@
             var scoreKeys = ['opp1','opp2','opp3','opp4'];
             var oppChips  = document.querySelectorAll('#scoreTableBody .score-chip:not(.score-chip-me)');
             var seps      = document.querySelectorAll('#scoreTableBody .score-bar-sep');
+            // Reset paralel: slot-ul i din opponentIds trebuie să corespundă chip-ului opp(i+1).
+            opponentIds = ['', '', '', ''];
             for(var ci = 0; ci < oppChips.length; ci++){
                 var chip = oppChips[ci];
                 var opp  = opponents[ci];
@@ -2865,6 +2933,7 @@
                 if(nameEl) nameEl.textContent = '👾 ' + escHtml(opp.username);
                 if(dotEl){ dotEl.style.background = opp.color; dotEl.style.color = opp.color; }
                 playerScores[scoreKeys[ci]] = opp.score;
+                opponentIds[ci] = String(opp.id || '');
             }
             updateScoreTable();
         }
