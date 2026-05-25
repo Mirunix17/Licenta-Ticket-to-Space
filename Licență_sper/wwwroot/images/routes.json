@@ -1698,9 +1698,9 @@
       ]
     },
     {
-      "id": "haedi-zaniah-1771606996143",
-      "from": "Haedi",
-      "to": "Zaniah",
+      "id": "zaniah-saturn-1771606996143",
+      "from": "Zaniah",
+      "to": "Saturn",
       "color": "gray",
       "tunnel": false,
       "segments": [
@@ -2841,8 +2841,8 @@
       ]
     },
     {
-      "id": "aldebaran-arcturus-1771610128060",
-      "from": "Aldebaran",
+      "id": "aldebar-arcturus-1771610128060",
+      "from": "Aldebar",
       "to": "Arcturus",
       "color": "gray",
       "tunnel": false,
@@ -2878,8 +2878,8 @@
       ]
     },
     {
-      "id": "aldebaran-neptune-1771610167493",
-      "from": "Aldebaran",
+      "id": "aldebar-neptune-1771610167493",
+      "from": "Aldebar",
       "to": "Neptune",
       "color": "white",
       "tunnel": false,
@@ -2915,8 +2915,8 @@
       ]
     },
     {
-      "id": "aldebaran-zibal-1771610242994",
-      "from": "Aldebaran",
+      "id": "aldebar-zibal-1771610242994",
+      "from": "Aldebar",
       "to": "Zibal",
       "color": "blue",
       "tunnel": false,
@@ -2952,8 +2952,8 @@
       ]
     },
     {
-      "id": "aldebaran-jupiter-1771610307084",
-      "from": "Aldebaran",
+      "id": "aldebar-jupiter-1771610307084",
+      "from": "Aldebar",
       "to": "Jupiter",
       "color": "gray",
       "tunnel": true,
