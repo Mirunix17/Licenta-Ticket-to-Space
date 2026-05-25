@@ -2038,7 +2038,6 @@
             document.getElementById('mpMenuModal').style.display='none';
             cancelClaim();
             isMultiplayer = false;
-            isServerGame = false;
             myIsReady = false;
             isMyTurn = false;
             // Curățăm highlight-ul de "rândul curent" — la game over / exit nu mai are sens.
@@ -2119,8 +2118,6 @@
 
         var hubConnection   = null;
         var isMultiplayer   = false;
-        // Joc cu stare pe server (multiplayer SAU singleplayer vs AI) — același hub SignalR.
-        var isServerGame    = false;
         var myPlayerId      = '';
         var myPlayerColor   = '#3fe0ff';
         var myIsReady       = false;
@@ -2527,13 +2524,10 @@
         }
 
         function onRouteSelectionPhase(data){
-            // Pornește board-ul (multiplayer + singleplayer vs AI)
-            isServerGame = true;
+            // Pornește board-ul
             document.getElementById('gameBoard').style.display = 'grid';
             gameStarted = true;
             randomizeBankCards();
-            if(hubConnection && hubConnection.connectionId)
-                myPlayerId = hubConnection.connectionId;
 
             // Singleplayer reconnect-hints: salvăm lobbyId + prev connectionId
             // DEVREME (chiar din faza de route-selection), ca să putem reconecta
@@ -2668,7 +2662,7 @@
 
         function onHandState(d){
             if(!d || !d.hand) return;
-            // sync complet cu mâna reală de pe server (multiplayer + singleplayer)
+            // sync complet cu mâna reală de pe server (multiplayer)
             allCards.forEach(function(c){ counts[c] = 0; });
             d.hand.forEach(function(c){
                 counts[c] = (counts[c] || 0) + 1;
@@ -2768,8 +2762,8 @@
                 if(bc) bc.querySelector('img').src = '/images/cards/' + c + '.png';
             }
 
-            // Sincronizează isMyTurn cu sursa de adevăr (server) — MP și singleplayer vs AI
-            if(isServerGame && myPlayerId && data && data.currentPlayerId != null){
+            // Sincronizează isMyTurn cu sursa de adevăr (server) — evită „nu e rândul tău” după rețea/desync
+            if(isMultiplayer && myPlayerId && data && data.currentPlayerId != null){
                 var pOv = null;
                 try{ pOv = document.getElementById('pauseOverlay'); }catch(e0){}
                 var paused = pOv && pOv.style.display === 'flex';
@@ -3399,22 +3393,16 @@
         // ── Overrides pentru multiplayer ─────────────────────────
 
         function onRouteClick(route){
-            if(claimedRoutes[route.id] !== undefined) return;
-            if(isServerGame && !isMyTurn){ showToast('Nu e rândul tău!'); return; }
-            selectedRoute = route;
-            showConfirmPanel(route);
-        }
-
-        function submitClaimToServer(route, color, useColor, useJoker){
-            cancelClaim();
-            if(!hubConnection){
-                showToast('Nu ești conectat la server.');
-                return;
+            if(isMultiplayer){
+                if(!isMyTurn){ showToast('Nu e rândul tău!'); return; }
+                if(claimedRoutes[route.id] !== undefined){ return; }
+                selectedRoute = route;
+                showConfirmPanel(route);
+            } else {
+                if(claimedRoutes[route.id] !== undefined) return;
+                selectedRoute = route;
+                showConfirmPanel(route);
             }
-            hubConnection.invoke('ClaimRoute', route.id, color, useColor, useJoker).catch(function(err){
-                console.error('[ClaimRoute]', err);
-                showToast('Nu s-a putut revendica ruta.');
-            });
         }
 
         function claimRoute(){
@@ -3425,42 +3413,43 @@
             var useColor = selectedClaimPlan.useColor;
             var useJoker = selectedClaimPlan.useJoker;
             selectedColor = color;
-            var colorLbl = CLAIM_COLOR_LABELS[color] || color;
 
-            if(myPieces < n){ showToast('Nu ai destule piese! (' + myPieces + ' rămase)'); cancelClaim(); return; }
+            if(myPieces < n){ showToast('Not enough pieces! (' + myPieces + ' left)'); cancelClaim(); return; }
 
-            // Multiplayer + singleplayer vs AI: același panou de alegere + același ClaimRoute pe server.
-            if(isServerGame){
+            if(isMultiplayer){
                 if(useJoker > 0){
                     document.getElementById('jokerMsg').textContent =
-                        'Vei folosi ' + useColor + ' × ' + colorLbl + ' și ' + useJoker + ' joker'
-                        + (useJoker > 1 ? 'i' : '') + '. Continui?';
+                        'Ai nevoie de ' + useJoker + ' Joker(s) în plus față de ' + useColor + ' × ' + color + '. Folosești?';
                     document.getElementById('jokerDialog').style.display = 'flex';
                     jokerCallback = function(yes){
                         document.getElementById('jokerDialog').style.display = 'none';
-                        if(yes) submitClaimToServer(route, color, useColor, useJoker);
-                        else cancelClaim();
+                        if(yes){
+                            cancelClaim();
+                            hubConnection.invoke('ClaimRoute', route.id, color, useColor, useJoker);
+                        } else {
+                            showToast('Nu ai suficiente cărți ' + color + ' fără jokers!');
+                            cancelClaim();
+                        }
                     };
                 } else {
-                    submitClaimToServer(route, color, useColor, 0);
+                    cancelClaim();
+                    hubConnection.invoke('ClaimRoute', route.id, color, useColor, 0);
                 }
-                return;
-            }
-
-            // Mod local vechi (demo/offline) — păstrat doar dacă startGame() fără server.
-            if(useJoker > 0){
-                document.getElementById('jokerMsg').textContent =
-                    'Vei folosi ' + useColor + ' × ' + colorLbl + ' și ' + useJoker + ' joker'
-                    + (useJoker > 1 ? 'i' : '') + '. Continui?';
-                document.getElementById('jokerDialog').style.display = 'flex';
-                jokerCallback = function(yes){
-                    document.getElementById('jokerDialog').style.display = 'none';
-                    if(yes) doDiscard(color, useColor, useJoker, route);
-                    else cancelClaim();
-                };
             } else {
-                cancelClaim();
-                doDiscard(color, useColor, 0, route);
+                // singleplayer original
+                if(useJoker > 0){
+                    document.getElementById('jokerMsg').textContent =
+                        'You need ' + useJoker + ' Joker(s) in addition to ' + useColor + ' ' + color + ' card(s). Use them?';
+                    document.getElementById('jokerDialog').style.display = 'flex';
+                    jokerCallback = function(yes){
+                        document.getElementById('jokerDialog').style.display = 'none';
+                        if(yes){ doDiscard(color, useColor, useJoker, route); }
+                        else { showToast('Not enough ' + color + ' cards without jokers!'); cancelClaim(); }
+                    };
+                } else {
+                    cancelClaim();
+                    doDiscard(color, useColor, 0, route);
+                }
             }
         }
 
