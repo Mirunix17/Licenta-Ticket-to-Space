@@ -8,7 +8,7 @@
     </video>
     <div class="home-hero-overlay"></div>
 
-    <!-- Carusel cu 2 slide-uri; fundalul video rămâne mereu același, doar
+    <!-- Carusel cu 3 slide-uri; fundalul video rămâne mereu același, doar
          conținutul se schimbă cu swipe / săgeți. -->
     <div class="home-carousel" id="homeCarousel" data-active="0">
 
@@ -86,6 +86,49 @@
                 </div>
             </div>
         </div>
+
+        <!-- Slide 2: „A universe easy to learn..." + pași + Victory -->
+        <div class="home-slide" data-slide="2">
+            <div class="home-how-content">
+                <h2 class="home-how-title">A universe easy to learn,<br />impossible to master</h2>
+
+                <div class="home-how-steps">
+                    <div class="home-how-step">
+                        <span class="home-how-step-num">Step 01</span>
+                        <h3 class="home-how-step-title">Collect Starship Cards</h3>
+                        <p class="home-how-step-body">
+                            Each turn, draw cards representing different classes of spacecraft —
+                            from nimble scouts to massive colony ships. Match card colors to claim routes.
+                        </p>
+                    </div>
+                    <div class="home-how-step">
+                        <span class="home-how-step-num">Step 02</span>
+                        <h3 class="home-how-step-title">Claim Hyperspace Lanes</h3>
+                        <p class="home-how-step-body">
+                            Play matching cards to deploy your starships along a route between
+                            two celestial bodies. Longer routes through deep space score more points.
+                        </p>
+                    </div>
+                    <div class="home-how-step">
+                        <span class="home-how-step-num">Step 03</span>
+                        <h3 class="home-how-step-title">Complete Mission Tickets</h3>
+                        <p class="home-how-step-body">
+                            Secret Mission Tickets challenge you to connect distant worlds.
+                            Complete them for bonus points — or fail, and lose points at game's end.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="home-how-victory">
+                    <span class="home-how-victory-eyebrow">Victory</span>
+                    <h3 class="home-how-victory-title">Galactic Supremacy</h3>
+                    <p class="home-how-victory-body">
+                        The commander with the highest total score — routes and completed missions —
+                        rules the galaxy.
+                    </p>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Săgeată >>> spre dreapta (next) -->
@@ -106,6 +149,7 @@
     <div class="carousel-dots" id="homeCarouselDots">
         <button type="button" class="dot is-active" onclick="goToSlide(0)" aria-label="Slide 1"></button>
         <button type="button" class="dot" onclick="goToSlide(1)" aria-label="Slide 2"></button>
+        <button type="button" class="dot" onclick="goToSlide(2)" aria-label="Slide 3"></button>
     </div>
 </section>
 
@@ -118,7 +162,7 @@
         width: 100vw;
         left: 50%;
         margin-left: -50vw;
-        min-height: calc(100vh - 72px);
+        min-height: calc(100vh - 56px);
         overflow: hidden;
         display: flex;
         align-items: center;
@@ -153,7 +197,7 @@
         /* Avem nevoie de înălțime explicită ca slide-urile (poziționate absolut)
            să ocupe spațiul. Folosim min-height egal cu zona vizibilă a hero-ului
            minus padding-uri laterale. */
-        min-height: min(720px, calc(100vh - 72px - 4rem));
+        min-height: min(760px, calc(100vh - 56px - 4rem));
         padding: 2rem 0;
     }
 
@@ -343,6 +387,103 @@
         line-height: 1.35;
     }
 
+    /* ── Slide 2: „A universe easy to learn..." (3 pași + Victory) ── */
+    .home-how-content { text-align: center; }
+
+    .home-how-title {
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-weight: 700;
+        font-size: clamp(1.8rem, 3.8vw, 2.9rem);
+        color: #c4a8ff;
+        text-shadow: 0 0 24px rgba(139,92,255,0.55), 0 0 10px rgba(196,168,255,0.25);
+        margin: 0 0 2.4rem 0;
+        letter-spacing: 0.8px;
+        line-height: 1.18;
+    }
+
+    .home-how-steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 2.4rem;
+        margin: 0 0 2.6rem 0;
+    }
+
+    .home-how-step {
+        text-align: left;
+        padding: 0.4rem 0 0.4rem 1.4rem;
+        border-left: 2px solid rgba(196,168,255,0.45);
+        box-shadow: -2px 0 14px -8px rgba(196,168,255,0.40);
+    }
+
+    .home-how-step-num {
+        display: block;
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #c4a8ff;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        text-shadow: 0 0 10px rgba(139,92,255,0.45);
+        margin: 0 0 0.7rem 0;
+    }
+
+    .home-how-step-title {
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-weight: 700;
+        font-size: clamp(1.05rem, 1.4vw, 1.3rem);
+        color: #f0e6ff;
+        margin: 0 0 0.85rem 0;
+        line-height: 1.25;
+        text-shadow: 0 1px 8px rgba(0,0,0,0.55);
+    }
+
+    .home-how-step-body {
+        font-size: clamp(0.92rem, 1.05vw, 1.02rem);
+        line-height: 1.6;
+        color: rgba(232,222,255,0.85);
+        margin: 0;
+        text-shadow: 0 1px 8px rgba(0,0,0,0.55);
+    }
+
+    /* Blocul „Victory / Galactic Supremacy" — delimitat cu un separator subtil
+       de cele 3 coloane de mai sus. */
+    .home-how-victory {
+        padding-top: 1.8rem;
+        border-top: 1px solid rgba(196,168,255,0.22);
+        max-width: 760px;
+        margin: 0 auto;
+    }
+
+    .home-how-victory-eyebrow {
+        display: block;
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #c4a8ff;
+        letter-spacing: 4px;
+        text-transform: uppercase;
+        text-shadow: 0 0 12px rgba(139,92,255,0.55);
+        margin: 0 0 0.55rem 0;
+    }
+
+    .home-how-victory-title {
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-weight: 700;
+        font-size: clamp(1.5rem, 2.6vw, 2.05rem);
+        color: #f0e6ff;
+        margin: 0 0 0.9rem 0;
+        line-height: 1.2;
+        text-shadow: 0 0 18px rgba(139,92,255,0.40), 0 1px 8px rgba(0,0,0,0.55);
+    }
+
+    .home-how-victory-body {
+        font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+        line-height: 1.65;
+        color: rgba(232,222,255,0.88);
+        margin: 0;
+        text-shadow: 0 1px 8px rgba(0,0,0,0.55);
+    }
+
     /* ── Săgeți de navigare (>>> / <<<) ──
        Fără fundal, fără ramă — doar chevronii liberi pe video. */
     .carousel-arrow {
@@ -463,6 +604,7 @@
         .home-hero-desc { margin-left: auto; margin-right: auto; }
         .home-stat-card { min-width: 130px; padding: 0.9rem 1.4rem; }
         .home-stat-value { font-size: 1.4rem; }
+        .home-how-steps { grid-template-columns: 1fr; gap: 1.4rem; }
         .carousel-arrow-next { right: 1rem; padding: 0.4rem 0.5rem; }
         .carousel-arrow-prev { left: 1rem; padding: 0.4rem 0.5rem; }
         .carousel-arrow .chev { width: 22px; height: 22px; border-width: 5px; }
@@ -477,7 +619,7 @@
 </style>
 
 <script>
-    // ── Carusel: 2 slide-uri pe același fundal video ──
+    // ── Carusel: 3 slide-uri pe același fundal video ──
     // Slide-urile sunt poziționate absolut peste același container. La schimbare:
     //  - slide-ul vechi capătă `.exit-left` (forward) sau pierde `.is-active` (backward,
     //    cade pe default → translateX(80px), adică „iese spre dreapta");
