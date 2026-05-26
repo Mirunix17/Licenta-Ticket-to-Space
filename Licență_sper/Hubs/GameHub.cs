@@ -11,6 +11,14 @@ namespace Licență_sper.Hubs
     {
         private const int TurnDurationSeconds = 120;
         private const int DisconnectGraceSeconds = 60;
+        /// <summary>
+        /// Grace mai larg la singleplayer: nu există adversari umani care să aștepte;
+        /// AI-ul e oprit oricum pe pauză. 3 minute acoperă comod un refresh sau o
+        /// pierdere temporară de conexiune (Wi-Fi flake, schimbare rețea). Close-tab
+        /// / close-browser sunt out-of-scope intenționat — sessionStorage e per-tab
+        /// și nu mai oferim auto-resume cross-tab.
+        /// </summary>
+        private const int SingleplayerDisconnectGraceSeconds = 180;
 
         private readonly GameService _game;
         private readonly AiPlayerService _ai;
@@ -265,6 +273,17 @@ namespace Licență_sper.Hubs
             var uid = GetUserId() ?? "";
             var username = Context.User?.Identity?.Name ?? "Commander";
 
+            // Politică: păstrăm doar UN meci SP per utilizator. Dacă utilizatorul are
+            // un meci SP anterior (eventual pe pauză după disconnect), îl șterge complet
+            // aici, înainte să creăm unul nou. Asta evită acumularea de meciuri orfane
+            // în memorie peste run-uri repetate de „Joc Nou".
+            if (!string.IsNullOrEmpty(uid))
+            {
+                var abandoned = _game.AbandonSingleplayerGamesForUser(uid);
+                if (abandoned > 0)
+                    Console.WriteLine($"[SP] StartSingleplayerGame: abandonat {abandoned} meci(uri) SP anterior(e) pentru user {uid}.");
+            }
+
             (Lobby lobby, GameState game) created;
             try
             {
@@ -426,7 +445,14 @@ namespace Licență_sper.Hubs
             }
 
             await SendHandStateToCaller(result.Game, Context.ConnectionId);
-            await BroadcastGameState(result.Game);
+            // NOTĂ: NU mai facem BroadcastGameState aici (cu currentPlayerId încă pe
+            // jucătorul care a claimat). Motiv: pe client-ul lui, `onGameState` ar
+            // seta `isMyTurn = (currentPlayerId === myPlayerId)` la TRUE, re-activând
+            // butoanele în fereastra dintre acest broadcast și BroadcastGameState din
+            // AdvanceTurn (currentPlayerId = următorul jucător). Asta îi permitea să
+            // dea click pe alte acțiuni „infinit" până când AdvanceTurn ajungea pe
+            // canal. AdvanceTurn va face un BroadcastGameState propriu, cu noile
+            // claimedRoutes incluse, deci nu pierdem nimic vizual.
             if (result.BeganLastRound)
             {
                 await _hubContext.Clients.Group(result.Game.LobbyId).SendAsync("LastRound", new
@@ -515,14 +541,18 @@ namespace Licență_sper.Hubs
 
         public override async Task OnDisconnectedAsync(Exception? exception)
         {
-            // dacă e în meci, îl marcăm disconnected + pauză (60s). Dacă nu, îl scoatem din lobby normal.
-            var (game, player) = _game.SuspendOnDisconnect(Context.ConnectionId, DisconnectGraceSeconds);
+            // Detectăm SP înainte ca SuspendOnDisconnect să mute conexiunea din index.
+            var preGame = _game.GetGameByConnection(Context.ConnectionId);
+            var isSp = preGame != null && _game.IsSingleplayerGame(preGame);
+            var grace = isSp ? SingleplayerDisconnectGraceSeconds : DisconnectGraceSeconds;
+
+            var (game, player) = _game.SuspendOnDisconnect(Context.ConnectionId, grace);
             if (game != null && player != null)
             {
                 await _hubContext.Clients.Group(game.LobbyId).SendAsync("GamePaused", new
                 {
                     username = player.Username,
-                    secondsLeft = DisconnectGraceSeconds
+                    secondsLeft = grace
                 });
                 _ = RunDisconnectGraceCountdown(game.LobbyId, player.ConnectionId);
             }
