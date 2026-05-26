@@ -8,80 +8,109 @@
     </video>
     <div class="home-hero-overlay"></div>
 
-    <div class="home-hero-content">
-        <div class="home-hero-top">
-            <div class="home-hero-logo">
-                <img src="~/images/logo.png" alt="Licență_sper logo" />
-            </div>
-            <div class="home-hero-text">
-                <h1 class="home-hero-title">Conquer the Galaxy.<br />One Route at a Time.</h1>
-                <p class="home-hero-desc">
-                    From the frozen moons of Europa to the crimson dunes of Mars,
-                    from the hydrogen storms of Jupiter to the ancient rings of Saturn —
-                    chart your fleet across the solar system and beyond.
-                </p>
+    <!-- Carusel cu 2 slide-uri; fundalul video rămâne mereu același, doar
+         conținutul se schimbă cu swipe / săgeți. -->
+    <div class="home-carousel" id="homeCarousel" data-active="0">
+
+        <!-- Slide 0: introducerea principală -->
+        <div class="home-slide is-active" data-slide="0">
+            <div class="home-hero-content">
+                <div class="home-hero-top">
+                    <div class="home-hero-logo">
+                        <img src="~/images/logo.png" alt="Licență_sper logo" />
+                    </div>
+                    <div class="home-hero-text">
+                        <h1 class="home-hero-title">Conquer the Galaxy.<br />One Route at a Time.</h1>
+                        <p class="home-hero-desc">
+                            From the frozen moons of Europa to the crimson dunes of Mars,
+                            from the hydrogen storms of Jupiter to the ancient rings of Saturn —
+                            chart your fleet across the solar system and beyond.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="home-hero-stats">
+                    <div class="home-stat-card">
+                        <span class="home-stat-icon" aria-hidden="true">👥</span>
+                        <span class="home-stat-value">2 – 5</span>
+                        <span class="home-stat-label">Players</span>
+                    </div>
+                    <div class="home-stat-card">
+                        <span class="home-stat-icon" aria-hidden="true">⏱</span>
+                        <span class="home-stat-value">30 – 60</span>
+                        <span class="home-stat-label">min</span>
+                    </div>
+                    <div class="home-stat-card">
+                        <span class="home-stat-icon" aria-hidden="true">🎂</span>
+                        <span class="home-stat-value">8+</span>
+                        <span class="home-stat-label">Ages</span>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <div class="home-hero-stats">
-            <div class="home-stat-card">
-                <span class="home-stat-icon" aria-hidden="true">👥</span>
-                <span class="home-stat-value">2 – 5</span>
-                <span class="home-stat-label">Players</span>
-            </div>
-            <div class="home-stat-card">
-                <span class="home-stat-icon" aria-hidden="true">⏱</span>
-                <span class="home-stat-value">30 – 60</span>
-                <span class="home-stat-label">min</span>
-            </div>
-            <div class="home-stat-card">
-                <span class="home-stat-icon" aria-hidden="true">🎂</span>
-                <span class="home-stat-value">8+</span>
-                <span class="home-stat-label">Ages</span>
+        <!-- Slide 1: „What is Ticket to Space?" + tabel componente -->
+        <div class="home-slide" data-slide="1">
+            <div class="home-about-content">
+                <h2 class="home-about-title">What is Ticket to Space?</h2>
+                <div class="home-about-prose">
+                    <p>
+                        From the barren craters of Mercury to the icy reaches of the Kuiper Belt,
+                        <strong>Ticket to Space</strong> sends you on a breathtaking voyage across the solar system —
+                        and into the interstellar dark beyond.
+                    </p>
+                    <p>
+                        Collect starship cards, claim hyperspace lanes between worlds, and complete
+                        Mission Tickets connecting distant star systems. The commander who builds the
+                        most ambitious network of interstellar routes claims eternal glory.
+                    </p>
+                </div>
+
+                <div class="home-about-stats">
+                    <div class="home-about-card">
+                        <span class="home-about-card-num">1</span>
+                        <span class="home-about-card-label">Interstellar Map Board</span>
+                    </div>
+                    <div class="home-about-card">
+                        <span class="home-about-card-num">110</span>
+                        <span class="home-about-card-label">Illustrated Spaceship Cards</span>
+                    </div>
+                    <div class="home-about-card">
+                        <span class="home-about-card-num">240</span>
+                        <span class="home-about-card-label">Colored Starships</span>
+                    </div>
+                    <div class="home-about-card">
+                        <span class="home-about-card-num">46</span>
+                        <span class="home-about-card-label">Interstellar Routes</span>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
-</section>
 
-<section class="home-about">
-    <div class="home-about-content">
-        <h2 class="home-about-title">What is Ticket to Space?</h2>
-        <div class="home-about-prose">
-            <p>
-                From the barren craters of Mercury to the icy reaches of the Kuiper Belt,
-                <strong>Ticket to Space</strong> sends you on a breathtaking voyage across the solar system —
-                and into the interstellar dark beyond.
-            </p>
-            <p>
-                Collect starship cards, claim hyperspace lanes between worlds, and complete
-                Mission Tickets connecting distant star systems. The commander who builds the
-                most ambitious network of interstellar routes claims eternal glory.
-            </p>
-        </div>
+    <!-- Săgeată >>> spre dreapta (next) -->
+    <button type="button" class="carousel-arrow carousel-arrow-next" onclick="nextSlide()" aria-label="Next slide">
+        <span class="chev"></span>
+        <span class="chev"></span>
+        <span class="chev"></span>
+    </button>
 
-        <div class="home-about-stats">
-            <div class="home-about-card">
-                <span class="home-about-card-num">1</span>
-                <span class="home-about-card-label">Interstellar Map Board</span>
-            </div>
-            <div class="home-about-card">
-                <span class="home-about-card-num">110</span>
-                <span class="home-about-card-label">Illustrated Spaceship Cards</span>
-            </div>
-            <div class="home-about-card">
-                <span class="home-about-card-num">240</span>
-                <span class="home-about-card-label">Colored Starships</span>
-            </div>
-            <div class="home-about-card">
-                <span class="home-about-card-num">46</span>
-                <span class="home-about-card-label">Interstellar Routes</span>
-            </div>
-        </div>
+    <!-- Săgeată <<< spre stânga (prev) -->
+    <button type="button" class="carousel-arrow carousel-arrow-prev" onclick="prevSlide()" aria-label="Previous slide">
+        <span class="chev"></span>
+        <span class="chev"></span>
+        <span class="chev"></span>
+    </button>
+
+    <!-- Puncte de navigare -->
+    <div class="carousel-dots" id="homeCarouselDots">
+        <button type="button" class="dot is-active" onclick="goToSlide(0)" aria-label="Slide 1"></button>
+        <button type="button" class="dot" onclick="goToSlide(1)" aria-label="Slide 2"></button>
     </div>
 </section>
 
 <style>
-    /* ── Home hero (video background) ───────────────────────────────
+    /* ── Home hero (video background) ──
        Breakout din .container din _Layout.cshtml: secțiunea ocupă întreaga
        lățime a viewport-ului indiferent de constrângerea părintelui. */
     .home-hero {
@@ -89,13 +118,11 @@
         width: 100vw;
         left: 50%;
         margin-left: -50vw;
-        /* înălțimea: tot ce rămâne sub navbar (≈72px) — nu vrem scroll inițial */
         min-height: calc(100vh - 72px);
         overflow: hidden;
         display: flex;
         align-items: center;
         justify-content: center;
-        /* compensăm padding-ul container-ului părinte ca să nu se vadă bandă */
         margin-top: -1rem;
     }
 
@@ -118,11 +145,42 @@
         z-index: 1;
     }
 
-    .home-hero-content {
+    /* ── Carusel ── */
+    .home-carousel {
         position: relative;
         z-index: 2;
-        width: min(1300px, 94%);
-        padding: 2.5rem 0;
+        width: min(1300px, 92%);
+        /* Avem nevoie de înălțime explicită ca slide-urile (poziționate absolut)
+           să ocupe spațiul. Folosim min-height egal cu zona vizibilă a hero-ului
+           minus padding-uri laterale. */
+        min-height: min(720px, calc(100vh - 72px - 4rem));
+        padding: 2rem 0;
+    }
+
+    .home-slide {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        transform: translateX(80px);
+        transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+        pointer-events: none;
+    }
+    .home-slide.is-active {
+        opacity: 1;
+        transform: translateX(0);
+        pointer-events: auto;
+    }
+    .home-slide.exit-left {
+        opacity: 0;
+        transform: translateX(-80px);
+    }
+
+    .home-hero-content,
+    .home-about-content {
+        width: 100%;
     }
 
     .home-hero-top {
@@ -152,8 +210,6 @@
     }
 
     .home-hero-desc {
-        /* cyan mai deschis decât --space-cyan (#3fe0ff) pentru o lectură mai aerată
-           pe fundalul video — fără să cadă în alb pur. */
         color: #b8f1ff;
         font-size: clamp(1.1rem, 1.5vw, 1.4rem);
         line-height: 1.6;
@@ -162,7 +218,7 @@
         text-shadow: 0 2px 14px rgba(0,0,0,0.65), 0 0 18px rgba(63,224,255,0.10);
     }
 
-    /* ── Casete cu statistici (Players / min / Ages) ── */
+    /* ── Casete cu statistici (Players / min / Ages) — slide 0 ── */
     .home-hero-stats {
         display: flex;
         justify-content: center;
@@ -210,48 +266,24 @@
         text-transform: uppercase;
     }
 
-    /* ── Sectiunea „What is Ticket to Space?" (sub hero) ──
-       Fără background propriu: lăsăm wallpaper-ul de body al aplicației să
-       transpară. Delimitată de o linie albă subtilă în partea de sus. */
-    .home-about {
-        position: relative;
-        width: 100vw;
-        left: 50%;
-        margin-left: -50vw;
-        padding: 6rem 0 7rem;
-        overflow: hidden;
-        background: transparent;
-        border-top: 1px solid rgba(255,255,255,0.85);
-        box-shadow: 0 -1px 18px rgba(255,255,255,0.10);
-    }
+    /* ── Slide 1: „What is Ticket to Space?" ── */
+    .home-about-content { text-align: center; }
 
-    .home-about-content {
-        position: relative;
-        z-index: 1;
-        width: min(1200px, 94%);
-        margin: 0 auto;
-        text-align: center;
-    }
-
-    /* Paleta cromatică: violet/purpuriu (--space-purple = #8b5cff) ca să se
-       potrivească cu nuanțele dominante din video5.mp4. */
     .home-about-title {
         font-family: 'Orbitron', 'Exo 2', sans-serif;
         font-weight: 700;
         font-size: clamp(2rem, 4vw, 3.2rem);
-        color: #c4a8ff; /* violet luminos — vizibil pe overlay-ul dark */
+        color: #c4a8ff;
         text-shadow: 0 0 24px rgba(139,92,255,0.55), 0 0 10px rgba(196,168,255,0.25);
-        margin: 0 0 2.4rem 0;
+        margin: 0 0 2rem 0;
         letter-spacing: 1px;
     }
 
     .home-about-prose {
-        /* fără max-width — proza se întinde la fel ca grid-ul de carduri de mai jos
-           (până la marginile .home-about-content, adică min(1200px, 94%)). */
-        margin: 0 0 3.6rem 0;
+        margin: 0 0 2.8rem 0;
         font-size: clamp(1rem, 1.3vw, 1.22rem);
         line-height: 1.75;
-        color: rgba(232,222,255,0.92); /* warm-white cu nuanță violet-foarte-subtilă */
+        color: rgba(232,222,255,0.92);
         text-align: center;
         text-shadow: 0 1px 10px rgba(0,0,0,0.6);
     }
@@ -260,17 +292,15 @@
     .home-about-prose p:last-child { margin-bottom: 0; }
 
     .home-about-prose strong {
-        color: #d6b8ff; /* violet-pastel pentru „Ticket to Space" — pop subtil în paragraf */
+        color: #d6b8ff;
         font-weight: 600;
         text-shadow: 0 0 14px rgba(139,92,255,0.50);
     }
 
-    /* Grid cu 4 cifre cheie despre conținutul jocului */
     .home-about-stats {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
         gap: 1.4rem;
-        margin-top: 1rem;
     }
 
     .home-about-card {
@@ -298,7 +328,7 @@
         font-family: 'Orbitron', 'Exo 2', sans-serif;
         font-weight: 700;
         font-size: clamp(2rem, 3.4vw, 3rem);
-        color: #c4a8ff; /* same violet ca titlul */
+        color: #c4a8ff;
         text-shadow: 0 0 20px rgba(139,92,255,0.55), 0 0 8px rgba(196,168,255,0.25);
         line-height: 1;
     }
@@ -310,6 +340,112 @@
         text-transform: uppercase;
         text-align: center;
         line-height: 1.35;
+    }
+
+    /* ── Săgeți de navigare (>>> / <<<) ── */
+    .carousel-arrow {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 5;
+        background: rgba(4,6,16,0.35);
+        border: 1px solid rgba(63,224,255,0.20);
+        border-radius: 50%;
+        cursor: pointer;
+        padding: 0.7rem 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.05rem; /* aproape suprapuse */
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        opacity: 0.85;
+        transition: opacity 0.25s ease, background 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+    }
+
+    .carousel-arrow:hover,
+    .carousel-arrow:focus-visible {
+        opacity: 1;
+        background: rgba(63,224,255,0.12);
+        border-color: rgba(63,224,255,0.55);
+    }
+
+    .carousel-arrow-next { right: 2rem; }
+    .carousel-arrow-prev { left: 2rem; }
+
+    /* Chevroni — pătrate cu 2 borduri groase rotite 45° → formează „>" */
+    .carousel-arrow .chev {
+        display: block;
+        width: 18px;
+        height: 18px;
+        border-top: 5px solid var(--space-cyan);
+        border-right: 5px solid var(--space-cyan);
+        filter: drop-shadow(0 0 6px rgba(63,224,255,0.55));
+        transition: border-color 0.2s ease, opacity 0.2s ease;
+    }
+
+    /* Next: chevronii pointează la dreapta */
+    .carousel-arrow-next .chev {
+        transform: rotate(45deg);
+        margin-left: -10px; /* overlap între chevroni pentru aspect >>> */
+    }
+    .carousel-arrow-next .chev:nth-child(1) { opacity: 0.4; margin-left: 0; }
+    .carousel-arrow-next .chev:nth-child(2) { opacity: 0.7; }
+    .carousel-arrow-next .chev:nth-child(3) { opacity: 1; }
+
+    /* Prev: aceeași construcție rotită 180° pentru <<< */
+    .carousel-arrow-prev .chev {
+        transform: rotate(-135deg);
+        margin-left: -10px;
+    }
+    .carousel-arrow-prev .chev:nth-child(1) { opacity: 1; margin-left: 0; }
+    .carousel-arrow-prev .chev:nth-child(2) { opacity: 0.7; }
+    .carousel-arrow-prev .chev:nth-child(3) { opacity: 0.4; }
+
+    .carousel-arrow:hover .chev,
+    .carousel-arrow:focus-visible .chev {
+        border-color: #b8f1ff;
+    }
+
+    /* Săgeata e ascunsă când nu mai e direcție disponibilă (extrema). */
+    .carousel-arrow.is-disabled {
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(-50%) scale(0.85);
+    }
+
+    /* ── Puncte de navigare ── */
+    .carousel-dots {
+        position: absolute;
+        left: 50%;
+        bottom: 1.5rem;
+        transform: translateX(-50%);
+        z-index: 5;
+        display: flex;
+        gap: 0.7rem;
+    }
+
+    .carousel-dots .dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.25);
+        border: 1px solid rgba(255,255,255,0.45);
+        cursor: pointer;
+        padding: 0;
+        transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .carousel-dots .dot:hover {
+        background: rgba(63,224,255,0.35);
+        border-color: rgba(63,224,255,0.7);
+    }
+
+    .carousel-dots .dot.is-active {
+        background: var(--space-cyan);
+        border-color: var(--space-cyan);
+        transform: scale(1.25);
+        box-shadow: 0 0 12px rgba(63,224,255,0.6);
     }
 
     /* ── Responsive ── */
@@ -329,10 +465,121 @@
         .home-hero-desc { margin-left: auto; margin-right: auto; }
         .home-stat-card { min-width: 130px; padding: 0.9rem 1.4rem; }
         .home-stat-value { font-size: 1.4rem; }
-        .home-about { padding: 4rem 0 5rem; }
-        .home-about-prose { text-align: center; }
+        .carousel-arrow-next { right: 1rem; padding: 0.5rem 0.7rem; }
+        .carousel-arrow-prev { left: 1rem; padding: 0.5rem 0.7rem; }
+        .carousel-arrow .chev { width: 14px; height: 14px; border-width: 4px; }
     }
     @@media (max-width: 520px) {
         .home-about-stats { grid-template-columns: 1fr; }
     }
 </style>
+
+<script>
+    // ── Carusel: 2 slide-uri pe același fundal video ──
+    // Slide-urile sunt poziționate absolut peste același container. La schimbare:
+    //  - slide-ul vechi capătă `.exit-left` (forward) sau pierde `.is-active` (backward,
+    //    cade pe default → translateX(80px), adică „iese spre dreapta");
+    //  - slide-ul nou primește `.is-active` → animă din ultima poziție în (0,0).
+    // Direcția de intrare la „prev" e naturală: slide-ul curent (cel cu `.exit-left`
+    // de la o tranziție anterioară) e la translateX(-80px), așa că intră de la stânga.
+    (function () {
+        var carousel = document.getElementById('homeCarousel');
+        if (!carousel) return;
+        var slides = Array.prototype.slice.call(carousel.querySelectorAll('.home-slide'));
+        var dotsWrap = document.getElementById('homeCarouselDots');
+        var dots = dotsWrap ? Array.prototype.slice.call(dotsWrap.querySelectorAll('.dot')) : [];
+        var nextBtn = document.querySelector('.carousel-arrow-next');
+        var prevBtn = document.querySelector('.carousel-arrow-prev');
+        var active = 0;
+        var isAnimating = false;
+
+        function updateArrows() {
+            if (prevBtn) prevBtn.classList.toggle('is-disabled', active === 0);
+            if (nextBtn) nextBtn.classList.toggle('is-disabled', active === slides.length - 1);
+        }
+
+        function updateDots() {
+            dots.forEach(function (d, i) { d.classList.toggle('is-active', i === active); });
+        }
+
+        function go(target) {
+            if (target === active || target < 0 || target >= slides.length || isAnimating) return;
+            var forward = target > active;
+            var oldSlide = slides[active];
+            var newSlide = slides[target];
+
+            // Curățăm clase de la tranziții anterioare pe slide-ul nou (poate aveau exit-left)
+            newSlide.classList.remove('exit-left');
+
+            if (forward) {
+                oldSlide.classList.remove('is-active');
+                oldSlide.classList.add('exit-left'); // iese spre stânga
+            } else {
+                // backward: slide-ul vechi pierde is-active → cade pe default (translateX 80px) → iese spre dreapta
+                oldSlide.classList.remove('is-active', 'exit-left');
+            }
+
+            newSlide.classList.add('is-active');
+            active = target;
+            updateDots();
+            updateArrows();
+
+            isAnimating = true;
+            setTimeout(function () { isAnimating = false; }, 600); // > durata tranziției CSS
+        }
+
+        // Expunem global pentru onclick din HTML
+        window.goToSlide = go;
+        window.nextSlide = function () { go(active + 1); };
+        window.prevSlide = function () { go(active - 1); };
+
+        // ── Swipe touch ──
+        var touchStartX = 0, touchStartY = 0, touchStartT = 0, touching = false;
+        carousel.addEventListener('touchstart', function (e) {
+            if (e.touches.length !== 1) return;
+            touching = true;
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+            touchStartT = Date.now();
+        }, { passive: true });
+        carousel.addEventListener('touchend', function (e) {
+            if (!touching) return;
+            touching = false;
+            var dx = (e.changedTouches[0].clientX - touchStartX);
+            var dy = (e.changedTouches[0].clientY - touchStartY);
+            var dt = Date.now() - touchStartT;
+            if (dt > 700) return;
+            if (Math.abs(dx) < 50) return;
+            if (Math.abs(dx) < Math.abs(dy)) return; // mai degrabă scroll vertical
+            if (dx < 0) window.nextSlide(); else window.prevSlide();
+        }, { passive: true });
+
+        // ── Mouse drag (opțional, pentru desktop) ──
+        var mouseDown = false, mouseStartX = 0, mouseStartT = 0;
+        carousel.addEventListener('mousedown', function (e) {
+            // ignorăm click-urile pe butoane/elemente interactive
+            if (e.target.closest('button, a')) return;
+            mouseDown = true;
+            mouseStartX = e.clientX;
+            mouseStartT = Date.now();
+        });
+        window.addEventListener('mouseup', function (e) {
+            if (!mouseDown) return;
+            mouseDown = false;
+            var dx = e.clientX - mouseStartX;
+            var dt = Date.now() - mouseStartT;
+            if (dt > 700) return;
+            if (Math.abs(dx) < 60) return;
+            if (dx < 0) window.nextSlide(); else window.prevSlide();
+        });
+
+        // ── Săgeți tastatură ──
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowRight') window.nextSlide();
+            else if (e.key === 'ArrowLeft') window.prevSlide();
+        });
+
+        updateArrows();
+        updateDots();
+    })();
+</script>
