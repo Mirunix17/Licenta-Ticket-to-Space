@@ -1,8 +1,189 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Home";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<section class="home-hero">
+    <video class="home-hero-video" autoplay muted loop playsinline preload="auto">
+        <source src="@Url.Content("~/images/video1.mp4")" type="video/mp4" />
+    </video>
+    <div class="home-hero-overlay"></div>
+
+    <div class="home-hero-content">
+        <div class="home-hero-top">
+            <div class="home-hero-logo">
+                <img src="~/images/logo.png" alt="Licență_sper logo" />
+            </div>
+            <div class="home-hero-text">
+                <h1 class="home-hero-title">Conquer the Galaxy.<br />One Route at a Time.</h1>
+                <p class="home-hero-desc">
+                    From the frozen moons of Europa to the crimson dunes of Mars,
+                    from the hydrogen storms of Jupiter to the ancient rings of Saturn —
+                    chart your fleet across the solar system and beyond.
+                </p>
+            </div>
+        </div>
+
+        <div class="home-hero-stats">
+            <div class="home-stat-card">
+                <span class="home-stat-icon" aria-hidden="true">👥</span>
+                <span class="home-stat-value">2 – 5</span>
+                <span class="home-stat-label">Players</span>
+            </div>
+            <div class="home-stat-card">
+                <span class="home-stat-icon" aria-hidden="true">⏱</span>
+                <span class="home-stat-value">30 – 60</span>
+                <span class="home-stat-label">min</span>
+            </div>
+            <div class="home-stat-card">
+                <span class="home-stat-icon" aria-hidden="true">🎂</span>
+                <span class="home-stat-value">8+</span>
+                <span class="home-stat-label">Ages</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+    /* ── Home hero (video background) ───────────────────────────────
+       Breakout din .container din _Layout.cshtml: secțiunea ocupă întreaga
+       lățime a viewport-ului indiferent de constrângerea părintelui. */
+    .home-hero {
+        position: relative;
+        width: 100vw;
+        left: 50%;
+        margin-left: -50vw;
+        /* înălțimea: tot ce rămâne sub navbar (≈72px) — nu vrem scroll inițial */
+        min-height: calc(100vh - 72px);
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        /* compensăm padding-ul container-ului părinte ca să nu se vadă bandă */
+        margin-top: -1rem;
+    }
+
+    .home-hero-video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        z-index: 0;
+        pointer-events: none;
+    }
+
+    .home-hero-overlay {
+        position: absolute;
+        inset: 0;
+        background:
+            radial-gradient(ellipse at center, rgba(4,6,16,0.20) 0%, rgba(4,6,16,0.60) 75%),
+            linear-gradient(180deg, rgba(4,6,16,0.45) 0%, rgba(4,6,16,0.30) 40%, rgba(4,6,16,0.85) 100%);
+        z-index: 1;
+    }
+
+    .home-hero-content {
+        position: relative;
+        z-index: 2;
+        width: min(1200px, 92%);
+        padding: 2.5rem 0;
+    }
+
+    .home-hero-top {
+        display: grid;
+        grid-template-columns: minmax(240px, 380px) 1fr;
+        gap: 2.8rem;
+        align-items: center;
+    }
+
+    .home-hero-logo img {
+        width: 100%;
+        max-width: 380px;
+        height: auto;
+        display: block;
+        filter: drop-shadow(0 0 28px rgba(63,224,255,0.40));
+    }
+
+    .home-hero-title {
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-weight: 700;
+        font-size: clamp(1.7rem, 3.2vw, 2.8rem);
+        color: var(--space-cyan);
+        text-shadow: 0 0 22px rgba(63,224,255,0.28);
+        margin: 0 0 1.2rem 0;
+        line-height: 1.15;
+        letter-spacing: 0.5px;
+    }
+
+    .home-hero-desc {
+        font-size: clamp(1rem, 1.25vw, 1.15rem);
+        color: rgba(255,255,255,0.88);
+        line-height: 1.65;
+        margin: 0;
+        max-width: 720px;
+        text-shadow: 0 2px 12px rgba(0,0,0,0.6);
+    }
+
+    /* ── Casete cu statistici (Players / min / Ages) ── */
+    .home-hero-stats {
+        display: flex;
+        justify-content: center;
+        gap: 1.4rem;
+        margin-top: 2.8rem;
+        flex-wrap: wrap;
+    }
+
+    .home-stat-card {
+        background: rgba(4,6,16,0.55);
+        border: 1px solid rgba(63,224,255,0.28);
+        border-radius: 16px;
+        padding: 1.1rem 2rem;
+        min-width: 170px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.35rem;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow: 0 6px 24px rgba(0,0,0,0.4), 0 0 18px rgba(63,224,255,0.08);
+        transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .home-stat-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(63,224,255,0.6);
+        box-shadow: 0 10px 32px rgba(0,0,0,0.5), 0 0 28px rgba(63,224,255,0.18);
+    }
+
+    .home-stat-icon { font-size: 1.5rem; line-height: 1; }
+
+    .home-stat-value {
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-size: 1.7rem;
+        font-weight: 700;
+        color: var(--space-cyan);
+        line-height: 1.1;
+    }
+
+    .home-stat-label {
+        font-size: 0.78rem;
+        color: rgba(255,255,255,0.7);
+        letter-spacing: 2px;
+        text-transform: uppercase;
+    }
+
+    /* ── Responsive ── */
+    @@media (max-width: 860px) {
+        .home-hero-top {
+            grid-template-columns: 1fr;
+            text-align: center;
+            gap: 1.6rem;
+        }
+        .home-hero-logo img {
+            max-width: 240px;
+            margin: 0 auto;
+        }
+        .home-hero-desc { margin-left: auto; margin-right: auto; }
+        .home-stat-card { min-width: 130px; padding: 0.9rem 1.4rem; }
+        .home-stat-value { font-size: 1.4rem; }
+    }
+</style>
