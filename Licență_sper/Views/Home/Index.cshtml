@@ -211,10 +211,8 @@
     }
 
     /* ── Sectiunea „What is Ticket to Space?" (sub hero) ──
-       Folosim același „space-wallpaper" ca body-ul aplicației (vezi
-       --space-wallpaper / --space-wallpaper-fallback din space-theme.css) —
-       pe un strat ::before separat, ca să putem aplica un overlay subtil
-       fără să afecteze claritatea textului. */
+       Fără background propriu: lăsăm wallpaper-ul de body al aplicației să
+       transpară. Delimitată de o linie albă subtilă în partea de sus. */
     .home-about {
         position: relative;
         width: 100vw;
@@ -222,28 +220,9 @@
         margin-left: -50vw;
         padding: 6rem 0 7rem;
         overflow: hidden;
-        background: #0a0420; /* fallback solid violet-dark până se încarcă imaginea */
-        border-top: 1px solid rgba(139,92,255,0.22);
-        box-shadow: inset 0 1px 0 rgba(139,92,255,0.30);
-    }
-
-    .home-about::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        /* layered: gradient violet-dark deasupra wallpaper-ului din temă.
-           Tint-ul violet din overlay aliniază secțiunea cromatic cu hero-ul
-           (video5.mp4 are nuanțe purpurii dominante). */
-        background:
-            radial-gradient(ellipse at 50% 0%, rgba(139,92,255,0.35) 0%, rgba(139,92,255,0.10) 35%, rgba(8,4,28,0) 70%),
-            linear-gradient(180deg, rgba(18,8,40,0.70) 0%, rgba(10,4,28,0.85) 60%, rgba(6,2,20,0.92) 100%),
-            var(--space-wallpaper, url('/images/space-wallpaper-nebula.svg')),
-            url('/images/space-wallpaper-nebula.svg');
-        background-size: cover, cover, cover, cover;
-        background-position: center, center, center, center;
-        background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
-        pointer-events: none;
-        z-index: 0;
+        background: transparent;
+        border-top: 1px solid rgba(255,255,255,0.85);
+        box-shadow: 0 -1px 18px rgba(255,255,255,0.10);
     }
 
     .home-about-content {
