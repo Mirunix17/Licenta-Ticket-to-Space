@@ -195,27 +195,27 @@
         max-width: 520px;
         height: auto;
         display: block;
-        filter: drop-shadow(0 0 36px rgba(63,224,255,0.45));
+        filter: drop-shadow(0 0 36px rgba(139,92,255,0.55));
     }
 
     .home-hero-title {
         font-family: 'Orbitron', 'Exo 2', sans-serif;
         font-weight: 700;
         font-size: clamp(2rem, 4.6vw, 3.8rem);
-        color: var(--space-cyan);
-        text-shadow: 0 0 28px rgba(63,224,255,0.32);
+        color: #c4a8ff;
+        text-shadow: 0 0 28px rgba(139,92,255,0.55), 0 0 10px rgba(196,168,255,0.25);
         margin: 0 0 1.4rem 0;
         line-height: 1.12;
         letter-spacing: 0.5px;
     }
 
     .home-hero-desc {
-        color: #b8f1ff;
+        color: rgba(232,222,255,0.92);
         font-size: clamp(1.1rem, 1.5vw, 1.4rem);
         line-height: 1.6;
         margin: 0;
         max-width: 780px;
-        text-shadow: 0 2px 14px rgba(0,0,0,0.65), 0 0 18px rgba(63,224,255,0.10);
+        text-shadow: 0 2px 14px rgba(0,0,0,0.65), 0 0 18px rgba(139,92,255,0.18);
     }
 
     /* ── Casete cu statistici (Players / min / Ages) — slide 0 ── */
@@ -228,8 +228,8 @@
     }
 
     .home-stat-card {
-        background: rgba(4,6,16,0.55);
-        border: 1px solid rgba(63,224,255,0.28);
+        background: linear-gradient(180deg, rgba(139,92,255,0.12) 0%, rgba(20,10,45,0.58) 100%);
+        border: 1px solid rgba(139,92,255,0.38);
         border-radius: 16px;
         padding: 1.1rem 2rem;
         min-width: 170px;
@@ -239,14 +239,14 @@
         gap: 0.35rem;
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
-        box-shadow: 0 6px 24px rgba(0,0,0,0.4), 0 0 18px rgba(63,224,255,0.08);
-        transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        box-shadow: 0 8px 28px rgba(0,0,0,0.5), 0 0 24px rgba(139,92,255,0.14);
+        transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
     }
 
     .home-stat-card:hover {
         transform: translateY(-3px);
-        border-color: rgba(63,224,255,0.6);
-        box-shadow: 0 10px 32px rgba(0,0,0,0.5), 0 0 28px rgba(63,224,255,0.18);
+        border-color: rgba(139,92,255,0.75);
+        box-shadow: 0 14px 36px rgba(0,0,0,0.6), 0 0 34px rgba(139,92,255,0.32);
     }
 
     .home-stat-icon { font-size: 1.5rem; line-height: 1; }
@@ -255,13 +255,14 @@
         font-family: 'Orbitron', 'Exo 2', sans-serif;
         font-size: 1.7rem;
         font-weight: 700;
-        color: var(--space-cyan);
+        color: #c4a8ff;
+        text-shadow: 0 0 18px rgba(139,92,255,0.50), 0 0 8px rgba(196,168,255,0.20);
         line-height: 1.1;
     }
 
     .home-stat-label {
         font-size: 0.78rem;
-        color: rgba(255,255,255,0.7);
+        color: rgba(232,222,255,0.78);
         letter-spacing: 2px;
         text-transform: uppercase;
     }
@@ -342,69 +343,66 @@
         line-height: 1.35;
     }
 
-    /* ── Săgeți de navigare (>>> / <<<) ── */
+    /* ── Săgeți de navigare (>>> / <<<) ──
+       Fără fundal, fără ramă — doar chevronii liberi pe video. */
     .carousel-arrow {
         position: absolute;
         top: 50%;
         transform: translateY(-50%);
         z-index: 5;
-        background: rgba(4,6,16,0.35);
-        border: 1px solid rgba(63,224,255,0.20);
-        border-radius: 50%;
+        background: none;
+        border: none;
         cursor: pointer;
-        padding: 0.7rem 1rem;
+        padding: 0.6rem 0.8rem;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 0.05rem; /* aproape suprapuse */
-        backdrop-filter: blur(6px);
-        -webkit-backdrop-filter: blur(6px);
-        opacity: 0.85;
-        transition: opacity 0.25s ease, background 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+        opacity: 0.9;
+        transition: opacity 0.25s ease, transform 0.25s ease;
     }
 
     .carousel-arrow:hover,
     .carousel-arrow:focus-visible {
         opacity: 1;
-        background: rgba(63,224,255,0.12);
-        border-color: rgba(63,224,255,0.55);
+        outline: none;
     }
 
-    .carousel-arrow-next { right: 2rem; }
-    .carousel-arrow-prev { left: 2rem; }
+    .carousel-arrow-next { right: 2.5rem; }
+    .carousel-arrow-prev { left: 2.5rem; }
 
     /* Chevroni — pătrate cu 2 borduri groase rotite 45° → formează „>" */
     .carousel-arrow .chev {
         display: block;
-        width: 18px;
-        height: 18px;
-        border-top: 5px solid var(--space-cyan);
-        border-right: 5px solid var(--space-cyan);
-        filter: drop-shadow(0 0 6px rgba(63,224,255,0.55));
-        transition: border-color 0.2s ease, opacity 0.2s ease;
+        width: 28px;
+        height: 28px;
+        border-top: 6px solid #c4a8ff;
+        border-right: 6px solid #c4a8ff;
+        filter: drop-shadow(0 0 10px rgba(139,92,255,0.65)) drop-shadow(0 2px 6px rgba(0,0,0,0.55));
+        transition: border-color 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
     }
 
-    /* Next: chevronii pointează la dreapta */
+    /* Next: chevronii pointează la dreapta, ușor distanțați (>>>). */
     .carousel-arrow-next .chev {
         transform: rotate(45deg);
-        margin-left: -10px; /* overlap între chevroni pentru aspect >>> */
+        margin-left: 6px; /* spațiu mic între chevroni pentru aspect >>> */
     }
-    .carousel-arrow-next .chev:nth-child(1) { opacity: 0.4; margin-left: 0; }
-    .carousel-arrow-next .chev:nth-child(2) { opacity: 0.7; }
+    .carousel-arrow-next .chev:nth-child(1) { opacity: 0.45; margin-left: 0; }
+    .carousel-arrow-next .chev:nth-child(2) { opacity: 0.75; }
     .carousel-arrow-next .chev:nth-child(3) { opacity: 1; }
 
     /* Prev: aceeași construcție rotită 180° pentru <<< */
     .carousel-arrow-prev .chev {
         transform: rotate(-135deg);
-        margin-left: -10px;
+        margin-left: 6px;
     }
     .carousel-arrow-prev .chev:nth-child(1) { opacity: 1; margin-left: 0; }
-    .carousel-arrow-prev .chev:nth-child(2) { opacity: 0.7; }
-    .carousel-arrow-prev .chev:nth-child(3) { opacity: 0.4; }
+    .carousel-arrow-prev .chev:nth-child(2) { opacity: 0.75; }
+    .carousel-arrow-prev .chev:nth-child(3) { opacity: 0.45; }
 
     .carousel-arrow:hover .chev,
     .carousel-arrow:focus-visible .chev {
-        border-color: #b8f1ff;
+        border-color: #e2cdff;
+        filter: drop-shadow(0 0 14px rgba(196,168,255,0.85)) drop-shadow(0 2px 6px rgba(0,0,0,0.55));
     }
 
     /* Săgeata e ascunsă când nu mai e direcție disponibilă (extrema). */
@@ -429,23 +427,23 @@
         width: 12px;
         height: 12px;
         border-radius: 50%;
-        background: rgba(255,255,255,0.25);
-        border: 1px solid rgba(255,255,255,0.45);
+        background: rgba(255,255,255,0.22);
+        border: 1px solid rgba(196,168,255,0.45);
         cursor: pointer;
         padding: 0;
         transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
     }
 
     .carousel-dots .dot:hover {
-        background: rgba(63,224,255,0.35);
-        border-color: rgba(63,224,255,0.7);
+        background: rgba(139,92,255,0.4);
+        border-color: rgba(196,168,255,0.85);
     }
 
     .carousel-dots .dot.is-active {
-        background: var(--space-cyan);
-        border-color: var(--space-cyan);
+        background: #c4a8ff;
+        border-color: #c4a8ff;
         transform: scale(1.25);
-        box-shadow: 0 0 12px rgba(63,224,255,0.6);
+        box-shadow: 0 0 14px rgba(139,92,255,0.7);
     }
 
     /* ── Responsive ── */
@@ -465,9 +463,13 @@
         .home-hero-desc { margin-left: auto; margin-right: auto; }
         .home-stat-card { min-width: 130px; padding: 0.9rem 1.4rem; }
         .home-stat-value { font-size: 1.4rem; }
-        .carousel-arrow-next { right: 1rem; padding: 0.5rem 0.7rem; }
-        .carousel-arrow-prev { left: 1rem; padding: 0.5rem 0.7rem; }
-        .carousel-arrow .chev { width: 14px; height: 14px; border-width: 4px; }
+        .carousel-arrow-next { right: 1rem; padding: 0.4rem 0.5rem; }
+        .carousel-arrow-prev { left: 1rem; padding: 0.4rem 0.5rem; }
+        .carousel-arrow .chev { width: 22px; height: 22px; border-width: 5px; }
+        .carousel-arrow-next .chev { margin-left: 4px; }
+        .carousel-arrow-next .chev:nth-child(1) { margin-left: 0; }
+        .carousel-arrow-prev .chev { margin-left: 4px; }
+        .carousel-arrow-prev .chev:nth-child(1) { margin-left: 0; }
     }
     @@media (max-width: 520px) {
         .home-about-stats { grid-template-columns: 1fr; }
