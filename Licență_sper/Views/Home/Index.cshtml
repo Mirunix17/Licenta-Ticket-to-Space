@@ -137,28 +137,29 @@
         max-width: 520px;
         height: auto;
         display: block;
-        filter: drop-shadow(0 0 36px rgba(201,147,255,0.55));
+        filter: drop-shadow(0 0 36px rgba(63,224,255,0.45));
     }
 
     .home-hero-title {
         font-family: 'Orbitron', 'Exo 2', sans-serif;
         font-weight: 700;
         font-size: clamp(2rem, 4.6vw, 3.8rem);
-        color: #d4a4ff; /* lilac strălucitor — bridge cromatic spre secțiunea de jos */
-        text-shadow: 0 0 28px rgba(201,147,255,0.45), 0 0 10px rgba(212,164,255,0.30);
+        color: var(--space-cyan);
+        text-shadow: 0 0 28px rgba(63,224,255,0.32);
         margin: 0 0 1.4rem 0;
         line-height: 1.12;
         letter-spacing: 0.5px;
     }
 
     .home-hero-desc {
-        /* nuanță alb-cald foarte subtilă spre lilac pentru lectură aerată pe video. */
-        color: #f1e2ff;
+        /* cyan mai deschis decât --space-cyan (#3fe0ff) pentru o lectură mai aerată
+           pe fundalul video — fără să cadă în alb pur. */
+        color: #b8f1ff;
         font-size: clamp(1.1rem, 1.5vw, 1.4rem);
         line-height: 1.6;
         margin: 0;
         max-width: 780px;
-        text-shadow: 0 2px 14px rgba(0,0,0,0.65), 0 0 18px rgba(201,147,255,0.14);
+        text-shadow: 0 2px 14px rgba(0,0,0,0.65), 0 0 18px rgba(63,224,255,0.10);
     }
 
     /* ── Casete cu statistici (Players / min / Ages) ── */
@@ -172,7 +173,7 @@
 
     .home-stat-card {
         background: rgba(4,6,16,0.55);
-        border: 1px solid rgba(201,147,255,0.35);
+        border: 1px solid rgba(63,224,255,0.28);
         border-radius: 16px;
         padding: 1.1rem 2rem;
         min-width: 170px;
@@ -182,14 +183,14 @@
         gap: 0.35rem;
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
-        box-shadow: 0 6px 24px rgba(0,0,0,0.4), 0 0 22px rgba(201,147,255,0.12);
+        box-shadow: 0 6px 24px rgba(0,0,0,0.4), 0 0 18px rgba(63,224,255,0.08);
         transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
     .home-stat-card:hover {
         transform: translateY(-3px);
-        border-color: rgba(201,147,255,0.75);
-        box-shadow: 0 10px 32px rgba(0,0,0,0.5), 0 0 32px rgba(201,147,255,0.28);
+        border-color: rgba(63,224,255,0.6);
+        box-shadow: 0 10px 32px rgba(0,0,0,0.5), 0 0 28px rgba(63,224,255,0.18);
     }
 
     .home-stat-icon { font-size: 1.5rem; line-height: 1; }
@@ -198,8 +199,7 @@
         font-family: 'Orbitron', 'Exo 2', sans-serif;
         font-size: 1.7rem;
         font-weight: 700;
-        color: #d4a4ff; /* lilac strălucitor — same ca titlul */
-        text-shadow: 0 0 14px rgba(201,147,255,0.40);
+        color: var(--space-cyan);
         line-height: 1.1;
     }
 
@@ -220,49 +220,35 @@
         width: 100vw;
         left: 50%;
         margin-left: -50vw;
-        padding: 7rem 0 7rem;
+        padding: 6rem 0 7rem;
         overflow: hidden;
         background: #0a0420; /* fallback solid violet-dark până se încarcă imaginea */
+        border-top: 1px solid rgba(139,92,255,0.22);
+        box-shadow: inset 0 1px 0 rgba(139,92,255,0.30);
     }
 
-    /* background3.png ca strat de bază pe ::before, cu un overlay subtle violet-dark
-       deasupra ca textul să rămână lizibil dar nuanțele de nebuloasă să transpară. */
     .home-about::before {
         content: "";
         position: absolute;
         inset: 0;
+        /* layered: gradient violet-dark deasupra wallpaper-ului din temă.
+           Tint-ul violet din overlay aliniază secțiunea cromatic cu hero-ul
+           (video5.mp4 are nuanțe purpurii dominante). */
         background:
-            linear-gradient(180deg, rgba(20,10,45,0.55) 0%, rgba(10,5,28,0.65) 50%, rgba(8,4,24,0.80) 100%),
-            url('/images/background3.png') center / cover no-repeat;
+            radial-gradient(ellipse at 50% 0%, rgba(139,92,255,0.35) 0%, rgba(139,92,255,0.10) 35%, rgba(8,4,28,0) 70%),
+            linear-gradient(180deg, rgba(18,8,40,0.70) 0%, rgba(10,4,28,0.85) 60%, rgba(6,2,20,0.92) 100%),
+            var(--space-wallpaper, url('/images/space-wallpaper-nebula.svg')),
+            url('/images/space-wallpaper-nebula.svg');
+        background-size: cover, cover, cover, cover;
+        background-position: center, center, center, center;
+        background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
         pointer-events: none;
         z-index: 0;
     }
 
-    /* Delimitator superior: o bandă gradient care marchează vizual începutul secțiunii.
-       Stratul gradient pleacă de la negru (capătul hero-ului) și se desface într-un
-       glow lilac, apoi se topește în background3 dedesubt. */
-    .home-about::after {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 180px;
-        background: linear-gradient(180deg,
-            rgba(0,0,0,0.85) 0%,
-            rgba(60,25,110,0.55) 35%,
-            rgba(120,60,200,0.28) 60%,
-            rgba(40,15,80,0.10) 85%,
-            rgba(0,0,0,0) 100%);
-        pointer-events: none;
-        z-index: 1;
-        /* subtle „luminat" în mijloc, ca o margine de nebuloasă */
-        box-shadow: inset 0 1px 0 rgba(212,164,255,0.45);
-    }
-
     .home-about-content {
         position: relative;
-        z-index: 2; /* deasupra ::before (img) și ::after (delimitator gradient) */
+        z-index: 1;
         width: min(1200px, 94%);
         margin: 0 auto;
         text-align: center;
