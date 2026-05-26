@@ -38,15 +38,29 @@ body.space-theme {
 .space-navbar {
     background: linear-gradient(90deg, rgba(4,6,12,0.6), rgba(8,12,30,0.25));
     box-shadow: 0 2px 18px rgba(0,0,0,0.6);
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+    min-height: 72px;
 }
 .space-navbar .navbar-brand {
     color: var(--space-cyan);
     text-shadow: 0 0 8px rgba(63,224,255,0.12);
     font-family: 'Orbitron', 'Exo 2', sans-serif;
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+    display: inline-flex;
+    align-items: center;
+}
+.space-navbar-logo {
+    height: 54px;
+    width: auto;
+    display: block;
+    filter: drop-shadow(0 0 10px rgba(63,224,255,0.25));
 }
 .space-navbar .nav-link {
     color: rgba(255,255,255,0.85);
     margin-right: 0.5rem;
+    font-size: 1.1rem;
     transition: color .18s ease, text-shadow .18s ease;
 }
 .space-navbar .nav-link:hover,
