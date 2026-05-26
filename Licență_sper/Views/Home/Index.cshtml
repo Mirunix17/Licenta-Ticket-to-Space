@@ -162,12 +162,18 @@
         width: 100vw;
         left: 50%;
         margin-left: -50vw;
-        min-height: calc(100vh - 56px);
+        /* Înălțimea exactă a viewport-ului minus bara de meniu (cu mb-3) ca
+           secțiunea să atingă linia footer-ului fără gap. */
+        min-height: calc(100vh - 56px - 1rem);
         overflow: hidden;
         display: flex;
         align-items: center;
         justify-content: center;
+        /* Absorb margin-bottom-ul de la <nav class="mb-3"> și padding-bottom-ul
+           de la <main class="pb-3"> ca să elimine fâșia gri dintre video și
+           bara de footer. */
         margin-top: -1rem;
+        margin-bottom: -1rem;
     }
 
     .home-hero-video {
@@ -557,7 +563,7 @@
     .carousel-dots {
         position: absolute;
         left: 50%;
-        bottom: 1.5rem;
+        bottom: 3rem;
         transform: translateX(-50%);
         z-index: 5;
         display: flex;

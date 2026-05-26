@@ -58,15 +58,18 @@ body.space-theme {
     filter: drop-shadow(0 0 10px rgba(63,224,255,0.25));
 }
 .space-navbar .nav-link {
-    color: rgba(255,255,255,0.85);
+    color: rgba(255,255,255,0.92);
     margin-right: 0.5rem;
     font-size: 1.02rem;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-shadow: 0 0 10px rgba(196,168,255,0.22);
     transition: color .18s ease, text-shadow .18s ease;
 }
 .space-navbar .nav-link:hover,
 .space-navbar .nav-link.active {
-    color: var(--space-cyan);
-    text-shadow: 0 0 10px rgba(63,224,255,0.18);
+    color: #ffffff;
+    text-shadow: 0 0 14px rgba(196,168,255,0.55);
 }
 
 /* AUTH NAV LINK VISIBILITY - overrides for Bootstrap classes on dark theme */
@@ -75,8 +78,10 @@ body.space-theme {
 .space-navbar .nav-link.btn-link,
 .space-navbar button.nav-link
 {
-    color: var(--space-muted) !important; /* visible light color */
-    text-shadow: 0 0 6px rgba(255,255,255,0.03);
+    color: rgba(255,255,255,0.92) !important;
+    text-shadow: 0 0 10px rgba(196,168,255,0.22);
+    font-weight: 600;
+    letter-spacing: 0.4px;
 }
 
 /* Hover / active states */
@@ -86,15 +91,29 @@ body.space-theme {
 .space-navbar .nav-link.btn-link:hover,
 .space-navbar button.nav-link:hover
 {
-    color: var(--space-cyan) !important;
-    text-shadow: 0 0 10px rgba(63,224,255,0.16);
+    color: #ffffff !important;
+    text-shadow: 0 0 14px rgba(196,168,255,0.55);
 }
 
-/* Make link-like buttons (Logout) match nav-link style */
-.space-navbar .btn-link.nav-link {
+/* Make link-like buttons (Logout) match nav-link style — same padding/line-height/
+   border ca <a class="nav-link"> ca să se alinieze pe verticală cu celelalte
+   linkuri din navbar. */
+.space-navbar .navbar-nav form {
+    display: flex;
+    align-items: center;
+    margin: 0;
     padding: 0;
-    border: none;
-    background: none;
+}
+.space-navbar .btn-link.nav-link,
+.space-navbar form .nav-link.btn {
+    padding: 0.5rem 1rem;
+    line-height: 1.5;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
 }
 
 /* Ensure dropdown / manage link contrast if you add one later */
@@ -175,7 +194,12 @@ body.space-theme {
 }
 
 /* Footer small */
-footer.footer { background:transparent; color:rgba(255,255,255,0.6); }
+footer.footer {
+    background: transparent;
+    color: rgba(255,255,255,0.6);
+    text-align: center;
+}
+footer.footer .container { text-align: center; }
 
 /* Responsive */
 @media (max-width: 900px) {
