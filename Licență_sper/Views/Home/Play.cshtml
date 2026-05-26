@@ -27,24 +27,6 @@
         <h1 class="mission-title">🤖 Singleplayer</h1>
         <p class="mission-subtitle" style="margin-bottom:1rem;">Cu câți adversari vrei să joci?</p>
 
-        <!-- Banner: există un meci SP activ pe care îl poți continua (server-side). -->
-        <div id="spResumeBanner" class="sp-resume-banner" style="display:none;">
-            <div class="sp-resume-text">
-                <span class="sp-resume-icon">🎮</span>
-                <span class="sp-resume-msg">Ai un meci SP activ pus pe pauză.</span>
-                <span class="sp-resume-time" id="spResumeTime"></span>
-            </div>
-            <div class="sp-resume-actions">
-                <button type="button" class="btn-mission sp-resume-btn" onclick="spResumePrevious()">
-                    <span class="btn-mission-icon">▶</span>
-                    <span class="btn-mission-label">Continuă</span>
-                </button>
-                <button type="button" class="btn-mission sp-resume-quit" onclick="spDiscardPrevious()">
-                    <span class="btn-mission-label">Renunță</span>
-                </button>
-            </div>
-        </div>
-
         <div class="mp-mode-grid">
             <button type="button" class="btn-mission mp-mode-btn" onclick="spStartWithAi(1)">
                 <span class="btn-mission-icon">1</span>
@@ -1918,49 +1900,6 @@
         font-size: 0.65rem;
     }
 
-    /* Banner „Continuă jocul anterior" — afișat în modal-ul de SP dacă serverul
-       semnalează un meci activ pe pauză pentru utilizatorul curent. */
-    .sp-resume-banner {
-        background: rgba(255,214,107,0.10);
-        border: 1px solid rgba(255,214,107,0.45);
-        border-radius: 14px;
-        padding: 12px 14px;
-        margin-bottom: 18px;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        box-shadow: 0 0 18px rgba(255,214,107,0.18);
-    }
-    .sp-resume-text {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-size: 0.85rem;
-        color: #ffe6a8;
-        flex-wrap: wrap;
-    }
-    .sp-resume-icon { font-size: 1.2rem; }
-    .sp-resume-msg { flex: 1 1 auto; }
-    .sp-resume-time {
-        font-family: 'Orbitron', monospace;
-        font-size: 0.78rem;
-        letter-spacing: 1px;
-        color: rgba(255,255,255,0.7);
-    }
-    .sp-resume-actions {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-    }
-    .sp-resume-btn {
-        border-color: rgba(255,214,107,0.55) !important;
-        flex: 2 1 0;
-    }
-    .sp-resume-quit {
-        flex: 1 1 0;
-        opacity: 0.7;
-    }
-
     .mp-friends-row {
         background: rgba(63,224,255,0.06);
         border: 1px solid rgba(63,224,255,0.18);
@@ -2391,12 +2330,6 @@
             document.getElementById('missionModal').style.display='flex';
             document.getElementById('mpMenuModal').style.display='none';
             cancelClaim();
-            // La ieșire din joc (game over sau exit voluntar), curățăm și handle-ul
-            // SP din localStorage ca să nu mai apară banner-ul „Continuă jocul anterior".
-            if(isSingleplayerGame){
-                spClearLocalSpHandles();
-            }
-            isSingleplayerGame = false;
             isMultiplayer = false;
             myIsReady = false;
             isMyTurn = false;
@@ -2478,11 +2411,6 @@
 
         var hubConnection   = null;
         var isMultiplayer   = false;
-        // True dacă meciul curent e SP (1 om + N AI). Setat în onRouteSelectionPhase
-        // după flag-ul `data.isSingleplayer` și folosit ca să persistăm `prevConnId`
-        // în localStorage (nu doar sessionStorage), pentru a permite auto-resume
-        // chiar și după închidere tab/browser.
-        var isSingleplayerGame = false;
         var myPlayerId      = '';
         var myPlayerColor   = '#3fe0ff';
         var myIsReady       = false;
@@ -2557,10 +2485,6 @@
             }
             document.getElementById('missionModal').style.display = 'none';
             document.getElementById('spMenuModal').style.display  = 'flex';
-            // Verificăm dacă utilizatorul are un meci SP activ pus pe pauză și
-            // afișăm banner-ul „Continuă jocul anterior" dacă da. Sursa de adevăr
-            // e serverul (Identity UserId → joc SP cu IsDisconnected + grace nu a expirat).
-            spRefreshResumeBanner();
         }
 
         function spBackToMission(){
@@ -2578,92 +2502,6 @@
                 handleHubConnectError(err);
                 document.getElementById('spMenuModal').style.display = 'flex';
             });
-        }
-
-        // Reîmprospătează banner-ul „Continuă jocul anterior" din modal-ul SP.
-        // Întreabă serverul după Identity UserId și actualizează vizibilitatea + timpul rămas.
-        function spRefreshResumeBanner(){
-            var banner = document.getElementById('spResumeBanner');
-            if(!banner) return;
-            // Ascundem default — abia după ce serverul confirmă afișăm.
-            banner.style.display = 'none';
-            if(!isUserAuthenticated) return;
-            ensureHubConnected().then(function(){
-                return hubConnection.invoke('GetActiveSingleplayerGame');
-            }).then(function(info){
-                if(!info || typeof info.secondsLeft !== 'number' || info.secondsLeft <= 0){
-                    banner.style.display = 'none';
-                    return;
-                }
-                var mins = Math.floor(info.secondsLeft / 60);
-                var secs = info.secondsLeft % 60;
-                var timeEl = document.getElementById('spResumeTime');
-                if(timeEl) timeEl.textContent = 'Timp rămas: ' + mins + 'm ' + (secs < 10 ? '0' : '') + secs + 's';
-                banner.style.display = 'flex';
-            }).catch(function(err){
-                console.warn('[SP] GetActiveSingleplayerGame:', err);
-                banner.style.display = 'none';
-            });
-        }
-
-        // Buton „Continuă": apelează endpoint-ul server care folosește UserId-ul
-        // utilizatorului autentificat (nu are nevoie de ConnectionId-ul vechi).
-        function spResumePrevious(){
-            // Marcăm flag-ul SP înainte ca GameState-ul de la server să poată ajunge,
-            // ca salvarea în localStorage pentru reconectările viitoare să declanșeze
-            // pe ramura SP din onGameState.
-            isSingleplayerGame = true;
-            ensureHubConnected().then(function(){
-                return hubConnection.invoke('ResumeActiveSingleplayerGame');
-            }).then(function(ok){
-                if(ok){
-                    // NU setăm `isMultiplayer = false` aici: flag-ul ăsta semnifică
-                    // „rulăm prin hub" (atât MP cât și SP-via-hub). Setarea pe false
-                    // ar face setupEventListeners să cadă pe pickBankCard/drawFromDeck
-                    // (cheat local) → acțiuni infinite în SP după resume.
-                    document.getElementById('spMenuModal').style.display = 'none';
-                    showToast('🎮 Joc reluat — bun venit înapoi!');
-                } else {
-                    isSingleplayerGame = false;
-                    showToast('Jocul anterior nu mai este disponibil.');
-                    var banner = document.getElementById('spResumeBanner');
-                    if(banner) banner.style.display = 'none';
-                    spClearLocalSpHandles();
-                }
-            }).catch(function(err){
-                isSingleplayerGame = false;
-                console.warn('[SP] ResumeActiveSingleplayerGame:', err);
-                showToast('Nu am putut relua jocul anterior.');
-            });
-        }
-
-        // Buton „Renunță": utilizatorul nu vrea să continue meciul anterior.
-        // Politică: păstrăm cel mult UN meci SP per utilizator, așa că aici cerem
-        // serverului să șteargă complet meciul orfan (nu doar curățăm cache-ul local).
-        // Asta evită să-l mai aibă în memorie până la expirarea grace-ului de 30 min
-        // sau să apară din nou banner-ul dacă utilizatorul refresh-uiește pagina.
-        function spDiscardPrevious(){
-            var banner = document.getElementById('spResumeBanner');
-            if(banner) banner.style.display = 'none';
-            spClearLocalSpHandles();
-            try{
-                ensureHubConnected().then(function(){
-                    if(hubConnection && hubConnection.state === signalR.HubConnectionState.Connected){
-                        hubConnection.invoke('AbandonActiveSingleplayerGame').catch(function(){});
-                    }
-                }).catch(function(){});
-            }catch(e){}
-            showToast('OK — poți începe un meci nou.');
-        }
-
-        // Cheile localStorage pentru auto-resume SP (separate de sessionStorage MP).
-        function spSaveLocalSpHandle(connId){
-            try{
-                if(connId) localStorage.setItem('spPrevGameConn', String(connId));
-            }catch(e){}
-        }
-        function spClearLocalSpHandles(){
-            try{ localStorage.removeItem('spPrevGameConn'); }catch(e){}
         }
 
         function initHubIfNeeded(){
@@ -2991,24 +2829,18 @@
             gameStarted = true;
             randomizeBankCards();
 
-            // Singleplayer reconnect-hints: salvăm lobbyId + prev connectionId
-            // DEVREME (chiar din faza de route-selection), ca să putem reconecta
-            // pe refresh chiar dacă utilizatorul n-a ajuns încă la primul tur.
+            // Reconnect-hints (atât SP cât și MP folosesc același sessionStorage,
+            // care supraviețuiește refresh-ului / pierderii temporare de net, dar NU
+            // supraviețuiește închiderii tab-ului — comportament intenționat).
             if(data && data.isSingleplayer){
-                isSingleplayerGame = true;
                 try{
                     if(data.lobbyId) sessionStorage.setItem('mpLobbyId', data.lobbyId);
                     if(hubConnection && hubConnection.connectionId){
                         sessionStorage.setItem('mpPrevGameConn', hubConnection.connectionId);
-                        // SP: dublăm în localStorage pentru a permite auto-resume
-                        // după închidere tab/browser (sessionStorage e per-tab).
-                        spSaveLocalSpHandle(hubConnection.connectionId);
                     }
                     sessionStorage.removeItem('mpJoinCode');
                     sessionStorage.removeItem('mpWasPublic');
                 }catch(e){}
-            } else {
-                isSingleplayerGame = false;
             }
             // Defensiv: orice joc care intră prin acest event e hub-driven (atât MP
             // cât și SP-via-hub trec pe aici), deci marcăm explicit flag-ul. Asta
@@ -3200,7 +3032,6 @@
                         try{
                             if(hubConnection && hubConnection.connectionId){
                                 sessionStorage.setItem('mpPrevGameConn', hubConnection.connectionId);
-                                if(isSingleplayerGame) spSaveLocalSpHandle(hubConnection.connectionId);
                             }
                         }catch(e){}
                     }
@@ -3305,7 +3136,6 @@
             try{
                 if(hubConnection && hubConnection.connectionId){
                     sessionStorage.setItem('mpPrevGameConn', hubConnection.connectionId);
-                    if(isSingleplayerGame) spSaveLocalSpHandle(hubConnection.connectionId);
                 }
             }catch(e){}
         }
@@ -3344,13 +3174,13 @@
             setTimeout(function(){ el.style.display = 'none'; }, hideAfterMs);
         }
 
-        // păstrează connectionId pentru Resume la refresh
+        // păstrează connectionId pentru Resume la refresh / net drop scurt.
+        // sessionStorage e per-tab — la close-tab/close-browser se șterge automat,
+        // deci NU avem auto-resume cross-tab (intenționat — vezi cerința utilizatorului).
         window.addEventListener('beforeunload', function(){
             try{
                 if(hubConnection && hubConnection.connectionId && document.getElementById('gameBoard').style.display !== 'none'){
                     sessionStorage.setItem('mpPrevGameConn', hubConnection.connectionId);
-                    // SP: persistăm și în localStorage pentru close-tab / close-browser.
-                    if(isSingleplayerGame) spSaveLocalSpHandle(hubConnection.connectionId);
                 }
             }catch(e){}
         });
@@ -3800,9 +3630,6 @@
         function onGameOver(data){
             setActionsEnabled(false);
             isMyTurn = false;
-            // Joc terminat → ștergem și handle-ul SP local ca să nu mai apară
-            // banner-ul „Continuă jocul anterior" pe meniul Play.
-            spClearLocalSpHandles();
             stopTurnTimer();
             var tb = document.getElementById('turnTimerBar');
             if(tb) tb.style.display = 'none';
@@ -5261,43 +5088,10 @@
                 return;
             }
 
-            // Niciun handle MP în sessionStorage → încercăm auto-resume SP.
-            // Singleplayer-ul persistă în localStorage (rezistă la close-tab / close-browser),
-            // iar server-ul ține meciul pus pe pauză 30 min după deconectare.
-            var spPrev = null;
-            try{ spPrev = localStorage.getItem('spPrevGameConn'); }catch(e){}
-            if(!spPrev) return;
-
-            initHubIfNeeded();
-            // CRITIC: marcăm flag-ul SP ÎNAINTE să ajungă GameState-ul de la server.
-            // Altfel, dacă onGameState rulează înainte de .then-ul de aici, salvarea
-            // în localStorage pentru reconectările viitoare nu va declanșa pe ramura SP.
-            isSingleplayerGame = true;
-            ensureHubConnected().then(function(){
-                // Întâi încercăm cu vechiul ConnectionId (rapid, fără DB lookup).
-                return hubConnection.invoke('ResumeActiveGame', spPrev).then(function(ok){
-                    if(ok) return true;
-                    // Fallback: prin Identity UserId, dacă ConnId-ul nu mai e în mapping.
-                    return hubConnection.invoke('ResumeActiveSingleplayerGame');
-                });
-            }).then(function(ok){
-                if(ok){
-                    // NU setăm `isMultiplayer = false` aici: flag-ul rămâne true pentru
-                    // că SP-via-hub e tot „hub-driven" (vezi setupEventListeners care
-                    // rutează pe mp* doar dacă isMultiplayer e true). Setarea pe false
-                    // ar provoca acțiuni infinite (cheat-urile locale pickBankCard
-                    // /drawFromDeck nu validează turul).
-                    showToast('🎮 Joc SP reluat automat.');
-                } else {
-                    // Meciul a expirat (peste 30 min) sau a fost încheiat — curățăm.
-                    isSingleplayerGame = false;
-                    spClearLocalSpHandles();
-                }
-            }).catch(function(err){
-                console.warn('[SP auto-resume]', err);
-                isSingleplayerGame = false;
-                spClearLocalSpHandles();
-            });
+            // NOTĂ: nu mai avem auto-resume SP din localStorage. SessionStorage-ul
+            // (per-tab) acoperă cazurile de refresh + net drop scurt prin
+            // `ResumeActiveGame(prevConn)` declanșat de SignalR onreconnected /
+            // ensureHubConnected. Close-tab / close-browser NU mai readuc jocul SP.
         });
     </script>
 }
