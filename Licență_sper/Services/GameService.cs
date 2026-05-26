@@ -569,6 +569,69 @@ namespace Licență_sper.Services
             }
         }
 
+        /// <summary>
+        /// True dacă meciul este de tip singleplayer (există cel puțin un AI și
+        /// exact un jucător uman). Detectat după flag-ul <see cref="GamePlayer.IsAi"/>
+        /// (setat doar în <see cref="CreateSingleplayerGame"/>).
+        /// </summary>
+        public bool IsSingleplayerGame(GameState game)
+        {
+            if (game == null) return false;
+            lock (_lock)
+            {
+                return game.Players.Any(p => p.IsAi);
+            }
+        }
+
+        /// <summary>
+        /// Caută TOATE jocurile SP unde utilizatorul (după Identity UserId) e prezent
+        /// ca jucător uman (indiferent dacă e conectat, deconectat sau ghost) și le
+        /// șterge complet (din <c>_games</c>, <c>_lobbies</c>, <c>_connToGame</c>,
+        /// <c>_disconnectToGame</c>). Folosit la „Renunță la jocul anterior" și la
+        /// „Joc SP nou" — un utilizator nu trebuie să aibă mai mult de un meci SP
+        /// activ în memorie odată, ca să nu se acumuleze meciuri orfane.
+        /// </summary>
+        /// <returns>numărul de meciuri SP abandonate.</returns>
+        public int AbandonSingleplayerGamesForUser(string userId)
+        {
+            if (string.IsNullOrWhiteSpace(userId)) return 0;
+            lock (_lock)
+            {
+                var toRemove = new List<string>();
+                foreach (var kv in _games)
+                {
+                    var game = kv.Value;
+                    if (!game.Players.Any(p => p.IsAi)) continue; // doar SP
+                    if (!game.Players.Any(p =>
+                        !p.IsAi &&
+                        string.Equals(p.UserId, userId, StringComparison.Ordinal))) continue;
+                    toRemove.Add(kv.Key);
+                }
+
+                foreach (var lobbyId in toRemove)
+                {
+                    if (_games.TryGetValue(lobbyId, out var game))
+                    {
+                        foreach (var p in game.Players)
+                        {
+                            _connToGame.Remove(p.ConnectionId);
+                            _disconnectToGame.Remove(p.ConnectionId);
+                        }
+                        _games.Remove(lobbyId);
+                    }
+                    if (_lobbies.TryGetValue(lobbyId, out var lobby))
+                    {
+                        foreach (var lp in lobby.Players)
+                            _connToLobby.Remove(lp.ConnectionId);
+                        if (lobby.JoinCode != null)
+                            _joinCodeToLobbyId.Remove(NormalizeJoinCode(lobby.JoinCode));
+                        _lobbies.Remove(lobbyId);
+                    }
+                }
+                return toRemove.Count;
+            }
+        }
+
         public void LeaveActiveGame(string connectionId)
         {
             lock (_lock)
@@ -695,7 +758,8 @@ namespace Licență_sper.Services
                         color = p.Color,
                         score = p.Score,
                         pieces = p.Pieces,
-                        cardCount = p.Hand.Count
+                        cardCount = p.Hand.Count,
+                        destinationCount = p.DestinationCards.Count
                     }).ToList(),
                     claimedRoutes = game.ClaimedRoutes.ToDictionary(
                         kv => kv.Key,

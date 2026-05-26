@@ -28,23 +28,19 @@
         <p class="mission-subtitle" style="margin-bottom:1rem;">Cu câți adversari vrei să joci?</p>
 
         <div class="mp-mode-grid">
-            <button type="button" class="btn-mission mp-mode-btn" onclick="spStartWithAi(1)">
-                <span class="btn-mission-icon">1</span>
+            <button type="button" class="btn-mission mp-mode-btn sp-ai-btn" onclick="spStartWithAi(1)">
                 <span class="btn-mission-label">1 adversar</span>
                 <span class="btn-mission-desc">Duel 1v1 — rapid</span>
             </button>
-            <button type="button" class="btn-mission mp-mode-btn" onclick="spStartWithAi(2)">
-                <span class="btn-mission-icon">2</span>
+            <button type="button" class="btn-mission mp-mode-btn sp-ai-btn" onclick="spStartWithAi(2)">
                 <span class="btn-mission-label">2 adversari</span>
                 <span class="btn-mission-desc">Echilibrat (recomandat)</span>
             </button>
-            <button type="button" class="btn-mission mp-mode-btn" onclick="spStartWithAi(3)">
-                <span class="btn-mission-icon">3</span>
+            <button type="button" class="btn-mission mp-mode-btn sp-ai-btn" onclick="spStartWithAi(3)">
                 <span class="btn-mission-label">3 adversari</span>
                 <span class="btn-mission-desc">Competiție strânsă</span>
             </button>
-            <button type="button" class="btn-mission mp-mode-btn" onclick="spStartWithAi(4)">
-                <span class="btn-mission-icon">4</span>
+            <button type="button" class="btn-mission mp-mode-btn sp-ai-btn" onclick="spStartWithAi(4)">
                 <span class="btn-mission-label">4 adversari</span>
                 <span class="btn-mission-desc">Toată tabla — provocare maximă</span>
             </button>
@@ -1898,6 +1894,27 @@
 
     .mp-mode-btn .btn-mission-desc {
         font-size: 0.65rem;
+    }
+
+    /* Butoanele de selecție „N adversari" din meniul SP: fără icon-ul numeric,
+       label + desc mult mai mari și centrate (overrides peste regulile mp-mode-btn
+       de mai sus și peste sizing-ul global din .btn-mission-label / -desc). */
+    .sp-ai-btn {
+        padding: 1.8rem 2rem;
+        gap: 0.6rem;
+        text-align: center;
+    }
+    .sp-ai-btn .btn-mission-label {
+        font-size: 1.7rem;
+        line-height: 1.1;
+        text-align: center;
+        width: 100%;
+    }
+    .mp-mode-btn.sp-ai-btn .btn-mission-desc {
+        font-size: 1rem;
+        color: rgba(255,255,255,0.65);
+        text-align: center;
+        width: 100%;
     }
 
     .mp-friends-row {
