@@ -210,35 +210,37 @@
         text-transform: uppercase;
     }
 
-    /* ── Sectiunea „What is Ticket to Space?" (sub hero, tonalitate violet) ── */
+    /* ── Sectiunea „What is Ticket to Space?" (sub hero) ──
+       Folosim background2.png (starfield navy cu nori subtili) — îl lăsăm să
+       transpară prin overlay-ul dark + un blur slab aplicat pe layer-ul de
+       imagine via ::before, ca să nu ducem la pierdere de claritate la text. */
     .home-about {
         position: relative;
         width: 100vw;
         left: 50%;
         margin-left: -50vw;
         padding: 6rem 0 7rem;
-        /* glow violet difuz de sus + dark deep space; --space-purple = #8b5cff */
-        background:
-            radial-gradient(ellipse at 50% 0%, rgba(139,92,255,0.28) 0%, rgba(139,92,255,0.06) 38%, rgba(8,4,28,0) 70%),
-            linear-gradient(180deg, rgba(20,10,45,0.92) 0%, rgba(10,6,28,0.96) 60%, rgba(6,4,18,0.98) 100%);
-        border-top: 1px solid rgba(139,92,255,0.22);
-        box-shadow: inset 0 1px 0 rgba(139,92,255,0.30), 0 -20px 60px rgba(139,92,255,0.12);
         overflow: hidden;
+        /* fallback solid color care se vede înainte ca ::before-ul cu imaginea să se încarce */
+        background: linear-gradient(180deg, #0a1230 0%, #050818 100%);
+        border-top: 1px solid rgba(127,170,255,0.20);
+        box-shadow: inset 0 1px 0 rgba(127,170,255,0.18);
     }
 
-    /* mici stele decorative — punctuate, ca o nebuloasă slabă peste fundalul violet */
+    /* Stratul de imagine — blur subtil + opacitate ușor redusă pentru efect
+       „faded / dreamy"; păstrăm starurile vizibile dar fără să fure atenția. */
     .home-about::before {
         content: "";
         position: absolute;
-        inset: 0;
-        background-image:
-            radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.55), transparent 60%),
-            radial-gradient(1px 1px at 78% 35%, rgba(255,255,255,0.40), transparent 60%),
-            radial-gradient(1.5px 1.5px at 30% 70%, rgba(255,214,107,0.45), transparent 60%),
-            radial-gradient(1px 1px at 88% 80%, rgba(63,224,255,0.40), transparent 60%),
-            radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.30), transparent 60%);
+        inset: -10px; /* extindem ca să nu apară marginile albe după blur */
+        background:
+            radial-gradient(ellipse at 50% 0%, rgba(127,170,255,0.18) 0%, rgba(127,170,255,0.05) 35%, transparent 65%),
+            linear-gradient(180deg, rgba(8,12,30,0.55) 0%, rgba(6,8,22,0.78) 100%),
+            url('/images/background2.png') center / cover no-repeat;
+        filter: blur(2px) saturate(1.05);
+        opacity: 0.92;
         pointer-events: none;
-        opacity: 0.55;
+        z-index: 0;
     }
 
     .home-about-content {
@@ -249,12 +251,14 @@
         text-align: center;
     }
 
+    /* Paleta cromatică pentru această secțiune — „starlight blue" în loc de
+       violetul saturat, ca să se așeze armonios peste fundalul navy. */
     .home-about-title {
         font-family: 'Orbitron', 'Exo 2', sans-serif;
         font-weight: 700;
         font-size: clamp(2rem, 4vw, 3.2rem);
-        color: var(--space-purple);
-        text-shadow: 0 0 22px rgba(139,92,255,0.40);
+        color: #b8c8ff; /* starlight blue — soft, luminos pe navy */
+        text-shadow: 0 0 22px rgba(160,185,255,0.45), 0 0 8px rgba(63,224,255,0.20);
         margin: 0 0 2.4rem 0;
         letter-spacing: 1px;
     }
@@ -264,17 +268,19 @@
         margin: 0 auto 3.6rem;
         font-size: clamp(1rem, 1.25vw, 1.18rem);
         line-height: 1.75;
-        color: rgba(255,255,255,0.86);
-        text-align: left;
+        /* warm-white cu nuanță foarte ușor albăstruie ca să respire cu fundalul navy */
+        color: rgba(218,228,250,0.92);
+        text-align: center; /* aliniat cu titlul, centrat pe pagină */
+        text-shadow: 0 1px 8px rgba(0,0,0,0.55);
     }
 
     .home-about-prose p { margin: 0 0 1.2rem 0; }
     .home-about-prose p:last-child { margin-bottom: 0; }
 
     .home-about-prose strong {
-        color: var(--space-purple);
+        color: var(--space-cyan); /* accent cyan pentru „Ticket to Space" */
         font-weight: 600;
-        text-shadow: 0 0 12px rgba(139,92,255,0.35);
+        text-shadow: 0 0 12px rgba(63,224,255,0.40);
     }
 
     /* Grid cu 4 cifre cheie despre conținutul jocului */
@@ -286,8 +292,8 @@
     }
 
     .home-about-card {
-        background: linear-gradient(180deg, rgba(139,92,255,0.10) 0%, rgba(20,10,45,0.55) 100%);
-        border: 1px solid rgba(139,92,255,0.35);
+        background: linear-gradient(180deg, rgba(127,170,255,0.10) 0%, rgba(10,18,48,0.55) 100%);
+        border: 1px solid rgba(160,185,255,0.32);
         border-radius: 18px;
         padding: 1.8rem 1rem;
         display: flex;
@@ -296,28 +302,28 @@
         gap: 0.7rem;
         backdrop-filter: blur(6px);
         -webkit-backdrop-filter: blur(6px);
-        box-shadow: 0 8px 28px rgba(0,0,0,0.45), 0 0 22px rgba(139,92,255,0.12);
+        box-shadow: 0 8px 28px rgba(0,0,0,0.5), 0 0 22px rgba(127,170,255,0.10);
         transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
     }
 
     .home-about-card:hover {
         transform: translateY(-4px);
-        border-color: rgba(139,92,255,0.7);
-        box-shadow: 0 14px 36px rgba(0,0,0,0.55), 0 0 32px rgba(139,92,255,0.28);
+        border-color: rgba(160,185,255,0.65);
+        box-shadow: 0 14px 36px rgba(0,0,0,0.6), 0 0 32px rgba(127,170,255,0.25);
     }
 
     .home-about-card-num {
         font-family: 'Orbitron', 'Exo 2', sans-serif;
         font-weight: 700;
         font-size: clamp(2rem, 3.4vw, 3rem);
-        color: var(--space-purple);
-        text-shadow: 0 0 18px rgba(139,92,255,0.45);
+        color: #b8c8ff; /* same starlight blue ca titlul */
+        text-shadow: 0 0 18px rgba(160,185,255,0.50), 0 0 6px rgba(63,224,255,0.18);
         line-height: 1;
     }
 
     .home-about-card-label {
         font-size: 0.85rem;
-        color: rgba(255,255,255,0.78);
+        color: rgba(218,228,250,0.82);
         letter-spacing: 1.5px;
         text-transform: uppercase;
         text-align: center;
