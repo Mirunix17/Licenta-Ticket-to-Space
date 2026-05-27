@@ -2,35 +2,882 @@
     ViewData["Title"] = "About the Game";
 }
 
-<section class="space-panel page-hero">
-    <div>
-        <h1 class="title">About the Game</h1>
-        <p class="subtitle">Explore winding routes across star systems, capture planets and race to become the supreme commander.</p>
+<!-- ── Hero band: titlul paginii cu fundal video + scroll cue ── -->
+<section class="rules-hero">
+    <video class="rules-hero-video" autoplay muted loop playsinline preload="auto">
+        <source src="@Url.Content("~/images/video5.mp4")" type="video/mp4" />
+    </video>
+    <div class="rules-hero-overlay"></div>
 
-        <p class="mt-3">
-            This online board-style game blends strategy and luck. Players navigate a star-map, claim planetary systems and earn upgrades for their fleet.
-            The paths, stars and planets are procedurally-rebalanced each match so no two games feel the same.
+    <div class="rules-hero-content">
+        <span class="rules-hero-eyebrow">About the Game</span>
+        <h1 class="rules-hero-title">Rules of the Galaxy</h1>
+        <p class="rules-hero-desc">
+            Everything you need to know to command your fleet, claim hyperspace lanes
+            and out-think your rivals across the stars.
+        </p>
+    </div>
+
+    <a class="rules-scroll-cue" href="#rulesNav" aria-label="Scroll to rules">
+        <span class="cue-chev"></span>
+        <span class="cue-chev"></span>
+    </a>
+</section>
+
+<!-- ── Bară de navigare ancoră (sticky sub navbar) ── -->
+<nav class="rules-nav" id="rulesNav" aria-label="Rules sections">
+    <a href="#rules-object">Object</a>
+    <a href="#rules-turn">Game Turn</a>
+    <a href="#rules-cards">Spacecraft Cards</a>
+    <a href="#rules-jokers">Jokers</a>
+    <a href="#rules-routes">Claiming Routes</a>
+    <a href="#rules-scoring">Scoring Table</a>
+    <a href="#rules-tickets">Destination Tickets</a>
+    <a href="#rules-end">Game End</a>
+    <a href="#rules-final">Final Score</a>
+</nav>
+
+<div class="rules-page">
+
+    <!-- ── 1. Object of the Game ── -->
+    <section class="rules-section" id="rules-object">
+        <span class="rules-section-num">01</span>
+        <h2 class="rules-section-title">Object of the Game</h2>
+        <p class="rules-prose">
+            The object of the game is to score the highest total number of points.
+            Points can be scored by:
+        </p>
+        <ul class="rules-list">
+            <li><strong>Claiming a Route</strong> between two adjacent worlds on the star map.</li>
+            <li><strong>Successfully completing a Continuous Path</strong> of Routes between two celestial bodies listed on kept Destination Tickets.</li>
+        </ul>
+        <p class="rules-prose rules-warn">
+            <span class="rules-warn-icon" aria-hidden="true">!</span>
+            Points are deducted from each player's score for each Destination Ticket
+            they do not successfully complete by the end of the game.
+        </p>
+    </section>
+
+    <div class="rules-divider"><span class="rules-divider-icon">✦</span></div>
+
+    <!-- ── 2. The Game Turn ── -->
+    <section class="rules-section" id="rules-turn">
+        <span class="rules-section-num">02</span>
+        <h2 class="rules-section-title">The Game Turn</h2>
+        <p class="rules-prose">
+            The player who knows the most constellations' names begins the game —
+            <em>just kidding!</em> The player who is <strong>VIP</strong> begins, or
+            if you play with agents, <strong>you</strong> will start, and play then proceeds.
+        </p>
+        <p class="rules-prose">
+            On their turn, a player must perform <strong>one (and only one)</strong>
+            of the following three actions:
         </p>
 
-        <ul class="mt-3">
-            <li><strong>Map:</strong> Dynamic starboard with branching routes and star-jumps.</li>
-            <li><strong>Progression:</strong> Fleet upgrades, resource nodes and special events.</li>
-            <li><strong>Multiplayer:</strong> Real-time turn resolving and ranked matches.</li>
-        </ul>
+        <div class="rules-actions">
+            <div class="rules-action-card">
+                <span class="rules-action-num">A</span>
+                <h3 class="rules-action-title">Draw Spacecraft Cards</h3>
+                <p>
+                    Draw two Spacecraft Cards (or just one, if the card you select is a
+                    faceup Joker). See <a href="#rules-jokers">Jokers</a> for special rules.
+                </p>
+            </div>
+            <div class="rules-action-card">
+                <span class="rules-action-num">B</span>
+                <h3 class="rules-action-title">Claim a Route</h3>
+                <p>
+                    Claim a Route on the board by playing a set of Spacecraft Cards from
+                    your hand that match the color and quantity of the spaces that make up
+                    the Route. Place one ship on each space and score the points indicated
+                    on the Route Scoring Table.
+                </p>
+            </div>
+            <div class="rules-action-card">
+                <span class="rules-action-num">C</span>
+                <h3 class="rules-action-title">Draw Destination Tickets</h3>
+                <p>
+                    Draw three Destination Tickets from the top of the Tickets deck,
+                    and keep at least one of them.
+                </p>
+            </div>
+        </div>
+    </section>
 
-        <div class="mt-3">
+    <div class="rules-divider"><span class="rules-divider-icon">✦</span></div>
+
+    <!-- ── 3. Drawing Spacecraft Cards ── -->
+    <section class="rules-section" id="rules-cards">
+        <span class="rules-section-num">03</span>
+        <h2 class="rules-section-title">Drawing Spacecraft Cards</h2>
+        <p class="rules-prose">
+            There are <strong>eight types</strong> of regular Spacecraft Cards, in quantities of
+            12 each, and <strong>14 Joker cards</strong>. The colors of each type match the colors
+            of various Routes between worlds on the board —
+            <em>Purple, Blue, Orange, White, Green, Yellow, Magenta and Red</em>.
+        </p>
+
+        <div class="rules-card-row" aria-hidden="true">
+            <img src="~/images/cards/purple.png"  alt="Purple spacecraft card" />
+            <img src="~/images/cards/blue.png"    alt="Blue spacecraft card" />
+            <img src="~/images/cards/orange.png"  alt="Orange spacecraft card" />
+            <img src="~/images/cards/white.png"   alt="White spacecraft card" />
+            <img src="~/images/cards/green.png"   alt="Green spacecraft card" />
+            <img src="~/images/cards/yellow.png"  alt="Yellow spacecraft card" />
+            <img src="~/images/cards/magenta.png" alt="Magenta spacecraft card" />
+            <img src="~/images/cards/red.png"     alt="Red spacecraft card" />
+            <img src="~/images/cards/joker.png"   alt="Joker card" class="rules-card-joker" />
+        </div>
+
+        <p class="rules-prose">
+            If you choose to draw Spacecraft Cards, you may draw <strong>two</strong> cards.
+            Either of these can come from the five faceup cards next to the board or from
+            the top of the deck (blind draw). A faceup card is immediately replaced with a
+            new one taken from the top of the draw pile. If you pick a faceup Joker, it is
+            the <strong>only</strong> card you may take this turn.
+        </p>
+        <p class="rules-prose">
+            If at any time <strong>three of the five faceup cards are Jokers</strong>, all
+            five cards are immediately discarded and five new cards are turned faceup to
+            replace them.
+        </p>
+        <p class="rules-prose">
+            You may keep any number of cards in your hand. When the draw pile runs out,
+            the discards are reshuffled into a new draw pile. In the unlikely event there
+            are no cards left in the deck and no discards available to shuffle, you must
+            then <em>Claim a Route</em> or <em>Draw Destination Tickets</em> instead.
+        </p>
+    </section>
+
+    <div class="rules-divider"><span class="rules-divider-icon">✦</span></div>
+
+    <!-- ── 4. Jokers ── -->
+    <section class="rules-section" id="rules-jokers">
+        <span class="rules-section-num">04</span>
+        <h2 class="rules-section-title">Jokers</h2>
+
+        <div class="rules-split">
+            <div class="rules-split-text">
+                <p class="rules-prose">
+                    Jokers are <strong>multi-coloured wild cards</strong> that can be part
+                    of any set of cards when claiming a Route.
+                </p>
+                <p class="rules-prose">
+                    If a <strong>faceup Joker</strong> is picked during a card draw, it
+                    must be the only card picked that turn. If a Joker is turned over as
+                    a replacement for a first card drawn during the turn, or if a Joker is
+                    available faceup but not picked as the first (and only) card, it cannot
+                    be selected as a second card.
+                </p>
+                <div class="rules-note">
+                    <span class="rules-note-tag">Note</span>
+                    If you are lucky enough to get a Joker from the top of the deck in a
+                    <strong>blind draw</strong>, it counts as a single card and you may
+                    still draw a second card that turn.
+                </div>
+            </div>
+            <div class="rules-split-visual">
+                <img src="~/images/cards/joker.png" alt="Joker card showing a rainbow nebula starship" class="rules-feature-card" />
+            </div>
+        </div>
+    </section>
+
+    <div class="rules-divider"><span class="rules-divider-icon">✦</span></div>
+
+    <!-- ── 5. Claiming Routes ── -->
+    <section class="rules-section" id="rules-routes">
+        <span class="rules-section-num">05</span>
+        <h2 class="rules-section-title">Claiming Routes</h2>
+        <p class="rules-prose">
+            A Route is a set of continuous coloured spaces (in some instances, gray spaces)
+            between two adjacent celestial bodies on the star map.
+        </p>
+        <p class="rules-prose">
+            To claim a Route, play a set of Spacecraft Cards equal to the number of spaces
+            in the Route. The set of cards must all be matching (along with any Joker cards)
+            and most Routes require a specific colour. <strong>Gray Routes</strong> can be
+            claimed using a set of cards of any one colour.
+        </p>
+        <p class="rules-prose">
+            When a Route is claimed, you place one of your ships in each of the spaces of
+            the Route. All the cards in the set used to claim the Route are then discarded.
+            You immediately see your score in the dedicated section, per the
+            <a href="#rules-scoring">Route Scoring Table</a>.
+        </p>
+        <p class="rules-prose">
+            You may claim any open Route on the board — you are never required to connect
+            to any of your previously played Routes. A player may claim a
+            <strong>maximum of one Route</strong> on their turn, and a Route must be claimed
+            in its entirety during a single turn.
+        </p>
+    </section>
+
+    <div class="rules-divider"><span class="rules-divider-icon">✦</span></div>
+
+    <!-- ── 6. Route Scoring Table ── -->
+    <section class="rules-section" id="rules-scoring">
+        <span class="rules-section-num">06</span>
+        <h2 class="rules-section-title">Route Scoring Table</h2>
+        <p class="rules-prose rules-prose-center">
+            The longer the hyperspace lane, the greater the glory. Points scale steeply
+            for ambitious routes through deep space.
+        </p>
+
+        <figure class="route-scoring-figure">
+            <img src="~/images/tablescore.png" alt="Route scoring table: length 1 = 1 point, 2 = 2, 3 = 4, 4 = 7, 6 = 15, 8 = 21" />
+            <figcaption>Official Route Scoring Table — engraved on every commander's console.</figcaption>
+        </figure>
+    </section>
+
+    <div class="rules-divider"><span class="rules-divider-icon">✦</span></div>
+
+    <!-- ── 7. Destination Ticket Cards ── -->
+    <section class="rules-section" id="rules-tickets">
+        <span class="rules-section-num">07</span>
+        <h2 class="rules-section-title">Drawing Destination Ticket Cards</h2>
+
+        <div class="rules-split">
+            <div class="rules-split-text">
+                <p class="rules-prose">
+                    On your turn, you can draw <strong>3 new Destination Ticket Cards</strong>
+                    from the top of the deck. If fewer remain, you only draw the cards available.
+                    You must keep <strong>at least one</strong>, but you may keep more —
+                    including all of them if you wish. Any Ticket not kept is placed in the
+                    used pile, and Tickets you keep cannot be discarded during a later Ticket draw.
+                </p>
+                <p class="rules-prose">
+                    The routes listed on a Destination Ticket represent travel goals — they can
+                    result in a bonus or a penalty. By the end of the game, if you have built a
+                    <strong>continuous path of ships</strong> in your colour between the two worlds
+                    named on a kept Ticket, you score the Point Value indicated on it. Otherwise,
+                    that Point Value is <strong>deducted</strong> from your total score.
+                </p>
+                <p class="rules-prose">
+                    Destination Tickets are kept <strong>secret</strong> from other players until
+                    the game's final scoring. You may hold any number of them during the game.
+                </p>
+            </div>
+            <div class="rules-split-visual rules-tickets-stack">
+                <img src="~/images/cards/backcard.png"  alt="Ticket to Space card back" class="rules-feature-card rules-feature-card-tilt-l" />
+                <img src="~/images/cards/backroute.png" alt="Route ticket card back"    class="rules-feature-card rules-feature-card-tilt-r" />
+            </div>
+        </div>
+    </section>
+
+    <div class="rules-divider"><span class="rules-divider-icon">✦</span></div>
+
+    <!-- ── 8. Game End ── -->
+    <section class="rules-section" id="rules-end">
+        <span class="rules-section-num">08</span>
+        <h2 class="rules-section-title">Game End</h2>
+        <p class="rules-prose">
+            When any player's stock of coloured ships is reduced to
+            <strong>0, 1, or 2</strong>, every player — including that player — gets
+            <strong>one final turn</strong>. The game then ends and the final scores
+            are displayed on the screen.
+        </p>
+    </section>
+
+    <div class="rules-divider"><span class="rules-divider-icon">✦</span></div>
+
+    <!-- ── 9. Calculating Final Score ── -->
+    <section class="rules-section rules-section-final" id="rules-final">
+        <span class="rules-section-num">09</span>
+        <h2 class="rules-section-title">Calculating Final Score</h2>
+
+        <div class="rules-formula">
+            <div class="rules-formula-term">
+                <span class="rules-formula-label">Current Score</span>
+                <span class="rules-formula-hint">routes claimed</span>
+            </div>
+            <div class="rules-formula-op">+</div>
+            <div class="rules-formula-term">
+                <span class="rules-formula-label">Ticket Bonus / Penalty</span>
+                <span class="rules-formula-hint">missions completed or missed</span>
+            </div>
+            <div class="rules-formula-op">=</div>
+            <div class="rules-formula-term rules-formula-result">
+                <span class="rules-formula-label">Final Score</span>
+                <span class="rules-formula-hint">your place in galactic history</span>
+            </div>
+        </div>
+
+        <div class="rules-cta">
             <a class="btn btn-space" asp-area="" asp-controller="Home" asp-action="Play">Play Now</a>
             <a class="btn btn-outline-light ms-2" asp-area="" asp-controller="Home" asp-action="Index">Back to Home</a>
         </div>
-    </div>
+    </section>
+</div>
 
-    <aside>
-        <div class="space-panel text-center">
-            <img src="/images/gameboard-thumb.png" alt="gameboard preview" class="img-fluid rounded mb-2" />
-            <div class="small text-muted">Snapshot of an in-game board. Full board is interactive.</div>
-            <div class="star-list mt-3">
-                <span class="star"></span><span class="star"></span><span class="star"></span><span class="star"></span>
-            </div>
-        </div>
-    </aside>
-</section>
+<style>
+    /* ── Spațiu vertical sub navbar pentru pagina asta ──
+       Compensăm `margin-top: -1rem` pe care îl punem pe `.rules-hero` (același trick
+       ca pe home) ca să eliminăm gap-ul dintre navbar și hero band. */
+
+    /* ── Hero band ── */
+    .rules-hero {
+        position: relative;
+        width: 100vw;
+        left: 50%;
+        margin-left: -50vw;
+        min-height: 52vh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 4rem 1.5rem 5rem;
+        margin-top: -1rem;
+    }
+
+    .rules-hero-video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        z-index: 0;
+        pointer-events: none;
+    }
+
+    .rules-hero-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background:
+            radial-gradient(ellipse at center, rgba(4,6,16,0.18) 0%, rgba(4,6,16,0.55) 75%),
+            linear-gradient(180deg, rgba(4,6,16,0.45) 0%, rgba(4,6,16,0.30) 40%, rgba(4,6,16,0.95) 100%);
+    }
+
+    .rules-hero-content {
+        position: relative;
+        z-index: 2;
+        text-align: center;
+        max-width: 900px;
+    }
+
+    .rules-hero-eyebrow {
+        display: inline-block;
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #c4a8ff;
+        letter-spacing: 5px;
+        text-transform: uppercase;
+        text-shadow: 0 0 12px rgba(139,92,255,0.55);
+        margin-bottom: 0.9rem;
+    }
+
+    .rules-hero-title {
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-weight: 700;
+        font-size: clamp(2.2rem, 5vw, 4rem);
+        color: #c4a8ff;
+        text-shadow: 0 0 28px rgba(139,92,255,0.55), 0 0 10px rgba(196,168,255,0.25);
+        margin: 0 0 1rem 0;
+        letter-spacing: 1px;
+        line-height: 1.1;
+    }
+
+    .rules-hero-desc {
+        color: rgba(232,222,255,0.92);
+        font-size: clamp(1rem, 1.4vw, 1.25rem);
+        line-height: 1.6;
+        margin: 0 auto;
+        max-width: 720px;
+        text-shadow: 0 2px 14px rgba(0,0,0,0.65);
+    }
+
+    .rules-scroll-cue {
+        position: absolute;
+        bottom: 1.4rem;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 3;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0;
+        text-decoration: none;
+        animation: rulesCueBob 2.4s ease-in-out infinite;
+    }
+    .rules-scroll-cue .cue-chev {
+        display: block;
+        width: 18px;
+        height: 18px;
+        border-right: 4px solid #c4a8ff;
+        border-bottom: 4px solid #c4a8ff;
+        transform: rotate(45deg);
+        margin-top: -6px;
+        filter: drop-shadow(0 0 8px rgba(139,92,255,0.65));
+    }
+    .rules-scroll-cue .cue-chev:nth-child(1) { opacity: 0.5; margin-top: 0; }
+    .rules-scroll-cue .cue-chev:nth-child(2) { opacity: 1; }
+
+    @@keyframes rulesCueBob {
+        0%, 100% { transform: translate(-50%, 0); }
+        50%      { transform: translate(-50%, 10px); }
+    }
+
+    /* ── Bară de navigare ancoră ──
+       Sticky sub navbar; pe ecrane înguste devine scrollabilă orizontal. */
+    .rules-nav {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        width: 100vw;
+        left: 50%;
+        margin-left: -50vw;
+        background: linear-gradient(180deg, rgba(8,10,24,0.92) 0%, rgba(8,10,24,0.78) 100%);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(196,168,255,0.18);
+        padding: 0.65rem 1rem;
+        display: flex;
+        justify-content: center;
+        gap: 0.4rem 1.4rem;
+        overflow-x: auto;
+        white-space: nowrap;
+        scrollbar-width: thin;
+    }
+
+    .rules-nav::-webkit-scrollbar { height: 4px; }
+    .rules-nav::-webkit-scrollbar-thumb { background: rgba(196,168,255,0.30); border-radius: 2px; }
+
+    .rules-nav a {
+        color: rgba(232,222,255,0.78);
+        text-decoration: none;
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-size: 0.8rem;
+        font-weight: 600;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        padding: 0.3rem 0.6rem;
+        border-radius: 6px;
+        transition: color 0.18s ease, background 0.18s ease, text-shadow 0.18s ease;
+    }
+    .rules-nav a:hover,
+    .rules-nav a:focus-visible {
+        color: #ffffff;
+        background: rgba(139,92,255,0.16);
+        text-shadow: 0 0 10px rgba(196,168,255,0.55);
+    }
+
+    /* ── Conținut paginii ── */
+    .rules-page {
+        width: min(1100px, 94%);
+        margin: 0 auto;
+        padding: 3.5rem 0 4rem;
+    }
+
+    .rules-section {
+        position: relative;
+        scroll-margin-top: 80px; /* offset pentru navbar + bara sticky */
+    }
+
+    .rules-section-num {
+        display: block;
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #c4a8ff;
+        letter-spacing: 4px;
+        text-transform: uppercase;
+        text-shadow: 0 0 10px rgba(139,92,255,0.55);
+        margin: 0 0 0.4rem 0;
+    }
+
+    .rules-section-title {
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-weight: 700;
+        font-size: clamp(1.6rem, 3vw, 2.4rem);
+        color: #f0e6ff;
+        text-shadow: 0 0 18px rgba(139,92,255,0.40), 0 1px 8px rgba(0,0,0,0.55);
+        margin: 0 0 1.4rem 0;
+        line-height: 1.2;
+    }
+
+    .rules-prose {
+        font-size: clamp(1rem, 1.15vw, 1.1rem);
+        line-height: 1.75;
+        color: rgba(232,222,255,0.90);
+        margin: 0 0 1.1rem 0;
+        max-width: 880px;
+        text-shadow: 0 1px 6px rgba(0,0,0,0.5);
+    }
+    .rules-prose:last-child { margin-bottom: 0; }
+    .rules-prose-center { text-align: center; margin-left: auto; margin-right: auto; }
+
+    .rules-prose strong { color: #d6b8ff; font-weight: 700; text-shadow: 0 0 10px rgba(139,92,255,0.45); }
+    .rules-prose em { color: #c4a8ff; font-style: italic; }
+    .rules-prose a {
+        color: #c4a8ff;
+        text-decoration: none;
+        border-bottom: 1px dashed rgba(196,168,255,0.45);
+        transition: color 0.18s ease, border-color 0.18s ease;
+    }
+    .rules-prose a:hover { color: #ffffff; border-color: #ffffff; }
+
+    .rules-list {
+        list-style: none;
+        padding: 0;
+        margin: 0 0 1.2rem 0;
+        max-width: 880px;
+    }
+    .rules-list li {
+        position: relative;
+        padding: 0.2rem 0 0.2rem 1.7rem;
+        font-size: clamp(1rem, 1.15vw, 1.1rem);
+        line-height: 1.7;
+        color: rgba(232,222,255,0.90);
+        margin-bottom: 0.4rem;
+    }
+    .rules-list li::before {
+        content: '✦';
+        position: absolute;
+        left: 0;
+        top: 0.18rem;
+        color: #c4a8ff;
+        text-shadow: 0 0 10px rgba(139,92,255,0.6);
+        font-size: 0.95rem;
+    }
+    .rules-list strong { color: #d6b8ff; }
+
+    /* Avertisment despre puncte deduse */
+    .rules-warn {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.8rem;
+        padding: 0.9rem 1.1rem;
+        border-left: 3px solid rgba(255,160,140,0.65);
+        background: linear-gradient(90deg, rgba(255,120,90,0.10) 0%, rgba(255,120,90,0.02) 100%);
+        border-radius: 6px;
+        margin-top: 0.4rem;
+    }
+    .rules-warn-icon {
+        flex-shrink: 0;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: rgba(255,160,140,0.20);
+        color: #ffb39a;
+        font-weight: 700;
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-shadow: 0 0 8px rgba(255,160,140,0.6);
+    }
+
+    /* ── Cele 3 acțiuni din tură ── */
+    .rules-actions {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.4rem;
+        margin-top: 1.6rem;
+    }
+    .rules-action-card {
+        position: relative;
+        padding: 1.6rem 1.4rem 1.4rem;
+        background: linear-gradient(180deg, rgba(139,92,255,0.12) 0%, rgba(20,10,45,0.55) 100%);
+        border: 1px solid rgba(139,92,255,0.38);
+        border-radius: 18px;
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        box-shadow: 0 8px 28px rgba(0,0,0,0.5), 0 0 24px rgba(139,92,255,0.14);
+        transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .rules-action-card:hover {
+        transform: translateY(-4px);
+        border-color: rgba(139,92,255,0.75);
+        box-shadow: 0 14px 36px rgba(0,0,0,0.6), 0 0 34px rgba(139,92,255,0.32);
+    }
+    .rules-action-num {
+        position: absolute;
+        top: 1.1rem;
+        right: 1.2rem;
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-weight: 700;
+        font-size: 1.3rem;
+        color: rgba(196,168,255,0.45);
+        letter-spacing: 1px;
+    }
+    .rules-action-title {
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-weight: 700;
+        font-size: 1.15rem;
+        color: #f0e6ff;
+        margin: 0 0 0.6rem 0;
+        line-height: 1.25;
+        text-shadow: 0 1px 8px rgba(0,0,0,0.5);
+    }
+    .rules-action-card p {
+        font-size: 0.95rem;
+        line-height: 1.6;
+        color: rgba(232,222,255,0.85);
+        margin: 0;
+    }
+
+    /* ── Rândul cu cărțile de spaceship ── */
+    .rules-card-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.9rem;
+        margin: 1.6rem 0 2rem;
+    }
+    .rules-card-row img {
+        width: clamp(64px, 8.5vw, 96px);
+        height: auto;
+        border-radius: 8px;
+        border: 1px solid rgba(196,168,255,0.30);
+        box-shadow: 0 6px 18px rgba(0,0,0,0.55), 0 0 14px rgba(139,92,255,0.18);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .rules-card-row img:hover {
+        transform: translateY(-4px) rotate(-2deg);
+        box-shadow: 0 12px 28px rgba(0,0,0,0.65), 0 0 22px rgba(139,92,255,0.40);
+    }
+    .rules-card-row .rules-card-joker {
+        border-color: rgba(255,200,120,0.55);
+        box-shadow: 0 6px 22px rgba(0,0,0,0.6), 0 0 18px rgba(255,200,120,0.30);
+    }
+
+    /* ── Layout split (text + vizual) — pentru Jokers, Tickets ── */
+    .rules-split {
+        display: grid;
+        grid-template-columns: 1fr minmax(220px, 320px);
+        gap: 2.8rem;
+        align-items: center;
+        margin-top: 1.2rem;
+    }
+    .rules-split-text { min-width: 0; }
+    .rules-split-visual {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+    .rules-feature-card {
+        width: 100%;
+        max-width: 280px;
+        height: auto;
+        border-radius: 14px;
+        box-shadow: 0 14px 40px rgba(0,0,0,0.7), 0 0 30px rgba(139,92,255,0.30);
+        border: 1px solid rgba(196,168,255,0.35);
+    }
+
+    /* Stivă de 2 ticket-uri ușor înclinate ca să sugereze un pachet de cărți.
+       Pozițiile absolute sunt centrate față de container și apoi compensate
+       pe ambele axe + rotite. */
+    .rules-tickets-stack {
+        position: relative;
+        min-height: 340px;
+        width: 100%;
+    }
+    .rules-tickets-stack .rules-feature-card {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 220px;
+        max-width: none;
+        margin: 0;
+        transition: transform 0.35s ease, box-shadow 0.35s ease;
+    }
+    .rules-feature-card-tilt-l {
+        transform: translate(calc(-50% - 32px), calc(-50% - 14px)) rotate(-7deg);
+        z-index: 1;
+    }
+    .rules-feature-card-tilt-r {
+        transform: translate(calc(-50% + 32px), calc(-50% + 14px)) rotate(7deg);
+        z-index: 2;
+    }
+    .rules-tickets-stack:hover .rules-feature-card-tilt-l {
+        transform: translate(-50%, -50%) translate(-52px, -22px) rotate(-10deg);
+    }
+    .rules-tickets-stack:hover .rules-feature-card-tilt-r {
+        transform: translate(-50%, -50%) translate(52px, 22px) rotate(10deg);
+    }
+
+    /* ── Bloc „Note" ── */
+    .rules-note {
+        margin-top: 1rem;
+        padding: 1rem 1.2rem;
+        background: rgba(139,92,255,0.10);
+        border: 1px solid rgba(196,168,255,0.30);
+        border-left: 3px solid #c4a8ff;
+        border-radius: 8px;
+        color: rgba(232,222,255,0.92);
+        font-size: 0.98rem;
+        line-height: 1.65;
+    }
+    .rules-note-tag {
+        display: inline-block;
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #c4a8ff;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        margin-right: 0.55rem;
+        padding: 0.15rem 0.5rem;
+        background: rgba(196,168,255,0.15);
+        border-radius: 4px;
+        text-shadow: 0 0 8px rgba(139,92,255,0.45);
+    }
+    .rules-note strong { color: #d6b8ff; }
+
+    /* ── Route Scoring Table ──
+       Folosim direct artwork-ul oficial (tablescore.png) într-o ramă tematică,
+       cu glow violet și un caption Orbitron sub el. */
+    .route-scoring-figure {
+        margin: 2rem auto 0;
+        max-width: 760px;
+        padding: 1rem;
+        background: linear-gradient(180deg, rgba(139,92,255,0.10) 0%, rgba(20,10,45,0.55) 100%);
+        border: 1px solid rgba(139,92,255,0.40);
+        border-radius: 20px;
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        box-shadow: 0 14px 40px rgba(0,0,0,0.55), 0 0 30px rgba(139,92,255,0.20);
+        text-align: center;
+    }
+    .route-scoring-figure img {
+        width: 100%;
+        height: auto;
+        display: block;
+        border-radius: 14px;
+        box-shadow: 0 6px 24px rgba(0,0,0,0.55), 0 0 22px rgba(63,160,255,0.20);
+    }
+    .route-scoring-figure figcaption {
+        margin-top: 0.9rem;
+        padding: 0 0.4rem 0.3rem;
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #c4a8ff;
+        letter-spacing: 2.5px;
+        text-transform: uppercase;
+        text-shadow: 0 0 10px rgba(139,92,255,0.45);
+    }
+
+    /* ── Divider între secțiuni ── */
+    .rules-divider {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 3.5rem 0;
+    }
+    .rules-divider::before,
+    .rules-divider::after {
+        content: '';
+        height: 1px;
+        flex: 1;
+        max-width: 140px;
+        background: linear-gradient(90deg, transparent, rgba(196,168,255,0.45), transparent);
+    }
+    .rules-divider-icon {
+        color: #c4a8ff;
+        text-shadow: 0 0 14px rgba(139,92,255,0.65);
+        padding: 0 1.2rem;
+        font-size: 1.2rem;
+    }
+
+    /* ── Formula finală ── */
+    .rules-formula {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: stretch;
+        justify-content: center;
+        gap: 1rem;
+        margin: 1.8rem 0 2.6rem;
+    }
+    .rules-formula-term {
+        flex: 1;
+        min-width: 200px;
+        max-width: 280px;
+        padding: 1.2rem 1.1rem;
+        background: linear-gradient(180deg, rgba(139,92,255,0.14) 0%, rgba(20,10,45,0.55) 100%);
+        border: 1px solid rgba(139,92,255,0.40);
+        border-radius: 16px;
+        text-align: center;
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.5), 0 0 18px rgba(139,92,255,0.18);
+    }
+    .rules-formula-label {
+        display: block;
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-weight: 700;
+        font-size: clamp(0.95rem, 1.3vw, 1.15rem);
+        color: #f0e6ff;
+        letter-spacing: 1px;
+        margin-bottom: 0.35rem;
+        text-shadow: 0 0 14px rgba(139,92,255,0.45);
+    }
+    .rules-formula-hint {
+        display: block;
+        font-size: 0.78rem;
+        color: rgba(232,222,255,0.65);
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+    }
+    .rules-formula-op {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-size: 2rem;
+        font-weight: 700;
+        color: #c4a8ff;
+        text-shadow: 0 0 14px rgba(139,92,255,0.55);
+        padding: 0 0.2rem;
+    }
+    .rules-formula-result {
+        border-color: rgba(196,168,255,0.85);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.6), 0 0 32px rgba(139,92,255,0.45);
+    }
+    .rules-formula-result .rules-formula-label {
+        color: #c4a8ff;
+        text-shadow: 0 0 20px rgba(139,92,255,0.70), 0 0 8px rgba(196,168,255,0.30);
+    }
+
+    .rules-cta {
+        margin-top: 1.5rem;
+        text-align: center;
+    }
+
+    /* ── Responsive ── */
+    @@media (max-width: 860px) {
+        .rules-actions { grid-template-columns: 1fr; }
+        .rules-split {
+            grid-template-columns: 1fr;
+            gap: 1.8rem;
+        }
+        .rules-tickets-stack { min-height: 280px; }
+        .route-scoring-figure { padding: 0.6rem; }
+        .rules-formula-op { display: none; }
+        .rules-formula { gap: 0.8rem; }
+    }
+    @@media (max-width: 520px) {
+        .rules-card-row { gap: 0.5rem; }
+        .rules-card-row img { width: 56px; }
+    }
+</style>
+
+<script>
+    // Smooth-scroll pentru ancorele din .rules-nav (offset peste sticky bar).
+    (function () {
+        var navLinks = document.querySelectorAll('.rules-nav a, .rules-scroll-cue, .rules-prose a[href^="#"]');
+        navLinks.forEach(function (link) {
+            link.addEventListener('click', function (e) {
+                var href = link.getAttribute('href');
+                if (!href || href.charAt(0) !== '#') return;
+                var target = document.querySelector(href);
+                if (!target) return;
+                e.preventDefault();
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                if (history && history.pushState) history.pushState(null, '', href);
+            });
+        });
+    })();
+</script>
