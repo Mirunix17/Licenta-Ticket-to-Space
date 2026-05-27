@@ -61,7 +61,11 @@
                 </p>
             </div>
             <div class="rules-split-visual">
-                <img src="~/images/examples/astro.png" alt="An astronaut floating through deep space" class="rules-feature-card rules-feature-astro" />
+                <div class="rules-object-cards" aria-hidden="true">
+                    <div class="object-card"><img src="~/images/cards/backcard.png" alt="Ticket to Space card back" /></div>
+                    <div class="object-card"><img src="~/images/cards/backcard.png" alt="Ticket to Space card back" /></div>
+                    <div class="object-card"><img src="~/images/cards/backcard.png" alt="Ticket to Space card back" /></div>
+                </div>
             </div>
         </div>
     </section>
@@ -115,16 +119,7 @@
     <div class="rules-divider"><span class="rules-divider-icon">✦</span></div>
 
     <!-- ── 3. Drawing Spacecraft Cards ── -->
-    <section class="rules-section rules-section-cards" id="rules-cards">
-        <!-- Backcard-uri decorative care „plutesc" în background-ul secțiunii.
-             Pure decor, nu intră în ordinea de lectură. -->
-        <div class="rules-floating-cards" aria-hidden="true">
-            <div class="float-card f1"><img src="~/images/cards/backcard.png" alt="" /></div>
-            <div class="float-card f2"><img src="~/images/cards/backcard.png" alt="" /></div>
-            <div class="float-card f3"><img src="~/images/cards/backcard.png" alt="" /></div>
-            <div class="float-card f4"><img src="~/images/cards/backcard.png" alt="" /></div>
-        </div>
-
+    <section class="rules-section" id="rules-cards">
         <span class="rules-section-num">03</span>
         <h2 class="rules-section-title">Drawing Spacecraft Cards</h2>
         <p class="rules-prose">
@@ -292,8 +287,8 @@
                 </p>
             </div>
             <div class="rules-split-visual rules-tickets-stack">
-                <img src="~/images/cards/backcard.png" alt="Ticket to Space card back" class="rules-feature-card rules-feature-card-tilt-l" />
-                <img src="~/images/cards/backcard.png" alt="Ticket to Space card back" class="rules-feature-card rules-feature-card-tilt-r" />
+                <img src="~/images/cards/backroute.png" alt="Destination Ticket card back" class="rules-feature-card rules-feature-card-tilt-l" />
+                <img src="~/images/cards/backroute.png" alt="Destination Ticket card back" class="rules-feature-card rules-feature-card-tilt-r" />
             </div>
         </div>
     </section>
@@ -424,7 +419,7 @@
 
     .rules-scroll-cue {
         position: absolute;
-        bottom: 1.4rem;
+        bottom: 4.5rem;
         left: 50%;
         transform: translateX(-50%);
         z-index: 3;
@@ -437,13 +432,13 @@
     }
     .rules-scroll-cue .cue-chev {
         display: block;
-        width: 18px;
-        height: 18px;
-        border-right: 4px solid #c4a8ff;
-        border-bottom: 4px solid #c4a8ff;
+        width: 32px;
+        height: 32px;
+        border-right: 6px solid #c4a8ff;
+        border-bottom: 6px solid #c4a8ff;
         transform: rotate(45deg);
-        margin-top: -6px;
-        filter: drop-shadow(0 0 8px rgba(139,92,255,0.65));
+        margin-top: -10px;
+        filter: drop-shadow(0 0 10px rgba(139,92,255,0.70));
     }
     .rules-scroll-cue .cue-chev:nth-child(1) { opacity: 0.5; margin-top: 0; }
     .rules-scroll-cue .cue-chev:nth-child(2) { opacity: 1; }
@@ -454,7 +449,9 @@
     }
 
     /* ── Bară de navigare ancoră ──
-       Sticky sub navbar; pe ecrane înguste devine scrollabilă orizontal. */
+       Sticky sub navbar; pe ecrane înguste devine scrollabilă orizontal.
+       Folosim `space-evenly` ca primul și ultimul item să fie la fel de
+       depărtate de marginile barei — distribuție uniformă pe toată lățimea. */
     .rules-nav {
         position: sticky;
         top: 0;
@@ -466,10 +463,11 @@
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
         border-bottom: 1px solid rgba(196,168,255,0.18);
-        padding: 1rem 1.2rem;
+        padding: 1rem 1.5rem;
         display: flex;
-        justify-content: center;
-        gap: 0.4rem 1.8rem;
+        justify-content: space-evenly;
+        align-items: center;
+        gap: 0.4rem;
         overflow-x: auto;
         white-space: nowrap;
         scrollbar-width: thin;
@@ -661,69 +659,33 @@
         margin: 0;
     }
 
-    /* ── Rândul cu cărțile de spaceship ── */
+    /* ── Cărțile de spaceship — 3 pe rând, în grid ── */
     .rules-card-row {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 1.1rem;
-        margin: 2rem 0 2.4rem;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.4rem 1.8rem;
+        justify-items: center;
+        margin: 2.2rem 0 2.4rem;
+        max-width: 720px;
+        margin-left: auto;
+        margin-right: auto;
     }
     .rules-card-row img {
-        width: clamp(88px, 11vw, 132px);
+        width: 100%;
+        max-width: 200px;
         height: auto;
-        border-radius: 10px;
+        border-radius: 12px;
         border: 1px solid rgba(196,168,255,0.32);
-        box-shadow: 0 8px 22px rgba(0,0,0,0.55), 0 0 18px rgba(139,92,255,0.20);
+        box-shadow: 0 10px 24px rgba(0,0,0,0.55), 0 0 20px rgba(139,92,255,0.22);
         transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .rules-card-row img:hover {
         transform: translateY(-6px) rotate(-2deg);
-        box-shadow: 0 14px 32px rgba(0,0,0,0.65), 0 0 28px rgba(139,92,255,0.45);
+        box-shadow: 0 16px 34px rgba(0,0,0,0.65), 0 0 30px rgba(139,92,255,0.50);
     }
     .rules-card-row .rules-card-joker {
         border-color: rgba(255,200,120,0.55);
-        box-shadow: 0 8px 26px rgba(0,0,0,0.6), 0 0 22px rgba(255,200,120,0.35);
-    }
-
-    /* ── Backcard-uri „plutitoare" în secțiunea Drawing Spacecraft Cards ──
-       Sunt poziționate absolut în 4 colțuri, ușor rotite, cu animație blândă
-       de levitație. Stau în spatele textului (z-index 0 vs conținut z-index 1). */
-    .rules-section-cards { position: relative; overflow: hidden; }
-    .rules-section-cards > :not(.rules-floating-cards) { position: relative; z-index: 1; }
-
-    .rules-floating-cards {
-        position: absolute;
-        inset: 0;
-        z-index: 0;
-        pointer-events: none;
-        overflow: hidden;
-    }
-    .float-card {
-        position: absolute;
-        width: clamp(110px, 13vw, 170px);
-        opacity: 0.22;
-    }
-    .float-card img {
-        width: 100%;
-        height: auto;
-        display: block;
-        border-radius: 12px;
-        animation: floatCardBob 6.5s ease-in-out infinite;
-        filter: drop-shadow(0 14px 40px rgba(0,0,0,0.55)) drop-shadow(0 0 22px rgba(139,92,255,0.40));
-    }
-    .float-card.f1 { top: 4%;    left: -3%;  transform: rotate(-16deg); }
-    .float-card.f2 { top: 32%;   right: -2%; transform: rotate(14deg); }
-    .float-card.f3 { bottom: 8%; left: 5%;   transform: rotate(8deg); }
-    .float-card.f4 { bottom: 18%; right: 6%; transform: rotate(-10deg); }
-
-    .float-card.f2 img { animation-delay: 1.2s; }
-    .float-card.f3 img { animation-delay: 2.4s; }
-    .float-card.f4 img { animation-delay: 3.6s; }
-
-    @@keyframes floatCardBob {
-        0%, 100% { transform: translateY(0); }
-        50%      { transform: translateY(-14px); }
+        box-shadow: 0 10px 28px rgba(0,0,0,0.6), 0 0 24px rgba(255,200,120,0.38);
     }
 
     /* ── Layout split (text + vizual) — pentru Object, Jokers, Tickets ── */
@@ -751,13 +713,46 @@
         box-shadow: 0 14px 40px rgba(0,0,0,0.7), 0 0 30px rgba(139,92,255,0.30);
         border: 1px solid rgba(196,168,255,0.35);
     }
-    /* Astronaut din Object — fără border/bg, doar glow ușor ca să se integreze
-       cu fundalul paginii (imaginea are deja propriul background). */
-    .rules-feature-astro {
-        max-width: 420px;
-        border-radius: 18px;
-        border: 1px solid rgba(196,168,255,0.25);
-        box-shadow: 0 18px 48px rgba(0,0,0,0.65), 0 0 36px rgba(139,92,255,0.28);
+    /* ── 3 backcard-uri portrait din secțiunea „Object of the Game" ──
+       Imaginile native sunt landscape; le rotim 90° spre dreapta ca să stea
+       „în picioare", și le aranjăm într-un mini „evantai" cu un mic tilt. */
+    .rules-object-cards {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 1.1rem;
+        flex-wrap: wrap;
+    }
+    .object-card {
+        position: relative;
+        width: clamp(95px, 11vw, 130px);
+        aspect-ratio: 5 / 7;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid rgba(196,168,255,0.35);
+        box-shadow: 0 14px 36px rgba(0,0,0,0.65), 0 0 28px rgba(139,92,255,0.30);
+        transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+    }
+    .object-card img {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        /* Imaginea naturală e landscape; o forțăm la dimensiunile inverse
+           wrapper-ului ca, după rotire cu 90°, să umple complet portretul. */
+        width: 200%;
+        height: 100%;
+        object-fit: cover;
+        transform: translate(-50%, -50%) rotate(90deg);
+    }
+    /* Mic tilt asimetric pentru efect de „evantai de cărți". */
+    .rules-object-cards .object-card:nth-child(1) { transform: rotate(-6deg) translateY(8px); }
+    .rules-object-cards .object-card:nth-child(2) { transform: rotate(0deg)  translateY(-6px); z-index: 1; }
+    .rules-object-cards .object-card:nth-child(3) { transform: rotate(6deg)  translateY(8px); }
+    .rules-object-cards:hover .object-card:nth-child(1) { transform: rotate(-10deg) translate(-10px, 4px); }
+    .rules-object-cards:hover .object-card:nth-child(3) { transform: rotate(10deg)  translate(10px, 4px); }
+    .object-card:hover {
+        border-color: rgba(196,168,255,0.85);
+        box-shadow: 0 20px 44px rgba(0,0,0,0.7), 0 0 38px rgba(139,92,255,0.55);
     }
 
     /* ── Exemple ilustrate la Claiming Routes ── */
@@ -810,12 +805,12 @@
         text-shadow: 0 0 10px rgba(139,92,255,0.55);
     }
 
-    /* Stivă de 2 ticket-uri ușor înclinate ca să sugereze un pachet de cărți.
-       Pozițiile absolute sunt centrate față de container și apoi compensate
-       pe ambele axe + rotite. */
+    /* Stivă de 2 ticket-uri portrait (imaginea sursă e landscape — rotim
+       fiecare cu 90° spre dreapta + un mic tilt asimetric ca să dea senzație
+       de „pachet de cărți"). Hover-ul desparte cele două cărți. */
     .rules-tickets-stack {
         position: relative;
-        min-height: 340px;
+        min-height: 360px;
         width: 100%;
     }
     .rules-tickets-stack .rules-feature-card {
@@ -828,18 +823,18 @@
         transition: transform 0.35s ease, box-shadow 0.35s ease;
     }
     .rules-feature-card-tilt-l {
-        transform: translate(calc(-50% - 32px), calc(-50% - 14px)) rotate(-7deg);
+        transform: translate(calc(-50% - 28px), calc(-50% - 14px)) rotate(83deg);
         z-index: 1;
     }
     .rules-feature-card-tilt-r {
-        transform: translate(calc(-50% + 32px), calc(-50% + 14px)) rotate(7deg);
+        transform: translate(calc(-50% + 28px), calc(-50% + 14px)) rotate(97deg);
         z-index: 2;
     }
     .rules-tickets-stack:hover .rules-feature-card-tilt-l {
-        transform: translate(-50%, -50%) translate(-52px, -22px) rotate(-10deg);
+        transform: translate(-50%, -50%) translate(-58px, -22px) rotate(80deg);
     }
     .rules-tickets-stack:hover .rules-feature-card-tilt-r {
-        transform: translate(-50%, -50%) translate(52px, 22px) rotate(10deg);
+        transform: translate(-50%, -50%) translate(58px, 22px) rotate(100deg);
     }
 
     /* ── Bloc „Note" ── */
@@ -1001,18 +996,16 @@
             grid-template-columns: 1fr;
             gap: 1.8rem;
         }
-        .rules-tickets-stack { min-height: 300px; }
+        .rules-tickets-stack { min-height: 320px; }
         .route-scoring-figure { padding: 0.6rem; }
         .rules-formula-op { display: none; }
         .rules-formula { gap: 0.8rem; }
-        /* Cardurile plutitoare ar acoperi prea mult conținut pe mobil. */
-        .rules-floating-cards { display: none; }
         .rules-prose,
         .rules-list li { text-align: left; hyphens: none; -webkit-hyphens: none; }
     }
     @@media (max-width: 520px) {
-        .rules-card-row { gap: 0.6rem; }
-        .rules-card-row img { width: 72px; }
+        .rules-card-row { gap: 0.7rem; }
+        .rules-card-row img { max-width: 100px; }
         .rules-nav a { font-size: 0.82rem; padding: 0.4rem 0.7rem; letter-spacing: 1.2px; }
     }
 </style>
