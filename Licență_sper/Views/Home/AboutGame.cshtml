@@ -62,9 +62,9 @@
             </div>
             <div class="rules-split-visual">
                 <div class="rules-object-cards" aria-hidden="true">
-                    <div class="object-card"><img src="~/images/cards/backcard.png" alt="Ticket to Space card back" /></div>
-                    <div class="object-card"><img src="~/images/cards/backcard.png" alt="Ticket to Space card back" /></div>
-                    <div class="object-card"><img src="~/images/cards/backcard.png" alt="Ticket to Space card back" /></div>
+                    <img src="~/images/cards/backcard.png" alt="Ticket to Space card back" class="object-card" />
+                    <img src="~/images/cards/backcard.png" alt="Ticket to Space card back" class="object-card" />
+                    <img src="~/images/cards/backcard.png" alt="Ticket to Space card back" class="object-card" />
                 </div>
             </div>
         </div>
@@ -78,7 +78,7 @@
         <h2 class="rules-section-title">The Game Turn</h2>
         <p class="rules-prose">
             The player who knows the most constellations' names begins the game —
-            <em>just kidding!</em> The player who is <strong>VIP</strong> begins, or
+            <em>just kidding!</em>  The player who is <strong>VIP</strong> begins, or
             if you play with agents, <strong>you</strong> will start, and play then proceeds.
         </p>
         <p class="rules-prose">
@@ -449,9 +449,10 @@
     }
 
     /* ── Bară de navigare ancoră ──
-       Sticky sub navbar; pe ecrane înguste devine scrollabilă orizontal.
-       Folosim `space-evenly` ca primul și ultimul item să fie la fel de
-       depărtate de marginile barei — distribuție uniformă pe toată lățimea. */
+       Sticky sub navbar. Folosim `display: grid` cu 9 coloane egale ca să
+       împărțim exact lățimea ecranului între cele 9 item-uri. Primul ajunge
+       la marginea stângă, ultimul la cea dreaptă, iar toate au lățime egală.
+       Pe mobil rămâne scrollabilă orizontal. */
     .rules-nav {
         position: sticky;
         top: 0;
@@ -463,29 +464,27 @@
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
         border-bottom: 1px solid rgba(196,168,255,0.18);
-        padding: 1rem 1.5rem;
-        display: flex;
-        justify-content: space-evenly;
+        padding: 0.6rem 1.2rem;
+        display: grid;
+        grid-template-columns: repeat(9, 1fr);
         align-items: center;
-        gap: 0.4rem;
-        overflow-x: auto;
-        white-space: nowrap;
-        scrollbar-width: thin;
+        gap: 0.3rem;
     }
-
-    .rules-nav::-webkit-scrollbar { height: 4px; }
-    .rules-nav::-webkit-scrollbar-thumb { background: rgba(196,168,255,0.30); border-radius: 2px; }
 
     .rules-nav a {
         color: rgba(232,222,255,0.82);
         text-decoration: none;
         font-family: 'Orbitron', 'Exo 2', sans-serif;
-        font-size: 0.95rem;
-        font-weight: 600;
-        letter-spacing: 1.6px;
+        font-size: clamp(0.7rem, 0.95vw, 0.92rem);
+        font-weight: 700;
+        letter-spacing: 1.2px;
         text-transform: uppercase;
-        padding: 0.5rem 0.95rem;
+        padding: 0.5rem 0.4rem;
         border-radius: 8px;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
         transition: color 0.18s ease, background 0.18s ease, text-shadow 0.18s ease;
     }
     .rules-nav a:hover,
@@ -493,6 +492,20 @@
         color: #ffffff;
         background: rgba(139,92,255,0.18);
         text-shadow: 0 0 12px rgba(196,168,255,0.65);
+    }
+
+    /* Pe mobil grid-ul ar comprima prea tare — revenim la flex orizontal cu scroll. */
+    @@media (max-width: 720px) {
+        .rules-nav {
+            display: flex;
+            justify-content: flex-start;
+            overflow-x: auto;
+            white-space: nowrap;
+            scrollbar-width: thin;
+        }
+        .rules-nav::-webkit-scrollbar { height: 4px; }
+        .rules-nav::-webkit-scrollbar-thumb { background: rgba(196,168,255,0.30); border-radius: 2px; }
+        .rules-nav a { flex: 0 0 auto; }
     }
 
     /* ── Conținut paginii ── */
@@ -713,43 +726,36 @@
         box-shadow: 0 14px 40px rgba(0,0,0,0.7), 0 0 30px rgba(139,92,255,0.30);
         border: 1px solid rgba(196,168,255,0.35);
     }
-    /* ── 3 backcard-uri portrait din secțiunea „Object of the Game" ──
-       Imaginile native sunt landscape; le rotim 90° spre dreapta ca să stea
-       „în picioare", și le aranjăm într-un mini „evantai" cu un mic tilt. */
+    /* ── 3 backcard-uri din „Object of the Game" ──
+       Aceeași tehnică ca la destination tickets — imaginea e afișată întreagă,
+       fără crop, doar rotită 90° spre dreapta + un mic tilt. Layout-ul box
+       rămâne landscape (dimensiunile naturale ale imaginii), iar marginile
+       negative aduc cărțile aproape una de alta vizual. */
     .rules-object-cards {
         display: flex;
         justify-content: center;
         align-items: center;
-        gap: 1.1rem;
         flex-wrap: wrap;
+        padding: 36px 0;
+        margin: 0.5rem 0;
     }
     .object-card {
-        position: relative;
-        width: clamp(95px, 11vw, 130px);
-        aspect-ratio: 5 / 7;
+        width: clamp(150px, 16vw, 200px);
+        height: auto;
         border-radius: 14px;
-        overflow: hidden;
         border: 1px solid rgba(196,168,255,0.35);
         box-shadow: 0 14px 36px rgba(0,0,0,0.65), 0 0 28px rgba(139,92,255,0.30);
         transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+        /* Margine negativă ca cele 3 cărți (landscape ca box, portrait ca vizual)
+           să apară unele lângă altele fără goluri mari pe lateral. */
+        margin: 0 -22px;
     }
-    .object-card img {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        /* Imaginea naturală e landscape; o forțăm la dimensiunile inverse
-           wrapper-ului ca, după rotire cu 90°, să umple complet portretul. */
-        width: 200%;
-        height: 100%;
-        object-fit: cover;
-        transform: translate(-50%, -50%) rotate(90deg);
-    }
-    /* Mic tilt asimetric pentru efect de „evantai de cărți". */
-    .rules-object-cards .object-card:nth-child(1) { transform: rotate(-6deg) translateY(8px); }
-    .rules-object-cards .object-card:nth-child(2) { transform: rotate(0deg)  translateY(-6px); z-index: 1; }
-    .rules-object-cards .object-card:nth-child(3) { transform: rotate(6deg)  translateY(8px); }
-    .rules-object-cards:hover .object-card:nth-child(1) { transform: rotate(-10deg) translate(-10px, 4px); }
-    .rules-object-cards:hover .object-card:nth-child(3) { transform: rotate(10deg)  translate(10px, 4px); }
+    /* Tilt asimetric — combinăm rotația 90° cu un unghi de fan (±7°). */
+    .rules-object-cards .object-card:nth-child(1) { transform: rotate(83deg) translateY(8px); z-index: 0; }
+    .rules-object-cards .object-card:nth-child(2) { transform: rotate(90deg) translateY(-6px); z-index: 1; }
+    .rules-object-cards .object-card:nth-child(3) { transform: rotate(97deg) translateY(8px); z-index: 0; }
+    .rules-object-cards:hover .object-card:nth-child(1) { transform: rotate(80deg)  translate(-14px, 4px); }
+    .rules-object-cards:hover .object-card:nth-child(3) { transform: rotate(100deg) translate(14px, 4px); }
     .object-card:hover {
         border-color: rgba(196,168,255,0.85);
         box-shadow: 0 20px 44px rgba(0,0,0,0.7), 0 0 38px rgba(139,92,255,0.55);
