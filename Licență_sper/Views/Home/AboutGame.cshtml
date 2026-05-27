@@ -449,42 +449,46 @@
     }
 
     /* ── Bară de navigare ancoră ──
-       Sticky sub navbar. Folosim `display: grid` cu 9 coloane egale ca să
-       împărțim exact lățimea ecranului între cele 9 item-uri. Primul ajunge
-       la marginea stângă, ultimul la cea dreaptă, iar toate au lățime egală.
-       Pe mobil rămâne scrollabilă orizontal. */
+       Sticky sub navbar, întinsă pe TOATĂ lățimea viewportului (chiar dacă
+       e renderizată într-un `.container` Bootstrap cu max-width). Folosim
+       `margin: 0 calc(50% - 50vw)` pentru break-out — funcționează corect
+       indiferent de poziționare (inclusiv pe sticky). Grid cu 9 coloane
+       egale distribuie item-urile end-to-end. */
     .rules-nav {
         position: sticky;
         top: 0;
         z-index: 10;
         width: 100vw;
-        left: 50%;
-        margin-left: -50vw;
+        max-width: 100vw;
+        margin-left: calc(50% - 50vw);
+        margin-right: calc(50% - 50vw);
         background: linear-gradient(180deg, rgba(8,10,24,0.92) 0%, rgba(8,10,24,0.78) 100%);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
         border-bottom: 1px solid rgba(196,168,255,0.18);
-        padding: 0.6rem 1.2rem;
+        padding: 0.6rem clamp(0.6rem, 1.2vw, 1.4rem);
         display: grid;
         grid-template-columns: repeat(9, 1fr);
         align-items: center;
         gap: 0.3rem;
+        box-sizing: border-box;
     }
 
     .rules-nav a {
         color: rgba(232,222,255,0.82);
         text-decoration: none;
         font-family: 'Orbitron', 'Exo 2', sans-serif;
-        font-size: clamp(0.7rem, 0.95vw, 0.92rem);
+        font-size: clamp(0.68rem, 0.92vw, 0.9rem);
         font-weight: 700;
-        letter-spacing: 1.2px;
+        letter-spacing: 1.1px;
         text-transform: uppercase;
-        padding: 0.5rem 0.4rem;
+        padding: 0.5rem 0.3rem;
         border-radius: 8px;
         text-align: center;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        min-width: 0; /* permite grid-item-ului să se contracte la trunchiere */
         transition: color 0.18s ease, background 0.18s ease, text-shadow 0.18s ease;
     }
     .rules-nav a:hover,
