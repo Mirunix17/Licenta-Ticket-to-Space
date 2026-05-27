@@ -36,6 +36,13 @@ body.space-theme {
 
 /* Navbar */
 .space-navbar {
+    /* Ridicăm navbar-ul deasupra oricărui fundal `position: fixed` din pagini
+       (ex.: video-ul de pe Play.cshtml din spatele modalelor de pre-game).
+       Z-index ales sub gameBoard (200) și launchVideoOverlay (3000) ca jocul
+       efectiv să acopere meniul, dar suficient de mare cât să stea peste
+       fundaluri/overlay-uri decorative. */
+    position: relative;
+    z-index: 100;
     background: linear-gradient(90deg, rgba(4,6,12,0.6), rgba(8,12,30,0.25));
     box-shadow: 0 2px 18px rgba(0,0,0,0.6);
     padding-top: 0.3rem;
