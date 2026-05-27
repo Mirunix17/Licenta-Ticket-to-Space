@@ -5,7 +5,7 @@
 <!-- ── Hero band: titlul paginii cu fundal video + scroll cue ── -->
 <section class="rules-hero">
     <video class="rules-hero-video" autoplay muted loop playsinline preload="auto">
-        <source src="@Url.Content("~/images/video5.mp4")" type="video/mp4" />
+        <source src="@Url.Content("~/images/video2.mp4")" type="video/mp4" />
     </video>
     <div class="rules-hero-overlay"></div>
 
@@ -43,19 +43,27 @@
     <section class="rules-section" id="rules-object">
         <span class="rules-section-num">01</span>
         <h2 class="rules-section-title">Object of the Game</h2>
-        <p class="rules-prose">
-            The object of the game is to score the highest total number of points.
-            Points can be scored by:
-        </p>
-        <ul class="rules-list">
-            <li><strong>Claiming a Route</strong> between two adjacent worlds on the star map.</li>
-            <li><strong>Successfully completing a Continuous Path</strong> of Routes between two celestial bodies listed on kept Destination Tickets.</li>
-        </ul>
-        <p class="rules-prose rules-warn">
-            <span class="rules-warn-icon" aria-hidden="true">!</span>
-            Points are deducted from each player's score for each Destination Ticket
-            they do not successfully complete by the end of the game.
-        </p>
+
+        <div class="rules-split rules-split-wide">
+            <div class="rules-split-text">
+                <p class="rules-prose">
+                    The object of the game is to score the highest total number of points.
+                    Points can be scored by:
+                </p>
+                <ul class="rules-list">
+                    <li><strong>Claiming a Route</strong> between two adjacent worlds on the star map.</li>
+                    <li><strong>Successfully completing a Continuous Path</strong> of Routes between two celestial bodies listed on kept Destination Tickets.</li>
+                </ul>
+                <p class="rules-prose rules-warn">
+                    <span class="rules-warn-icon" aria-hidden="true">!</span>
+                    Points are deducted from each player's score for each Destination Ticket
+                    they do not successfully complete by the end of the game.
+                </p>
+            </div>
+            <div class="rules-split-visual">
+                <img src="~/images/examples/astro.png" alt="An astronaut floating through deep space" class="rules-feature-card rules-feature-astro" />
+            </div>
+        </div>
     </section>
 
     <div class="rules-divider"><span class="rules-divider-icon">✦</span></div>
@@ -107,7 +115,16 @@
     <div class="rules-divider"><span class="rules-divider-icon">✦</span></div>
 
     <!-- ── 3. Drawing Spacecraft Cards ── -->
-    <section class="rules-section" id="rules-cards">
+    <section class="rules-section rules-section-cards" id="rules-cards">
+        <!-- Backcard-uri decorative care „plutesc" în background-ul secțiunii.
+             Pure decor, nu intră în ordinea de lectură. -->
+        <div class="rules-floating-cards" aria-hidden="true">
+            <div class="float-card f1"><img src="~/images/cards/backcard.png" alt="" /></div>
+            <div class="float-card f2"><img src="~/images/cards/backcard.png" alt="" /></div>
+            <div class="float-card f3"><img src="~/images/cards/backcard.png" alt="" /></div>
+            <div class="float-card f4"><img src="~/images/cards/backcard.png" alt="" /></div>
+        </div>
+
         <span class="rules-section-num">03</span>
         <h2 class="rules-section-title">Drawing Spacecraft Cards</h2>
         <p class="rules-prose">
@@ -210,6 +227,23 @@
             <strong>maximum of one Route</strong> on their turn, and a Route must be claimed
             in its entirety during a single turn.
         </p>
+
+        <div class="rules-examples">
+            <figure class="rules-example">
+                <img src="~/images/examples/ex1.png" alt="Example showing a route claimed by matching coloured cards" />
+                <figcaption>
+                    <span class="rules-example-tag">Example 1</span>
+                    Claiming a coloured Route by playing the matching set of Spacecraft Cards.
+                </figcaption>
+            </figure>
+            <figure class="rules-example">
+                <img src="~/images/examples/ex2.png" alt="Example showing a gray route claimed with cards of any single colour" />
+                <figcaption>
+                    <span class="rules-example-tag">Example 2</span>
+                    A gray Route can be claimed using a set of cards of any one colour.
+                </figcaption>
+            </figure>
+        </div>
     </section>
 
     <div class="rules-divider"><span class="rules-divider-icon">✦</span></div>
@@ -258,8 +292,8 @@
                 </p>
             </div>
             <div class="rules-split-visual rules-tickets-stack">
-                <img src="~/images/cards/backcard.png"  alt="Ticket to Space card back" class="rules-feature-card rules-feature-card-tilt-l" />
-                <img src="~/images/cards/backroute.png" alt="Route ticket card back"    class="rules-feature-card rules-feature-card-tilt-r" />
+                <img src="~/images/cards/backcard.png" alt="Ticket to Space card back" class="rules-feature-card rules-feature-card-tilt-l" />
+                <img src="~/images/cards/backcard.png" alt="Ticket to Space card back" class="rules-feature-card rules-feature-card-tilt-r" />
             </div>
         </div>
     </section>
@@ -314,13 +348,13 @@
        Compensăm `margin-top: -1rem` pe care îl punem pe `.rules-hero` (același trick
        ca pe home) ca să eliminăm gap-ul dintre navbar și hero band. */
 
-    /* ── Hero band ── */
+    /* ── Hero band: ocupă tot viewport-ul vizibil (sub navbar) ── */
     .rules-hero {
         position: relative;
         width: 100vw;
         left: 50%;
         margin-left: -50vw;
-        min-height: 52vh;
+        min-height: calc(100vh - 56px - 1rem);
         overflow: hidden;
         display: flex;
         flex-direction: column;
@@ -432,10 +466,10 @@
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
         border-bottom: 1px solid rgba(196,168,255,0.18);
-        padding: 0.65rem 1rem;
+        padding: 1rem 1.2rem;
         display: flex;
         justify-content: center;
-        gap: 0.4rem 1.4rem;
+        gap: 0.4rem 1.8rem;
         overflow-x: auto;
         white-space: nowrap;
         scrollbar-width: thin;
@@ -445,68 +479,72 @@
     .rules-nav::-webkit-scrollbar-thumb { background: rgba(196,168,255,0.30); border-radius: 2px; }
 
     .rules-nav a {
-        color: rgba(232,222,255,0.78);
+        color: rgba(232,222,255,0.82);
         text-decoration: none;
         font-family: 'Orbitron', 'Exo 2', sans-serif;
-        font-size: 0.8rem;
+        font-size: 0.95rem;
         font-weight: 600;
-        letter-spacing: 1.2px;
+        letter-spacing: 1.6px;
         text-transform: uppercase;
-        padding: 0.3rem 0.6rem;
-        border-radius: 6px;
+        padding: 0.5rem 0.95rem;
+        border-radius: 8px;
         transition: color 0.18s ease, background 0.18s ease, text-shadow 0.18s ease;
     }
     .rules-nav a:hover,
     .rules-nav a:focus-visible {
         color: #ffffff;
-        background: rgba(139,92,255,0.16);
-        text-shadow: 0 0 10px rgba(196,168,255,0.55);
+        background: rgba(139,92,255,0.18);
+        text-shadow: 0 0 12px rgba(196,168,255,0.65);
     }
 
     /* ── Conținut paginii ── */
     .rules-page {
-        width: min(1100px, 94%);
+        width: min(1280px, 96%);
         margin: 0 auto;
-        padding: 3.5rem 0 4rem;
+        padding: 4rem 0 4.5rem;
     }
 
     .rules-section {
         position: relative;
-        scroll-margin-top: 80px; /* offset pentru navbar + bara sticky */
+        scroll-margin-top: 90px; /* offset pentru navbar + bara sticky */
     }
 
+    /* Număr de capitol mare, decorativ, ca un „chapter heading" peste titlu. */
     .rules-section-num {
         display: block;
         font-family: 'Orbitron', 'Exo 2', sans-serif;
-        font-size: 0.82rem;
-        font-weight: 600;
-        color: #c4a8ff;
+        font-size: clamp(2.6rem, 5vw, 4rem);
+        font-weight: 700;
+        color: rgba(196,168,255,0.42);
         letter-spacing: 4px;
-        text-transform: uppercase;
-        text-shadow: 0 0 10px rgba(139,92,255,0.55);
-        margin: 0 0 0.4rem 0;
+        line-height: 0.95;
+        margin: 0 0 0.2rem 0;
+        text-shadow: 0 0 28px rgba(139,92,255,0.35), 0 0 8px rgba(196,168,255,0.18);
     }
 
     .rules-section-title {
         font-family: 'Orbitron', 'Exo 2', sans-serif;
         font-weight: 700;
-        font-size: clamp(1.6rem, 3vw, 2.4rem);
+        font-size: clamp(2.1rem, 3.6vw, 3rem);
         color: #f0e6ff;
         text-shadow: 0 0 18px rgba(139,92,255,0.40), 0 1px 8px rgba(0,0,0,0.55);
-        margin: 0 0 1.4rem 0;
+        margin: 0 0 1.6rem 0;
         line-height: 1.2;
     }
 
     .rules-prose {
-        font-size: clamp(1rem, 1.15vw, 1.1rem);
-        line-height: 1.75;
-        color: rgba(232,222,255,0.90);
-        margin: 0 0 1.1rem 0;
-        max-width: 880px;
+        font-size: clamp(1.12rem, 1.35vw, 1.32rem);
+        line-height: 1.7;
+        color: rgba(232,222,255,0.92);
+        margin: 0 0 1.2rem 0;
+        text-align: justify;
+        text-justify: inter-word;
+        hyphens: auto;
+        -webkit-hyphens: auto;
         text-shadow: 0 1px 6px rgba(0,0,0,0.5);
     }
     .rules-prose:last-child { margin-bottom: 0; }
-    .rules-prose-center { text-align: center; margin-left: auto; margin-right: auto; }
+    .rules-prose-center { text-align: center; }
 
     .rules-prose strong { color: #d6b8ff; font-weight: 700; text-shadow: 0 0 10px rgba(139,92,255,0.45); }
     .rules-prose em { color: #c4a8ff; font-style: italic; }
@@ -521,25 +559,28 @@
     .rules-list {
         list-style: none;
         padding: 0;
-        margin: 0 0 1.2rem 0;
-        max-width: 880px;
+        margin: 0 0 1.3rem 0;
     }
     .rules-list li {
         position: relative;
-        padding: 0.2rem 0 0.2rem 1.7rem;
-        font-size: clamp(1rem, 1.15vw, 1.1rem);
+        padding: 0.2rem 0 0.2rem 2rem;
+        font-size: clamp(1.12rem, 1.35vw, 1.32rem);
         line-height: 1.7;
-        color: rgba(232,222,255,0.90);
-        margin-bottom: 0.4rem;
+        color: rgba(232,222,255,0.92);
+        margin-bottom: 0.5rem;
+        text-align: justify;
+        text-justify: inter-word;
+        hyphens: auto;
+        -webkit-hyphens: auto;
     }
     .rules-list li::before {
         content: '✦';
         position: absolute;
         left: 0;
-        top: 0.18rem;
+        top: 0.22rem;
         color: #c4a8ff;
         text-shadow: 0 0 10px rgba(139,92,255,0.6);
-        font-size: 0.95rem;
+        font-size: 1.05rem;
     }
     .rules-list strong { color: #d6b8ff; }
 
@@ -547,17 +588,19 @@
     .rules-warn {
         display: flex;
         align-items: flex-start;
-        gap: 0.8rem;
-        padding: 0.9rem 1.1rem;
+        gap: 1rem;
+        padding: 1.1rem 1.3rem;
         border-left: 3px solid rgba(255,160,140,0.65);
         background: linear-gradient(90deg, rgba(255,120,90,0.10) 0%, rgba(255,120,90,0.02) 100%);
         border-radius: 6px;
-        margin-top: 0.4rem;
+        margin-top: 0.6rem;
+        text-align: left;
     }
     .rules-warn-icon {
         flex-shrink: 0;
-        width: 26px;
-        height: 26px;
+        width: 32px;
+        height: 32px;
+        font-size: 1.1rem;
         border-radius: 50%;
         background: rgba(255,160,140,0.20);
         color: #ffb39a;
@@ -598,23 +641,23 @@
         right: 1.2rem;
         font-family: 'Orbitron', 'Exo 2', sans-serif;
         font-weight: 700;
-        font-size: 1.3rem;
+        font-size: 1.6rem;
         color: rgba(196,168,255,0.45);
         letter-spacing: 1px;
     }
     .rules-action-title {
         font-family: 'Orbitron', 'Exo 2', sans-serif;
         font-weight: 700;
-        font-size: 1.15rem;
+        font-size: clamp(1.2rem, 1.5vw, 1.4rem);
         color: #f0e6ff;
-        margin: 0 0 0.6rem 0;
+        margin: 0 0 0.7rem 0;
         line-height: 1.25;
         text-shadow: 0 1px 8px rgba(0,0,0,0.5);
     }
     .rules-action-card p {
-        font-size: 0.95rem;
-        line-height: 1.6;
-        color: rgba(232,222,255,0.85);
+        font-size: clamp(1rem, 1.15vw, 1.12rem);
+        line-height: 1.65;
+        color: rgba(232,222,255,0.88);
         margin: 0;
     }
 
@@ -623,33 +666,76 @@
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
-        gap: 0.9rem;
-        margin: 1.6rem 0 2rem;
+        gap: 1.1rem;
+        margin: 2rem 0 2.4rem;
     }
     .rules-card-row img {
-        width: clamp(64px, 8.5vw, 96px);
+        width: clamp(88px, 11vw, 132px);
         height: auto;
-        border-radius: 8px;
-        border: 1px solid rgba(196,168,255,0.30);
-        box-shadow: 0 6px 18px rgba(0,0,0,0.55), 0 0 14px rgba(139,92,255,0.18);
+        border-radius: 10px;
+        border: 1px solid rgba(196,168,255,0.32);
+        box-shadow: 0 8px 22px rgba(0,0,0,0.55), 0 0 18px rgba(139,92,255,0.20);
         transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .rules-card-row img:hover {
-        transform: translateY(-4px) rotate(-2deg);
-        box-shadow: 0 12px 28px rgba(0,0,0,0.65), 0 0 22px rgba(139,92,255,0.40);
+        transform: translateY(-6px) rotate(-2deg);
+        box-shadow: 0 14px 32px rgba(0,0,0,0.65), 0 0 28px rgba(139,92,255,0.45);
     }
     .rules-card-row .rules-card-joker {
         border-color: rgba(255,200,120,0.55);
-        box-shadow: 0 6px 22px rgba(0,0,0,0.6), 0 0 18px rgba(255,200,120,0.30);
+        box-shadow: 0 8px 26px rgba(0,0,0,0.6), 0 0 22px rgba(255,200,120,0.35);
     }
 
-    /* ── Layout split (text + vizual) — pentru Jokers, Tickets ── */
+    /* ── Backcard-uri „plutitoare" în secțiunea Drawing Spacecraft Cards ──
+       Sunt poziționate absolut în 4 colțuri, ușor rotite, cu animație blândă
+       de levitație. Stau în spatele textului (z-index 0 vs conținut z-index 1). */
+    .rules-section-cards { position: relative; overflow: hidden; }
+    .rules-section-cards > :not(.rules-floating-cards) { position: relative; z-index: 1; }
+
+    .rules-floating-cards {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        overflow: hidden;
+    }
+    .float-card {
+        position: absolute;
+        width: clamp(110px, 13vw, 170px);
+        opacity: 0.22;
+    }
+    .float-card img {
+        width: 100%;
+        height: auto;
+        display: block;
+        border-radius: 12px;
+        animation: floatCardBob 6.5s ease-in-out infinite;
+        filter: drop-shadow(0 14px 40px rgba(0,0,0,0.55)) drop-shadow(0 0 22px rgba(139,92,255,0.40));
+    }
+    .float-card.f1 { top: 4%;    left: -3%;  transform: rotate(-16deg); }
+    .float-card.f2 { top: 32%;   right: -2%; transform: rotate(14deg); }
+    .float-card.f3 { bottom: 8%; left: 5%;   transform: rotate(8deg); }
+    .float-card.f4 { bottom: 18%; right: 6%; transform: rotate(-10deg); }
+
+    .float-card.f2 img { animation-delay: 1.2s; }
+    .float-card.f3 img { animation-delay: 2.4s; }
+    .float-card.f4 img { animation-delay: 3.6s; }
+
+    @@keyframes floatCardBob {
+        0%, 100% { transform: translateY(0); }
+        50%      { transform: translateY(-14px); }
+    }
+
+    /* ── Layout split (text + vizual) — pentru Object, Jokers, Tickets ── */
     .rules-split {
         display: grid;
-        grid-template-columns: 1fr minmax(220px, 320px);
-        gap: 2.8rem;
+        grid-template-columns: 1fr minmax(260px, 360px);
+        gap: 3rem;
         align-items: center;
         margin-top: 1.2rem;
+    }
+    .rules-split-wide {
+        grid-template-columns: 1.4fr minmax(280px, 420px);
     }
     .rules-split-text { min-width: 0; }
     .rules-split-visual {
@@ -659,11 +745,69 @@
     }
     .rules-feature-card {
         width: 100%;
-        max-width: 280px;
+        max-width: 320px;
         height: auto;
         border-radius: 14px;
         box-shadow: 0 14px 40px rgba(0,0,0,0.7), 0 0 30px rgba(139,92,255,0.30);
         border: 1px solid rgba(196,168,255,0.35);
+    }
+    /* Astronaut din Object — fără border/bg, doar glow ușor ca să se integreze
+       cu fundalul paginii (imaginea are deja propriul background). */
+    .rules-feature-astro {
+        max-width: 420px;
+        border-radius: 18px;
+        border: 1px solid rgba(196,168,255,0.25);
+        box-shadow: 0 18px 48px rgba(0,0,0,0.65), 0 0 36px rgba(139,92,255,0.28);
+    }
+
+    /* ── Exemple ilustrate la Claiming Routes ── */
+    .rules-examples {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.6rem;
+        margin: 2rem 0 0;
+    }
+    .rules-example {
+        margin: 0;
+        background: linear-gradient(180deg, rgba(139,92,255,0.10) 0%, rgba(20,10,45,0.55) 100%);
+        border: 1px solid rgba(139,92,255,0.38);
+        border-radius: 16px;
+        padding: 0.9rem 0.9rem 1.1rem;
+        text-align: center;
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        box-shadow: 0 10px 28px rgba(0,0,0,0.55), 0 0 22px rgba(139,92,255,0.18);
+        transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .rules-example:hover {
+        transform: translateY(-4px);
+        border-color: rgba(139,92,255,0.75);
+        box-shadow: 0 14px 36px rgba(0,0,0,0.6), 0 0 30px rgba(139,92,255,0.32);
+    }
+    .rules-example img {
+        width: 100%;
+        height: auto;
+        display: block;
+        border-radius: 12px;
+        border: 1px solid rgba(196,168,255,0.18);
+    }
+    .rules-example figcaption {
+        margin-top: 0.9rem;
+        font-size: 0.98rem;
+        line-height: 1.55;
+        color: rgba(232,222,255,0.86);
+        text-align: center;
+    }
+    .rules-example-tag {
+        display: block;
+        font-family: 'Orbitron', 'Exo 2', sans-serif;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #c4a8ff;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        margin-bottom: 0.35rem;
+        text-shadow: 0 0 10px rgba(139,92,255,0.55);
     }
 
     /* Stivă de 2 ticket-uri ușor înclinate ca să sugereze un pachet de cărți.
@@ -700,26 +844,26 @@
 
     /* ── Bloc „Note" ── */
     .rules-note {
-        margin-top: 1rem;
-        padding: 1rem 1.2rem;
+        margin-top: 1.2rem;
+        padding: 1.1rem 1.3rem;
         background: rgba(139,92,255,0.10);
         border: 1px solid rgba(196,168,255,0.30);
         border-left: 3px solid #c4a8ff;
         border-radius: 8px;
         color: rgba(232,222,255,0.92);
-        font-size: 0.98rem;
+        font-size: clamp(1.05rem, 1.25vw, 1.18rem);
         line-height: 1.65;
     }
     .rules-note-tag {
         display: inline-block;
         font-family: 'Orbitron', 'Exo 2', sans-serif;
-        font-size: 0.72rem;
+        font-size: 0.82rem;
         font-weight: 700;
         color: #c4a8ff;
         letter-spacing: 3px;
         text-transform: uppercase;
-        margin-right: 0.55rem;
-        padding: 0.15rem 0.5rem;
+        margin-right: 0.6rem;
+        padding: 0.2rem 0.55rem;
         background: rgba(196,168,255,0.15);
         border-radius: 4px;
         text-shadow: 0 0 8px rgba(139,92,255,0.45);
@@ -847,20 +991,29 @@
     }
 
     /* ── Responsive ── */
+    @@media (max-width: 980px) {
+        .rules-examples { grid-template-columns: 1fr; }
+    }
     @@media (max-width: 860px) {
         .rules-actions { grid-template-columns: 1fr; }
-        .rules-split {
+        .rules-split,
+        .rules-split-wide {
             grid-template-columns: 1fr;
             gap: 1.8rem;
         }
-        .rules-tickets-stack { min-height: 280px; }
+        .rules-tickets-stack { min-height: 300px; }
         .route-scoring-figure { padding: 0.6rem; }
         .rules-formula-op { display: none; }
         .rules-formula { gap: 0.8rem; }
+        /* Cardurile plutitoare ar acoperi prea mult conținut pe mobil. */
+        .rules-floating-cards { display: none; }
+        .rules-prose,
+        .rules-list li { text-align: left; hyphens: none; -webkit-hyphens: none; }
     }
     @@media (max-width: 520px) {
-        .rules-card-row { gap: 0.5rem; }
-        .rules-card-row img { width: 56px; }
+        .rules-card-row { gap: 0.6rem; }
+        .rules-card-row img { width: 72px; }
+        .rules-nav a { font-size: 0.82rem; padding: 0.4rem 0.7rem; letter-spacing: 1.2px; }
     }
 </style>
 
