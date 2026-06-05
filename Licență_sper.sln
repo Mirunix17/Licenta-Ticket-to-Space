@@ -5,6 +5,10 @@ VisualStudioVersion = 17.14.36915.13
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Licență_sper", "Licență_sper\Licență_sper.csproj", "{5E187340-694E-4F76-97C0-D9C72F8C79CE}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Licență_sper.AiBenchmark", "Licență_sper.AiBenchmark\Licență_sper.AiBenchmark.csproj", "{A1B2C3D4-E5F6-4789-ABCD-1234567890AB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Licență_sper.Tests", "Licență_sper.Tests\Licență_sper.Tests.csproj", "{B2C3D4E5-F6A7-489A-BCDE-234567890ABC}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +19,14 @@ Global
 		{5E187340-694E-4F76-97C0-D9C72F8C79CE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{5E187340-694E-4F76-97C0-D9C72F8C79CE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{5E187340-694E-4F76-97C0-D9C72F8C79CE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-E5F6-4789-ABCD-1234567890AB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-E5F6-4789-ABCD-1234567890AB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-E5F6-4789-ABCD-1234567890AB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-E5F6-4789-ABCD-1234567890AB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B2C3D4E5-F6A7-489A-BCDE-234567890ABC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B2C3D4E5-F6A7-489A-BCDE-234567890ABC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B2C3D4E5-F6A7-489A-BCDE-234567890ABC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B2C3D4E5-F6A7-489A-BCDE-234567890ABC}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
