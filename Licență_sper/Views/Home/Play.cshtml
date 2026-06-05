@@ -2,18 +2,34 @@
     ViewData["Title"] = "Play";
 }
 
+<!-- ── Pre-game video background (vizibil pe mission / SP / MP / lobby modals). ──
+     E ascuns automat când intrăm efectiv pe board (în doRouteSelectionPhase) și
+     re-afișat la exitGame. Întreg overlay-ul are pointer-events: none ca să nu
+     intercepteze click-urile pe carduri/butoane. -->
+<video id="preGameBgVideo" autoplay muted loop playsinline preload="auto">
+    <source src="~/images/video1.mp4" type="video/mp4" />
+</video>
+<div id="preGameBgOverlay"></div>
+
+<!-- ── Launch video (nava.mp4) — apare după Ready / după alegerea AI count, ──
+     ── înainte de RouteSelectionPhase. Rulează la 2x viteză. ──                 -->
+<div id="launchVideoOverlay" aria-hidden="true">
+    <video id="launchVideo" muted playsinline preload="auto">
+        <source src="~/images/nava.mp4" type="video/mp4" />
+    </video>
+    <div id="launchVideoSkipHint">Click anywhere to skip</div>
+</div>
+
 <div id="missionModal" class="mission-modal-overlay">
     <div class="mission-modal-card">
-        <h1 class="mission-title">🚀 Launch your mission!</h1>
+        <h1 class="mission-title">Launch your mission!</h1>
         <p class="mission-subtitle">Choose your journey, Commander.</p>
         <div class="mission-buttons">
             <button class="btn-mission" onclick="enterSingleplayer()">
-                <span class="btn-mission-icon">🤖</span>
                 <span class="btn-mission-label">Singleplayer</span>
                 <span class="btn-mission-desc">Play against AI pilots</span>
             </button>
             <button class="btn-mission" onclick="enterMultiplayer()">
-                <span class="btn-mission-icon">👥</span>
                 <span class="btn-mission-label">Multiplayer</span>
                 <span class="btn-mission-desc">Play with friends online</span>
             </button>
@@ -23,32 +39,32 @@
 
 <!-- Singleplayer: choose how many AI opponents -->
 <div id="spMenuModal" class="mission-modal-overlay" style="display:none;">
-    <div class="mission-modal-card" style="max-width:520px;">
-        <h1 class="mission-title">🤖 Singleplayer</h1>
-        <p class="mission-subtitle" style="margin-bottom:1rem;">Cu câți adversari vrei să joci?</p>
+    <div class="mission-modal-card" style="max-width:720px;">
+        <h1 class="mission-title">Singleplayer</h1>
+        <p class="mission-subtitle" style="margin-bottom:1.6rem;">How many opponents do you want to play against?</p>
 
         <div class="mp-mode-grid">
             <button type="button" class="btn-mission mp-mode-btn sp-ai-btn" onclick="spStartWithAi(1)">
-                <span class="btn-mission-label">1 adversar</span>
-                <span class="btn-mission-desc">Duel 1v1 — rapid</span>
+                <span class="btn-mission-label">1 opponent</span>
+                <span class="btn-mission-desc">1v1 duel — fast</span>
             </button>
             <button type="button" class="btn-mission mp-mode-btn sp-ai-btn" onclick="spStartWithAi(2)">
-                <span class="btn-mission-label">2 adversari</span>
-                <span class="btn-mission-desc">Echilibrat (recomandat)</span>
+                <span class="btn-mission-label">2 opponents</span>
+                <span class="btn-mission-desc">Balanced (recommended)</span>
             </button>
             <button type="button" class="btn-mission mp-mode-btn sp-ai-btn" onclick="spStartWithAi(3)">
-                <span class="btn-mission-label">3 adversari</span>
-                <span class="btn-mission-desc">Competiție strânsă</span>
+                <span class="btn-mission-label">3 opponents</span>
+                <span class="btn-mission-desc">Tight competition</span>
             </button>
             <button type="button" class="btn-mission mp-mode-btn sp-ai-btn" onclick="spStartWithAi(4)">
-                <span class="btn-mission-label">4 adversari</span>
-                <span class="btn-mission-desc">Toată tabla — provocare maximă</span>
+                <span class="btn-mission-label">4 opponents</span>
+                <span class="btn-mission-desc">Full board — max challenge</span>
             </button>
         </div>
         <div class="mission-buttons" style="justify-content:center;margin-top:1.25rem;">
             <button type="button" class="btn-mission" onclick="spBackToMission()">
                 <span class="btn-mission-icon">↩</span>
-                <span class="btn-mission-label">Înapoi</span>
+                <span class="btn-mission-label">Back</span>
             </button>
         </div>
     </div>
@@ -56,34 +72,32 @@
 
 <!-- Multiplayer: choose how to join -->
 <div id="mpMenuModal" class="mission-modal-overlay" style="display:none;">
-    <div class="mission-modal-card" style="max-width:520px;">
-        <h1 class="mission-title">👥 Multiplayer</h1>
-        <p class="mission-subtitle" style="margin-bottom:1rem;">Alege cum vrei să intri în lobby.</p>
+    <div class="mission-modal-card" style="max-width:720px;">
+        <h1 class="mission-title">Multiplayer</h1>
+        <p class="mission-subtitle" style="margin-bottom:1.6rem;">Choose how you want to enter the lobby.</p>
         <div class="mp-mode-grid">
             <button type="button" class="btn-mission mp-mode-btn" onclick="mpCreateLobby()">
-                <span class="btn-mission-icon">🛰️</span>
-                <span class="btn-mission-label">Creează lobby</span>
-                <span class="btn-mission-desc">Cod unic · tu ești VIP · Start când vrei (min. 2 jucători)</span>
+                <span class="btn-mission-label">Create lobby</span>
+                <span class="btn-mission-desc">Unique code · you are VIP · Start when you want (min. 2 players)</span>
             </button>
             <div class="mp-friends-row">
-                <label class="mp-friends-label" for="mpFriendsCodeInput">Joacă cu prietenii</label>
+                <label class="mp-friends-label" for="mpFriendsCodeInput">Play with friends</label>
                 <div class="mp-friends-input-row">
-                    <input type="text" id="mpFriendsCodeInput" class="mp-code-input" maxlength="8" autocomplete="off" placeholder="Cod (6 caractere)" />
-                    <button type="button" class="btn-mission" style="min-width:120px;padding:0.65rem 1rem;" onclick="mpJoinWithCode()">
-                        <span class="btn-mission-label">Intră</span>
+                    <input type="text" id="mpFriendsCodeInput" class="mp-code-input" maxlength="8" autocomplete="off" placeholder="Code (6 characters)" />
+                    <button type="button" class="btn-mission" style="min-width:140px;padding:0.95rem 1.3rem;" onclick="mpJoinWithCode()">
+                        <span class="btn-mission-label">Enter</span>
                     </button>
                 </div>
             </div>
             <button type="button" class="btn-mission mp-mode-btn" onclick="mpJoinRandom()">
-                <span class="btn-mission-icon">🎲</span>
                 <span class="btn-mission-label">Join random</span>
-                <span class="btn-mission-desc">Lobby public, fără cod · primul intrat = VIP</span>
+                <span class="btn-mission-desc">Public lobby, no code · first joiner = VIP</span>
             </button>
         </div>
         <div class="mission-buttons" style="justify-content:center;margin-top:1.25rem;">
             <button type="button" class="btn-mission" onclick="mpBackToMission()">
                 <span class="btn-mission-icon">↩</span>
-                <span class="btn-mission-label">Înapoi</span>
+                <span class="btn-mission-label">Back</span>
             </button>
         </div>
     </div>
@@ -91,12 +105,12 @@
 
 <!-- Lobby Modal -->
 <div id="lobbyModal" class="mission-modal-overlay" style="display:none;">
-    <div class="mission-modal-card" style="max-width:560px;">
-        <h1 class="mission-title">👥 Space Lobby</h1>
+    <div class="mission-modal-card" style="max-width:720px;">
+        <h1 class="mission-title">Space Lobby</h1>
         <div id="lobbyCodeBanner" class="lobby-code-banner" style="display:none;">
-            <span class="lobby-code-label">Cod lobby</span>
+            <span class="lobby-code-label">Lobby code</span>
             <span id="lobbyCodeText" class="lobby-code-text"></span>
-            <button type="button" class="lobby-code-copy" id="copyLobbyCodeBtn" onclick="copyLobbyCode()" title="Copiază">📋</button>
+            <button type="button" class="lobby-code-copy" id="copyLobbyCodeBtn" onclick="copyLobbyCode()" title="Copy">Copy</button>
         </div>
         <div class="lobby-timer-wrap">
             <div class="lobby-timer-label">Game starts in</div>
@@ -104,19 +118,20 @@
         </div>
         <div class="lobby-players-list" id="lobbyPlayersList"></div>
         <div class="lobby-status" id="lobbyStatus">Waiting for commanders...</div>
-        <div class="mission-buttons" style="justify-content:center;margin-top:1rem;flex-wrap:wrap;gap:0.5rem;">
-            <button type="button" class="btn-mission btn-host" id="hostStartBtn" onclick="hostStartGame()" style="min-width:200px;display:none;">
+        <div class="mission-buttons" style="justify-content:center;margin-top:1.4rem;flex-wrap:wrap;gap:0.9rem;">
+            <button type="button" class="btn-mission btn-host" id="hostStartBtn" onclick="hostStartGame()" style="min-width:240px;display:none;">
                 <span class="btn-mission-icon">▶</span>
-                <span class="btn-mission-label" id="hostStartLabel">Start game (primul intrat)</span>
+                <span class="btn-mission-label" id="hostStartLabel">Start game (first joiner)</span>
             </button>
-            <button class="btn-mission btn-ready" id="readyBtn" onclick="toggleReady()" style="min-width:180px;">
-                <span class="btn-mission-icon" id="readyBtnIcon">✅</span>
+            <button class="btn-mission btn-ready" id="readyBtn" onclick="toggleReady()" style="min-width:220px;">
                 <span class="btn-mission-label" id="readyBtnLabel">Ready</span>
             </button>
-            <button class="btn-mission" onclick="leaveLobby()" style="min-width:120px;">
+            <button class="btn-mission" onclick="leaveLobby()" style="min-width:160px;">
                 <span class="btn-mission-icon">↩</span>
                 <span class="btn-mission-label">Leave</span>
             </button>
+
+
         </div>
     </div>
 </div>
@@ -135,7 +150,7 @@
      în timpul claim-ului). -->
 <div id="lastRoundBar" style="display:none;position:fixed;top:114px;left:50%;bottom:auto;transform:translateX(-50%);z-index:600;max-width:min(720px,94vw);text-align:center;pointer-events:none;">
     <div id="lastRoundBarInner" style="font-family:'Orbitron',sans-serif;font-size:0.86rem;padding:9px 20px;border-radius:12px;border:1px solid rgba(255,214,107,0.85);background:rgba(20,10,5,0.92);color:#ffd66b;box-shadow:0 0 28px rgba(255,214,107,0.25);line-height:1.35;">
-        <span id="lastRoundBarTitle">ULTIMUL TUR</span>
+        <span id="lastRoundBarTitle">LAST TURN</span>
     </div>
     <div id="lastRoundBarSub" style="margin-top:4px;font-size:0.7rem;color:rgba(255,255,255,0.75);font-family:'Orbitron',sans-serif;"></div>
 </div>
@@ -143,9 +158,9 @@
 <!-- Game over (multiplayer rankings) — fonturi mari ca să fie ușor de citit la final. -->
 <div id="gameOverModal" style="display:none;position:fixed;inset:0;z-index:2100;background:rgba(3,5,20,0.88);align-items:center;justify-content:center;flex-direction:column;padding:20px;pointer-events:auto;">
     <div style="max-width:680px;width:100%;border:2px solid #ffd66b;border-radius:20px;padding:32px 30px;background:rgba(8,10,28,0.98);box-shadow:0 0 60px rgba(255,214,107,0.18);text-align:center;font-family:'Orbitron',sans-serif;">
-        <div id="gameOverTitle" style="font-size:2rem;color:#ffd66b;margin-bottom:22px;letter-spacing:0.08em;">&#127942; JOC TERMINAT</div>
+        <div id="gameOverTitle" style="font-size:2rem;color:#ffd66b;margin-bottom:22px;letter-spacing:0.08em;">GAME OVER</div>
         <div id="gameOverRankings" style="text-align:left;margin-bottom:24px;max-height:60vh;overflow-y:auto;"></div>
-        <button type="button" class="tb-btn btn-gold" id="gameOverCloseBtn" style="min-width:240px;font-size:1rem;padding:12px 22px;" onclick="closeGameOverAndExit()">Înapoi la meniu</button>
+        <button type="button" class="tb-btn btn-gold" id="gameOverCloseBtn" style="min-width:240px;font-size:1rem;padding:12px 22px;" onclick="closeGameOverAndExit()">Back to menu</button>
     </div>
 </div>
 
@@ -159,7 +174,7 @@
 <!-- Joker dialog -->
 <div id="jokerDialog" class="joker-dialog" style="display:none;">
     <div class="joker-inner">
-        <div class="joker-title">⭐ Use Jokers?</div>
+        <div class="joker-title">Use Jokers?</div>
         <div class="joker-msg" id="jokerMsg"></div>
         <div class="joker-btns">
             <button class="tb-btn btn-gold" onclick="jokerAnswer(true)">Yes, use them</button>
@@ -176,8 +191,8 @@
         <div class="confirm-options" id="confirmOptions"></div>
         <div class="confirm-cards" id="confirmCards"></div>
         <div class="confirm-btns">
-            <button class="tb-btn btn-green" id="claimBtn" onclick="claimRoute()">✓ Revendică ruta</button>
-            <button class="tb-btn btn-red" onclick="cancelClaim()">✕ Anulează</button>
+            <button class="tb-btn btn-green" id="claimBtn" onclick="claimRoute()">Claim route</button>
+            <button class="tb-btn btn-red" onclick="cancelClaim()">Cancel</button>
         </div>
     </div>
 </div>
@@ -185,18 +200,22 @@
 <!-- Destination Route Draw Modal -->
 <div id="routeDrawModal" class="route-draw-overlay" style="display:none;">
     <div class="route-draw-card">
-        <h2 class="route-draw-title">🗺️ Choose Your Missions</h2>
-        <p class="route-draw-subtitle" id="routeDrawSubtitle">Select at least 1 route to keep.</p>
-        <div id="forcedLongRouteWrap" style="display:none;margin:10px 0 14px;padding:10px;border:1px solid rgba(255,214,107,0.22);border-radius:14px;background:rgba(255,214,107,0.06);">
-            <div style="font-family:Orbitron,sans-serif;color:#ffd66b;letter-spacing:1.5px;text-transform:uppercase;font-size:0.72rem;margin-bottom:8px;text-align:center;">
-                🌟 Your long route
-            </div>
-            <div id="forcedLongRouteCard" style="display:flex;justify-content:center;"></div>
+        <div class="route-draw-header">
+            <h2 class="route-draw-title">Choose Your Missions</h2>
         </div>
-        <div class="route-draw-cards-row" id="routeDrawCardsRow"></div>
+        <div class="route-draw-body">
+            <div id="forcedLongRouteWrap" class="route-draw-long-row">
+                <p class="forced-long-label">Your long route</p>
+                <div id="forcedLongRouteCard" class="route-draw-long-slot"></div>
+            </div>
+            <div class="route-draw-short-section">
+                <p class="route-draw-pick-label" id="routeDrawSubtitle">Select at least 1 route to keep.</p>
+                <div class="route-draw-cards-row" id="routeDrawCardsRow"></div>
+            </div>
+        </div>
         <div class="route-draw-actions">
-            <button class="tb-btn btn-green" id="routeDrawOkBtn" onclick="confirmRouteDraw()" disabled>✓ Keep Selected</button>
-            <button class="tb-btn btn-red" id="routeDrawCancelBtn" onclick="cancelRouteDraw()">✕ Cancel</button>
+            <button class="tb-btn btn-green" id="routeDrawOkBtn" onclick="confirmRouteDraw()" disabled>Keep Selected</button>
+            <button class="tb-btn btn-red" id="routeDrawCancelBtn" onclick="cancelRouteDraw()">Cancel</button>
         </div>
     </div>
 </div>
@@ -204,21 +223,21 @@
 <!-- Sidebar: enlarged route preview (click mini route in hand) -->
 <div id="routeInspectOverlay" class="route-inspect-overlay" style="display:none;" role="dialog" aria-modal="true" aria-label="Route detail" onclick="if(event.target===this)closeRouteInspect()">
     <div class="route-inspect-card" role="document">
-        <button type="button" class="route-inspect-close" onclick="closeRouteInspect()" aria-label="Close">✕</button>
+        <button type="button" class="route-inspect-close" onclick="closeRouteInspect()" aria-label="Close">×</button>
         <img id="routeInspectImg" class="route-inspect-img" src="" alt="" />
         <div id="routeInspectCaption" class="route-inspect-caption"></div>
     </div>
 </div>
 
 <div id="gameBoard" class="game-board-wrapper" style="display:none;">
-    <button class="exit-btn" onclick="requestExitGame()">✕ Exit</button>
+    <button class="exit-btn" onclick="requestExitGame()">Exit</button>
 
     <!-- Exit confirm -->
     <div id="exitConfirmOverlay" style="display:none;position:fixed;inset:0;z-index:1300;background:rgba(5,7,26,0.72);align-items:center;justify-content:center;">
         <div style="width:min(92vw,380px);background:rgba(0,0,0,0.72);border:1px solid rgba(63,224,255,0.18);border-radius:16px;padding:18px 16px;box-shadow:0 20px 60px rgba(0,0,0,0.65);">
             <div style="font-family:Orbitron,sans-serif;color:#3fe0ff;letter-spacing:2px;text-transform:uppercase;font-size:0.85rem;text-align:center;margin-bottom:10px;">Are you sure?</div>
             <div style="color:rgba(255,255,255,0.75);font-size:0.75rem;text-align:center;line-height:1.4;margin-bottom:14px;">
-                Vei părăsi jocul. Dacă confirmi, vei deveni <b>out</b> (ghost) și tura ta va fi sărită.
+                You will leave the game. If you confirm, you become <b>out</b> (ghost) and your turn will be skipped.
             </div>
             <div style="display:flex;gap:10px;justify-content:center;">
                 <button class="tb-btn btn-red" onclick="confirmExitGame()">Yes, exit</button>
@@ -239,8 +258,8 @@
     <div class="zone-top">
         <div class="player-zone opponent">
             <div class="opponent-info">
-                <div class="player-label">👾 Opponent 1</div>
-                <div class="pieces-counter">🚀 48</div>
+                <div class="player-label">Opponent 1</div>
+                <div class="pieces-counter">48</div>
             </div>
             <div class="cards-row"></div>
             <div class="routes-row"></div>
@@ -248,35 +267,35 @@
 
         <!-- SCORE BAR — horizontal centre of top bar -->
         <div class="score-bar">
-            <div class="score-bar-title">⚡ SCORE</div>
+            <div class="score-bar-title">SCORE</div>
             <div class="score-bar-players" id="scoreTableBody">
                 <div class="score-chip score-chip-me score-row score-row-me">
                     <span class="score-dot" style="background:#3fe0ff"></span>
-                    <span class="score-chip-name">🧑‍🚀 You</span>
+                    <span class="score-chip-name">You</span>
                     <span class="score-chip-pts" id="scoreMe">0</span>
                 </div>
                 <div class="score-bar-sep">|</div>
                 <div class="score-chip score-row">
                     <span class="score-dot" style="background:#ff4444"></span>
-                    <span class="score-chip-name">👾 Opp 1</span>
+                    <span class="score-chip-name">Opp 1</span>
                     <span class="score-chip-pts" id="scoreOpp1">0</span>
                 </div>
                 <div class="score-bar-sep">|</div>
                 <div class="score-chip score-row">
                     <span class="score-dot" style="background:#ffcc00"></span>
-                    <span class="score-chip-name">👾 Opp 2</span>
+                    <span class="score-chip-name">Opp 2</span>
                     <span class="score-chip-pts" id="scoreOpp2">0</span>
                 </div>
                 <div class="score-bar-sep">|</div>
                 <div class="score-chip score-row">
                     <span class="score-dot" style="background:#44ff88"></span>
-                    <span class="score-chip-name">👾 Opp 3</span>
+                    <span class="score-chip-name">Opp 3</span>
                     <span class="score-chip-pts" id="scoreOpp3">0</span>
                 </div>
                 <div class="score-bar-sep">|</div>
                 <div class="score-chip score-row">
                     <span class="score-dot" style="background:#cc44ff"></span>
-                    <span class="score-chip-name">👾 Opp 4</span>
+                    <span class="score-chip-name">Opp 4</span>
                     <span class="score-chip-pts" id="scoreOpp4">0</span>
                 </div>
             </div>
@@ -284,8 +303,8 @@
 
         <div class="player-zone opponent">
             <div class="opponent-info">
-                <div class="player-label">👾 Opponent 2</div>
-                <div class="pieces-counter">🚀 48</div>
+                <div class="player-label">Opponent 2</div>
+                <div class="pieces-counter">48</div>
             </div>
             <div class="cards-row"></div>
             <div class="routes-row"></div>
@@ -296,8 +315,8 @@
         <!-- LEFT: Your Hand -->
         <div class="zone-left">
             <div class="zone-left-hand-block">
-                <div class="side-panel-label cyan">🧑‍🚀 Your Hand</div>
-                <div class="side-pieces-counter" id="myPiecesDisplay">🚀 48 pieces</div>
+                <div class="side-panel-label cyan">Your Hand</div>
+                <div class="side-pieces-counter" id="myPiecesDisplay">48 pieces</div>
                 <div class="side-divider"></div>
                 <div class="side-color-list" id="myCards">
                     <div class="my-card-slot"><div class="card-row-ls empty"><img class="card-ls" src="/images/cards/white.png" alt="white" /></div><div class="card-count">0</div></div>
@@ -313,11 +332,11 @@
             </div>
             <div class="zone-left-routes-block">
                 <div class="side-divider"></div>
-                <div class="side-dest-label">🗺️ Your Routes</div>
+                <div class="side-dest-label">Your Routes</div>
                 <div class="side-dest-carousel" id="myDestinationCarousel">
-                    <button type="button" class="dest-carousel-arrow dest-carousel-prev" id="destCarouselPrev" onclick="destCarouselPrev()" aria-label="Anterior">‹</button>
+                    <button type="button" class="dest-carousel-arrow dest-carousel-prev" id="destCarouselPrev" onclick="destCarouselPrev()" aria-label="Previous">‹</button>
                     <div class="dest-carousel-viewport" id="myDestinationCards"></div>
-                    <button type="button" class="dest-carousel-arrow dest-carousel-next" id="destCarouselNext" onclick="destCarouselNext()" aria-label="Următor">›</button>
+                    <button type="button" class="dest-carousel-arrow dest-carousel-next" id="destCarouselNext" onclick="destCarouselNext()" aria-label="Next">›</button>
                 </div>
                 <div class="dest-carousel-dots" id="destCarouselDots"></div>
             </div>
@@ -330,7 +349,7 @@
 
         <!-- RIGHT: Bank -->
         <div class="zone-right">
-            <div class="side-panel-label gold">🏦 Bank</div>
+            <div class="side-panel-label gold">Bank</div>
             <div class="side-divider"></div>
 
             <!-- Route deck: Used routes pile (RouteDiscard) -->
@@ -395,16 +414,16 @@
     <div class="zone-bottom">
         <div class="player-zone opponent">
             <div class="opponent-info">
-                <div class="player-label">👾 Opponent 3</div>
-                <div class="pieces-counter">🚀 48</div>
+                <div class="player-label">Opponent 3</div>
+                <div class="pieces-counter">48</div>
             </div>
             <div class="cards-row"></div>
             <div class="routes-row"></div>
         </div>
         <div class="player-zone opponent">
             <div class="opponent-info">
-                <div class="player-label">👾 Opponent 4</div>
-                <div class="pieces-counter">🚀 48</div>
+                <div class="player-label">Opponent 4</div>
+                <div class="pieces-counter">48</div>
             </div>
             <div class="cards-row"></div>
             <div class="routes-row"></div>
@@ -413,80 +432,165 @@
 </div>
 
 <style>
+    /* ── PRE-GAME VIDEO BACKGROUND ──
+       Video fixed full-viewport + overlay cu gradient ca textele și casetele
+       să rămână lizibile peste imagini mai luminoase. Ambele au pointer-events
+       none ca să nu blocheze interacțiunea cu modalele de deasupra. */
+    #preGameBgVideo {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        object-fit: cover;
+        pointer-events: none;
+        z-index: 0;
+        opacity: 0.95;
+        transition: opacity 0.5s ease;
+    }
+    #preGameBgVideo.hidden { opacity: 0; pointer-events: none; }
+    #preGameBgOverlay {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 1;
+        background:
+            radial-gradient(ellipse at center, rgba(5,7,26,0.30) 0%, rgba(5,7,26,0.78) 100%),
+            linear-gradient(180deg, rgba(5,7,26,0.20) 0%, rgba(5,7,26,0.55) 100%);
+        transition: opacity 0.5s ease;
+    }
+    #preGameBgOverlay.hidden { opacity: 0; }
+
+    /* ── LAUNCH VIDEO OVERLAY (nava.mp4) ──
+       Apare deasupra TUTUROR elementelor (z-index 3000) între Ready și
+       RouteSelectionPhase. Rulează la 2x prin JS. */
+    #launchVideoOverlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 3000;
+        background: #000;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        transition: opacity 0.35s ease;
+    }
+    #launchVideoOverlay.is-active { display: flex; opacity: 1; }
+    #launchVideo {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #000;
+    }
+    #launchVideoSkipHint {
+        position: absolute;
+        bottom: 1.4rem;
+        right: 1.8rem;
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.7rem;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: rgba(255,255,255,0.55);
+        text-shadow: 0 0 12px rgba(0,0,0,0.8);
+        pointer-events: none;
+        animation: skipHintPulse 2s ease-in-out infinite;
+    }
+    @@keyframes skipHintPulse {
+        0%, 100% { opacity: 0.35; }
+        50% { opacity: 0.8; }
+    }
+
     /* ── MISSION MODAL ── */
     .mission-modal-overlay {
         display: flex;
         align-items: center;
         justify-content: center;
-        min-height: 60vh;
-        padding: 4rem 1rem;
+        min-height: 78vh;
+        padding: 2.5rem 1rem;
+        position: relative;   /* z-index să se aplice — deasupra video-ului */
+        z-index: 5;
     }
 
     .mission-modal-card {
-        background: rgba(8,10,28,0.97);
-        border: 1px solid rgba(63,224,255,0.25);
-        border-radius: 20px;
-        padding: 3rem 3.5rem;
+        background: rgba(8,10,28,0.58);
+        backdrop-filter: blur(22px) saturate(140%);
+        -webkit-backdrop-filter: blur(22px) saturate(140%);
+        border: 1px solid rgba(63,224,255,0.34);
+        border-radius: 26px;
+        padding: 3.6rem 4rem;
         text-align: center;
-        box-shadow: 0 0 80px rgba(63,224,255,0.12);
-        max-width: 560px;
-        width: 90%;
+        box-shadow:
+            0 32px 90px rgba(0,0,0,0.55),
+            0 0 90px rgba(63,224,255,0.16),
+            inset 0 1px 0 rgba(255,255,255,0.06);
+        max-width: 760px;
+        width: 94%;
     }
 
     .mission-title {
         font-family: 'Orbitron',sans-serif;
         color: #3fe0ff;
-        font-size: 2rem;
-        margin-bottom: 0.5rem;
+        font-size: clamp(2rem, 3.2vw, 2.9rem);
+        margin-bottom: 0.85rem;
+        text-shadow: 0 0 28px rgba(63,224,255,0.55), 0 0 8px rgba(63,224,255,0.35);
+        letter-spacing: 1.6px;
     }
 
     .mission-subtitle {
-        color: rgba(255,255,255,0.6);
-        margin-bottom: 2rem;
+        color: rgba(232,244,255,0.82);
+        font-size: clamp(1rem, 1.25vw, 1.25rem);
+        margin-bottom: 2.4rem;
+        letter-spacing: 0.4px;
+        line-height: 1.45;
     }
 
     .mission-buttons {
         display: flex;
-        gap: 1.2rem;
+        gap: 1.6rem;
         justify-content: center;
         flex-wrap: wrap;
     }
 
     .btn-mission {
-        background: rgba(63,224,255,0.07);
-        border: 1px solid rgba(63,224,255,0.3);
-        border-radius: 14px;
-        padding: 1.4rem 2rem;
+        background: rgba(63,224,255,0.10);
+        border: 1px solid rgba(63,224,255,0.4);
+        border-radius: 18px;
+        padding: 1.9rem 2.4rem;
         color: white;
         cursor: pointer;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 0.4rem;
-        min-width: 160px;
-        transition: all 0.2s;
+        gap: 0.65rem;
+        min-width: 220px;
+        transition: all 0.22s ease;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
     }
 
         .btn-mission:hover {
-            background: rgba(63,224,255,0.18);
+            background: rgba(63,224,255,0.22);
             border-color: #3fe0ff;
-            transform: translateY(-3px);
-            box-shadow: 0 8px 24px rgba(63,224,255,0.2);
+            transform: translateY(-4px);
+            box-shadow: 0 14px 38px rgba(63,224,255,0.34);
         }
 
     .btn-mission-icon {
-        font-size: 2rem;
+        font-size: 2.6rem;
+        line-height: 1;
     }
 
     .btn-mission-label {
         font-family: 'Orbitron',sans-serif;
-        font-size: 0.9rem;
+        font-size: 1.18rem;
         color: #3fe0ff;
+        letter-spacing: 0.9px;
+        text-shadow: 0 0 14px rgba(63,224,255,0.4);
     }
 
     .btn-mission-desc {
-        font-size: 0.75rem;
-        color: rgba(255,255,255,0.5);
+        font-size: 0.95rem;
+        color: rgba(255,255,255,0.72);
+        line-height: 1.35;
     }
 
     /* ── BOARD WRAPPER ── */
@@ -1487,7 +1591,7 @@
         gap: 10px;
     }
 
-    /* ── ROUTE DRAW MODAL ── */
+    /* ── ROUTE DRAW MODAL (fits viewport — no scroll) ── */
     .route-draw-overlay {
         position: fixed;
         inset: 0;
@@ -1496,57 +1600,243 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        padding: 10px;
+        box-sizing: border-box;
     }
 
     .route-draw-card {
         background: rgba(5,7,26,0.97);
         border: 1px solid rgba(63,224,255,0.25);
         border-radius: 18px;
-        padding: 2rem 2rem 1.6rem;
-        max-width: min(99vw, 1280px);
-        width: 95%;
+        padding: clamp(0.45rem, 1vh, 0.85rem) clamp(0.65rem, 1.5vw, 1.1rem);
+        max-width: min(99vw, 1680px);
+        width: 100%;
+        height: min(calc(100dvh - 20px), calc(100vh - 20px));
+        max-height: min(calc(100dvh - 20px), calc(100vh - 20px));
+        overflow: hidden;
         box-shadow: 0 0 60px rgba(63,224,255,0.12);
         display: flex;
         flex-direction: column;
-        align-items: center;
-        gap: 1.2rem;
+        align-items: stretch;
+        gap: clamp(0.25rem, 0.55vh, 0.45rem);
+        box-sizing: border-box;
+    }
+
+    .route-draw-header {
+        flex: 0 0 auto;
+        text-align: center;
     }
 
     .route-draw-title {
         font-family: 'Orbitron',sans-serif;
         color: #3fe0ff;
-        font-size: 1.3rem;
+        font-size: clamp(1.15rem, 2.2vh + 0.5rem, 1.85rem);
         margin: 0;
+        letter-spacing: 0.06em;
+        line-height: 1.15;
     }
 
-    .route-draw-subtitle {
-        color: rgba(255,255,255,0.55);
-        font-size: 0.8rem;
+    .route-draw-pick-label {
+        flex: 0 0 auto;
+        color: rgba(255,255,255,0.78);
+        font-size: clamp(0.82rem, 1.15vh + 0.45rem, 1.05rem);
         margin: 0;
+        padding: clamp(2px, 0.35vh, 6px) 0 0;
+        line-height: 1.25;
+        text-align: center;
+        font-family: 'Exo 2', sans-serif;
+    }
+
+    .route-draw-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: clamp(2px, 0.45vh, 6px);
+        overflow: hidden;
+        width: 100%;
+        --route-mission-gap: clamp(8px, 1.2vw, 16px);
+        --route-mission-slot-w: calc((100% - 2 * var(--route-mission-gap)) / 3);
+    }
+
+    .route-draw-long-row {
+        display: none;
+        flex: 1 1 0;
+        min-height: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: clamp(2px, 0.35vh, 6px);
+        overflow: hidden;
+    }
+
+    .route-draw-modal--with-long .route-draw-long-row {
+        display: flex;
+    }
+
+    .forced-long-label {
+        flex: 0 0 auto;
+        margin: 0;
+        font-family: 'Exo 2', sans-serif;
+        font-size: clamp(0.75rem, 1vh + 0.35rem, 0.95rem);
+        color: rgba(255,214,107,0.9);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        text-align: center;
+    }
+
+    .route-draw-long-slot {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+    }
+
+    .route-draw-long-slot .dest-card {
+        width: var(--route-mission-slot-w);
+        max-width: min(var(--route-mission-slot-w), 100%);
+        height: 100%;
+        margin: 0 auto;
+        flex: 0 0 auto;
+        align-self: center;
+    }
+
+    .route-draw-short-section {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: clamp(2px, 0.4vh, 6px);
+        overflow: hidden;
     }
 
     .route-draw-cards-row {
-        display: flex;
-        gap: 20px;
-        justify-content: center;
-        flex-wrap: wrap;
+        flex: 1 1 auto;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--route-mission-gap);
+        align-items: stretch;
         width: 100%;
+        overflow: hidden;
     }
 
-    #forcedLongRouteCard {
+    .route-draw-cards-row .dest-card {
         width: 100%;
-        display: flex;
-        justify-content: center;
-        box-sizing: border-box;
+        height: 100%;
+        max-width: none;
+        max-height: none;
     }
 
-    /* Modal route cards: forced long + celelalte au același max-width */
-    .dest-card {
-        flex: 1 1 260px;
-        max-width: min(100%, 340px);
-        width: 100%;
+    .route-draw-card .route-draw-body .dest-card {
+        min-width: 0;
+        min-height: 0;
         box-sizing: border-box;
         border-radius: 14px;
+        border: 2px solid rgba(255,255,255,0.12);
+        background: rgba(255,255,255,0.04);
+        cursor: pointer;
+        transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        user-select: none;
+    }
+
+        .route-draw-card .dest-card img.route-card-img {
+            flex: 1 1 0;
+            min-height: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            object-position: center;
+            background: #05071a;
+            display: block;
+        }
+
+        .route-draw-card .dest-card:hover {
+            border-color: rgba(63,224,255,0.6);
+            box-shadow: 0 8px 24px rgba(63,224,255,0.2);
+        }
+
+        .route-draw-card .dest-card.selected {
+            border-color: #3fe0ff;
+            background: rgba(63,224,255,0.1);
+            box-shadow: 0 0 20px rgba(63,224,255,0.4);
+        }
+
+    .route-draw-card .dest-card.dest-card--auto-long {
+        cursor: default;
+        border-color: rgba(255,214,107,0.5);
+        background: rgba(255,214,107,0.06);
+        box-shadow: 0 0 14px rgba(255,214,107,0.12);
+    }
+
+        .route-draw-card .dest-card.dest-card--auto-long:hover {
+            border-color: rgba(255,214,107,0.65);
+            box-shadow: 0 0 18px rgba(255,214,107,0.2);
+        }
+
+    .route-draw-card .dest-card-info {
+        flex: 0 0 auto;
+        padding: clamp(5px, 0.75vh, 10px) clamp(8px, 1.1vw, 12px);
+        text-align: center;
+        background: rgba(0,0,0,0.55);
+    }
+
+    .route-draw-card .dest-card-route {
+        font-size: clamp(0.95rem, 1.35vh + 0.45rem, 1.55rem);
+        color: #fff;
+        font-weight: bold;
+        margin-bottom: clamp(4px, 0.5vh, 8px);
+        line-height: 1.2;
+        font-family: 'Orbitron',sans-serif;
+        letter-spacing: 0.03em;
+    }
+
+    .route-draw-card .dest-card-pts {
+        font-size: clamp(1rem, 1.45vh + 0.5rem, 1.65rem);
+        color: #ffd700;
+        font-family: 'Orbitron',sans-serif;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+    }
+
+    .route-draw-card .dest-card-type {
+        font-size: clamp(0.62rem, 0.75vh + 0.35rem, 0.88rem);
+        margin-top: clamp(3px, 0.4vh, 6px);
+        color: rgba(255,255,255,0.6);
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        font-weight: 500;
+        font-family: 'Orbitron',sans-serif;
+    }
+
+    .route-draw-card .dest-card-check {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: clamp(22px, 2.8vh, 30px);
+        height: clamp(22px, 2.8vh, 30px);
+        border-radius: 50%;
+        background: #3fe0ff;
+        color: #000;
+        font-size: 0.8rem;
+        font-weight: bold;
+        display: none;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .route-draw-card .dest-card.selected .dest-card-check {
+        display: flex;
+    }
+
+    /* Generic dest-card (outside modal) — keep compact for carousel etc. */
+    .dest-card {
+        border-radius: 16px;
         border: 2px solid rgba(255,255,255,0.12);
         background: rgba(255,255,255,0.04);
         cursor: pointer;
@@ -1561,7 +1851,6 @@
         .dest-card img.route-card-img {
             width: 100%;
             height: auto;
-            max-height: min(50vh, 380px);
             object-fit: contain;
             object-position: center;
             background: #05071a;
@@ -1570,40 +1859,41 @@
 
         .dest-card:hover {
             border-color: rgba(63,224,255,0.6);
-            transform: translateY(-5px);
-            box-shadow: 0 10px 30px rgba(63,224,255,0.2);
+            transform: translateY(-3px);
+            box-shadow: 0 8px 24px rgba(63,224,255,0.2);
         }
 
         .dest-card.selected {
             border-color: #3fe0ff;
             background: rgba(63,224,255,0.1);
-            box-shadow: 0 0 24px rgba(63,224,255,0.4);
-            transform: translateY(-7px);
+            box-shadow: 0 0 20px rgba(63,224,255,0.4);
         }
 
     .dest-card-info {
-        padding: 10px 12px 12px;
+        padding: 12px 14px;
         text-align: center;
         background: rgba(0,0,0,0.55);
     }
 
     .dest-card-route {
-        font-size: 0.85rem;
+        font-size: 0.95rem;
         color: #fff;
         font-weight: bold;
         margin-bottom: 4px;
+        line-height: 1.25;
     }
 
     .dest-card-pts {
-        font-size: 0.9rem;
+        font-size: 1rem;
         color: #ffd700;
         font-family: 'Orbitron',sans-serif;
+        font-weight: 600;
     }
 
     .dest-card-type {
-        font-size: 0.65rem;
-        margin-top: 3px;
-        color: rgba(255,255,255,0.45);
+        font-size: 0.7rem;
+        margin-top: 4px;
+        color: rgba(255,255,255,0.55);
         letter-spacing: 1px;
         text-transform: uppercase;
     }
@@ -1611,14 +1901,11 @@
     .dest-card-check {
         position: absolute;
         top: 8px;
-        right: 9px;
+        right: 8px;
         width: 26px;
         height: 26px;
         border-radius: 50%;
         background: #3fe0ff;
-        color: #000;
-        font-size: 0.8rem;
-        font-weight: bold;
         display: none;
         align-items: center;
         justify-content: center;
@@ -1718,38 +2005,56 @@
         }
 
     .route-draw-actions {
+        flex: 0 0 auto;
         display: flex;
-        gap: 12px;
+        gap: clamp(10px, 1.5vw, 16px);
+        flex-wrap: wrap;
+        justify-content: center;
+        padding-top: clamp(2px, 0.4vh, 6px);
     }
 
         .route-draw-actions .tb-btn {
-            padding: 8px 20px;
-            font-size: 0.8rem;
+            padding: clamp(8px, 1.2vh, 12px) clamp(18px, 3vw, 28px);
+            font-size: clamp(0.78rem, 1vh + 0.4rem, 0.95rem);
         }
+
+    @@media (max-width: 700px) {
+        .route-draw-body {
+            --route-mission-gap: 6px;
+        }
+
+        .route-draw-card .dest-card-route {
+            font-size: clamp(0.72rem, 1vh + 0.3rem, 0.95rem);
+        }
+
+        .route-draw-card .dest-card-pts {
+            font-size: clamp(0.78rem, 1.05vh + 0.35rem, 1rem);
+        }
+    }
 
     /* ── LOBBY ── */
     .lobby-timer-wrap {
         display: flex;
         flex-direction: column;
         align-items: center;
-        margin: 0.5rem 0 1.2rem;
+        margin: 0.8rem 0 1.6rem;
     }
 
     .lobby-timer-label {
-        font-size: 0.65rem;
-        color: rgba(255,255,255,0.45);
+        font-size: 0.78rem;
+        color: rgba(255,255,255,0.6);
         font-family: 'Orbitron',sans-serif;
-        letter-spacing: 2px;
+        letter-spacing: 2.5px;
         text-transform: uppercase;
-        margin-bottom: 4px;
+        margin-bottom: 6px;
     }
 
     .lobby-timer {
         font-family: 'Orbitron',sans-serif;
-        font-size: 2.5rem;
+        font-size: 3.4rem;
         color: #3fe0ff;
-        text-shadow: 0 0 20px rgba(63,224,255,0.5);
-        letter-spacing: 4px;
+        text-shadow: 0 0 26px rgba(63,224,255,0.6), 0 0 8px rgba(63,224,255,0.35);
+        letter-spacing: 5px;
     }
 
         .lobby-timer.urgent {
@@ -1771,186 +2076,198 @@
     .lobby-players-list {
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 11px;
         width: 100%;
-        margin-bottom: 1rem;
-        min-height: 80px;
+        margin-bottom: 1.4rem;
+        min-height: 110px;
     }
 
     .lobby-player-row {
         display: flex;
         align-items: center;
-        gap: 10px;
-        background: rgba(63,224,255,0.05);
-        border: 1px solid rgba(63,224,255,0.12);
-        border-radius: 10px;
-        padding: 8px 14px;
+        gap: 14px;
+        background: rgba(63,224,255,0.07);
+        border: 1px solid rgba(63,224,255,0.16);
+        border-radius: 14px;
+        padding: 14px 20px;
         transition: all 0.2s;
     }
 
         .lobby-player-row.is-ready {
-            background: rgba(63,224,255,0.1);
-            border-color: rgba(63,224,255,0.4);
+            background: rgba(63,224,255,0.14);
+            border-color: rgba(63,224,255,0.5);
+            box-shadow: 0 0 22px rgba(63,224,255,0.18);
         }
 
     .lobby-player-dot {
-        width: 10px;
-        height: 10px;
+        width: 14px;
+        height: 14px;
         border-radius: 50%;
         flex-shrink: 0;
+        box-shadow: 0 0 12px currentColor;
     }
 
     .lobby-player-name {
         flex: 1;
         font-family: 'Orbitron',sans-serif;
-        font-size: 0.75rem;
-        color: rgba(255,255,255,0.85);
+        font-size: 1rem;
+        color: rgba(255,255,255,0.92);
+        letter-spacing: 0.5px;
     }
 
     .lobby-player-me-tag {
-        font-size: 0.6rem;
+        font-size: 0.72rem;
         color: #3fe0ff;
         font-family: 'Orbitron',sans-serif;
-        margin-right: 4px;
+        margin-right: 6px;
+        letter-spacing: 1px;
     }
 
     .lobby-player-ready-badge {
-        font-size: 0.65rem;
+        font-size: 0.78rem;
         font-family: 'Orbitron',sans-serif;
-        padding: 2px 8px;
-        border-radius: 10px;
-        background: rgba(0,200,100,0.15);
+        padding: 4px 12px;
+        border-radius: 12px;
+        background: rgba(0,200,100,0.18);
         color: #0fc;
-        border: 1px solid rgba(0,200,100,0.3);
+        border: 1px solid rgba(0,200,100,0.4);
+        letter-spacing: 0.8px;
     }
 
         .lobby-player-ready-badge.waiting {
-            background: rgba(255,150,0,0.1);
-            color: rgba(255,150,0,0.7);
-            border-color: rgba(255,150,0,0.2);
+            background: rgba(255,150,0,0.12);
+            color: rgba(255,180,60,0.85);
+            border-color: rgba(255,150,0,0.3);
         }
 
     .lobby-status {
-        font-size: 0.72rem;
-        color: rgba(255,255,255,0.45);
+        font-size: 0.92rem;
+        color: rgba(255,255,255,0.62);
         font-family: 'Orbitron',sans-serif;
         text-align: center;
-        letter-spacing: 1px;
+        letter-spacing: 1.2px;
+        margin-top: 0.4rem;
     }
 
     .lobby-code-banner {
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 10px;
+        gap: 14px;
         flex-wrap: wrap;
-        margin: 0 0 12px;
-        padding: 10px 14px;
-        background: rgba(255,214,107,0.08);
-        border: 1px solid rgba(255,214,107,0.35);
-        border-radius: 12px;
+        margin: 0 0 18px;
+        padding: 14px 20px;
+        background: rgba(255,214,107,0.10);
+        border: 1px solid rgba(255,214,107,0.45);
+        border-radius: 16px;
+        box-shadow: 0 0 32px rgba(255,214,107,0.08);
     }
 
     .lobby-code-label {
-        font-size: 0.6rem;
+        font-size: 0.78rem;
         font-family: 'Orbitron',sans-serif;
-        color: rgba(255,214,107,0.85);
+        color: rgba(255,214,107,0.95);
         text-transform: uppercase;
-        letter-spacing: 2px;
+        letter-spacing: 2.5px;
     }
 
     .lobby-code-text {
         font-family: 'Orbitron',monospace;
-        font-size: 1.35rem;
-        letter-spacing: 6px;
+        font-size: 1.85rem;
+        letter-spacing: 7px;
         color: #ffd66b;
+        text-shadow: 0 0 18px rgba(255,214,107,0.5);
     }
 
     .lobby-code-copy {
-        background: rgba(255,255,255,0.08);
-        border: 1px solid rgba(255,255,255,0.15);
-        border-radius: 8px;
-        padding: 4px 10px;
+        background: rgba(255,255,255,0.1);
+        border: 1px solid rgba(255,255,255,0.2);
+        border-radius: 10px;
+        padding: 6px 14px;
         cursor: pointer;
         color: #fff;
+        font-size: 1rem;
     }
 
     .lobby-vip-tag {
-        font-size: 0.55rem;
+        font-size: 0.7rem;
         font-family: 'Orbitron',sans-serif;
         color: #ffd66b;
-        border: 1px solid rgba(255,214,107,0.4);
-        border-radius: 6px;
-        padding: 1px 6px;
-        margin-right: 4px;
+        border: 1px solid rgba(255,214,107,0.5);
+        border-radius: 8px;
+        padding: 2px 8px;
+        margin-right: 6px;
+        letter-spacing: 1px;
     }
 
     .mp-mode-grid {
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 18px;
         width: 100%;
     }
 
     .mp-mode-btn .btn-mission-desc {
-        font-size: 0.65rem;
+        font-size: 0.92rem;
     }
 
     /* Butoanele de selecție „N adversari" din meniul SP: fără icon-ul numeric,
        label + desc mult mai mari și centrate (overrides peste regulile mp-mode-btn
        de mai sus și peste sizing-ul global din .btn-mission-label / -desc). */
     .sp-ai-btn {
-        padding: 1.8rem 2rem;
-        gap: 0.6rem;
+        padding: 2.1rem 2.4rem;
+        gap: 0.75rem;
         text-align: center;
     }
     .sp-ai-btn .btn-mission-label {
-        font-size: 1.7rem;
+        font-size: 1.95rem;
         line-height: 1.1;
         text-align: center;
         width: 100%;
+        text-shadow: 0 0 18px rgba(63,224,255,0.45);
     }
     .mp-mode-btn.sp-ai-btn .btn-mission-desc {
-        font-size: 1rem;
-        color: rgba(255,255,255,0.65);
+        font-size: 1.1rem;
+        color: rgba(255,255,255,0.78);
         text-align: center;
         width: 100%;
     }
 
     .mp-friends-row {
-        background: rgba(63,224,255,0.06);
-        border: 1px solid rgba(63,224,255,0.18);
-        border-radius: 14px;
-        padding: 12px 14px;
+        background: rgba(63,224,255,0.08);
+        border: 1px solid rgba(63,224,255,0.22);
+        border-radius: 18px;
+        padding: 16px 18px;
     }
 
     .mp-friends-label {
         display: block;
-        font-size: 0.65rem;
+        font-size: 0.85rem;
         font-family: 'Orbitron',sans-serif;
-        color: rgba(255,255,255,0.65);
-        letter-spacing: 1px;
-        margin-bottom: 8px;
+        color: rgba(255,255,255,0.78);
+        letter-spacing: 1.4px;
+        margin-bottom: 12px;
+        text-transform: uppercase;
     }
 
     .mp-friends-input-row {
         display: flex;
-        gap: 10px;
+        gap: 12px;
         align-items: center;
         flex-wrap: wrap;
     }
 
     .mp-code-input {
         flex: 1;
-        min-width: 160px;
-        padding: 10px 12px;
-        border-radius: 10px;
-        border: 1px solid rgba(63,224,255,0.35);
-        background: rgba(0,0,0,0.35);
+        min-width: 180px;
+        padding: 14px 16px;
+        border-radius: 12px;
+        border: 1px solid rgba(63,224,255,0.4);
+        background: rgba(0,0,0,0.42);
         color: #e8f4ff;
         font-family: 'Orbitron',monospace;
-        font-size: 0.95rem;
-        letter-spacing: 3px;
+        font-size: 1.15rem;
+        letter-spacing: 4px;
         text-transform: uppercase;
     }
 
@@ -2062,7 +2379,7 @@
             if(!img||!cap||!ov)return;
             img.src=routeImgSrc(c);
             img.alt=(c.from||'')+' → '+(c.to||'');
-            var t=(c.type&&String(c.type).toLowerCase()==='long')?'🌟 Long':'⭐ Short';
+            var t=(c.type&&String(c.type).toLowerCase()==='long')?'Long':'Short';
             cap.innerHTML =
                 '<span class="ri-route">' + escHtml((c.from||'') + ' → ' + (c.to||'')) + '</span>' +
                 '<span class="ri-meta">' + (c.points||0) + ' pts · ' + t + '</span>';
@@ -2076,41 +2393,46 @@
         }
         function initDestDeck(){destDeck=DESTINATION_CARDS.slice().sort(function(){return Math.random()-0.5;});destDiscard=[];}
         function drawDestCards(n){if(destDeck.length<n){destDeck=destDeck.concat(destDiscard.sort(function(){return Math.random()-0.5;}));destDiscard=[];}var d=[];for(var i=0;i<n&&destDeck.length>0;i++)d.push(destDeck.pop());return d;}
+        function setRouteDrawLongVisible(visible){
+            var card = document.querySelector('#routeDrawModal .route-draw-card');
+            if(card) card.classList.toggle('route-draw-modal--with-long', !!visible);
+            if(!visible){
+                var slot = document.getElementById('forcedLongRouteCard');
+                if(slot) slot.innerHTML = '';
+            }
+        }
         function openRouteDrawModal(n,initial){
             isInitialDraw=!!initial;
             routeDrawMinKeep = 1;
             pendingDestCards=drawDestCards(n);
-            if(!pendingDestCards.length){showToast('⚠️ No more route cards!');return;}
-            // Ruta lungă este DOAR la început (inițial). La extrageri ulterioare, ascundem blocul.
-            try{
-                var forcedWrap = document.getElementById('forcedLongRouteWrap');
-                var forcedHost = document.getElementById('forcedLongRouteCard');
-                if(forcedWrap) forcedWrap.style.display = isInitialDraw ? forcedWrap.style.display : 'none';
-                if(!isInitialDraw && forcedHost) forcedHost.innerHTML = '';
-            }catch(e){}
+            if(!pendingDestCards.length){showToast('No more route cards!');return;}
+            // Long route block is only for initial MP setup (handled in doRouteSelectionPhase).
+            setRouteDrawLongVisible(false);
             // În singleplayer Cancel-ul e permis (nu există server cu state).
             try{
                 var cbSp = document.getElementById('routeDrawCancelBtn');
                 if(cbSp) cbSp.style.display = '';
             }catch(e){}
             var row=document.getElementById('routeDrawCardsRow');row.innerHTML='';
+            var longSlot=document.getElementById('forcedLongRouteCard');if(longSlot)longSlot.innerHTML='';
             pendingDestCards.forEach(function(c){
                 var div=document.createElement('div');div.className='dest-card';div.dataset.cardId=c.id;
                 div.onclick=function(){toggleDestCard(div);};
                 div.innerHTML='<img class="route-card-img" src="'+routeImgSrc(c)+'" alt="route"/>'+
-                    '<div class="dest-card-info"><div class="dest-card-route">✦ '+c.from+' → '+c.to+'</div>'+
+                    '<div class="dest-card-info"><div class="dest-card-route">'+c.from+' → '+c.to+'</div>'+
                     '<div class="dest-card-pts">'+c.points+' pts</div>'+
-                    '<div class="dest-card-type">'+(c.type==='long'?'🌟 Long Route':'⭐ Short Route')+'</div></div>'+
-                    '<div class="dest-card-check">✓</div>';
+                    '<div class="dest-card-type">'+(c.type==='long'?'Long Route':'Short Route')+'</div></div>'+
+                    '<div class="dest-card-check"></div>';
                 row.appendChild(div);
             });
             var mk = routeDrawMinKeep;
             document.getElementById('routeDrawSubtitle').textContent='Select at least '+mk+' route'+(mk>1?'s':'')+' to keep.';
             document.getElementById('routeDrawOkBtn').disabled=true;
             document.getElementById('routeDrawModal').style.display='flex';
+            setRouteDrawLongVisible(false);
         }
         function toggleDestCard(div){div.classList.toggle('selected');var mk=routeDrawMinKeep;document.getElementById('routeDrawOkBtn').disabled=document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').length<mk;}
-        function confirmRouteDraw(){var kept=[];document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').forEach(function(d){kept.push(d.dataset.cardId);});pendingDestCards.forEach(function(c){if(kept.indexOf(c.id)>=0)myDestinationHand.push(c);else destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];renderMyDestinationHand();showToast('🗺️ '+kept.length+' route'+(kept.length>1?'s':'')+' added!');}
+        function confirmRouteDraw(){var kept=[];document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').forEach(function(d){kept.push(d.dataset.cardId);});pendingDestCards.forEach(function(c){if(kept.indexOf(c.id)>=0)myDestinationHand.push(c);else destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];renderMyDestinationHand();showToast(kept.length+' route'+(kept.length>1?'s':'')+' added!');}
         function cancelRouteDraw(){pendingDestCards.forEach(function(c){destDiscard.push(c);});document.getElementById('routeDrawModal').style.display='none';pendingDestCards=[];}
         // Index-ul rutei curent vizibile în caruselul "Routes". Persistă între re-render-uri
         // dacă numărul de rute nu s-a schimbat; altfel se clamp-uiește la limită.
@@ -2149,7 +2471,7 @@
             if(total === 0){
                 var empty = document.createElement('div');
                 empty.className = 'dest-carousel-empty';
-                empty.textContent = '— nicio destinație —';
+                empty.textContent = '— no destinations —';
                 viewport.appendChild(empty);
                 if(prevBtn) prevBtn.disabled = true;
                 if(nextBtn) nextBtn.disabled = true;
@@ -2160,7 +2482,7 @@
             var c = myDestinationHand[destCarouselIndex];
             var div = document.createElement('div');
             div.className = 'my-dest-card-mini';
-            div.title = c.from + ' → ' + c.to + ' (' + c.points + ' pts) — click pentru mărire';
+            div.title = c.from + ' → ' + c.to + ' (' + c.points + ' pts) — click to zoom';
             div.onclick = function(){ openRouteInspect(c); };
             div.innerHTML =
                 '<img class="route-card-img route-thumb-plain" src="' + routeImgSrc(c) + '" alt=""/>' +
@@ -2168,7 +2490,7 @@
                     '<span class="dest-route-line" title="' + escHtml(c.from + ' → ' + c.to) + '">' +
                         escHtml(c.from) + ' → ' + escHtml(c.to) +
                     '</span>' +
-                    '<span class="dest-pts">' + c.points + ' pts ' + (c.type === 'long' ? '🌟' : '⭐') + '</span>' +
+                    '<span class="dest-pts">' + c.points + ' pts</span>' +
                 '</div>';
             viewport.appendChild(div);
 
@@ -2182,7 +2504,7 @@
                         var dot = document.createElement('button');
                         dot.type = 'button';
                         dot.className = 'dest-carousel-dot' + (i === destCarouselIndex ? ' active' : '');
-                        dot.setAttribute('aria-label', 'Destinație ' + (i + 1));
+                        dot.setAttribute('aria-label', 'Destination ' + (i + 1));
                         (function(idx){ dot.onclick = function(){ destCarouselGoTo(idx); }; })(i);
                         dotsHost.appendChild(dot);
                     }
@@ -2294,6 +2616,81 @@
         mapImage.src = '/images/map.png';
         mapImage.onload = function(){ canvasReady = true; if(gameStarted) renderRoutes(); };
 
+        // ── Launch video state ────────────────────────────────────
+        // Video-ul nava.mp4 (la 2x) rulează între momentul în care omul a apăsat
+        // Ready (sau a ales numărul de AI) și sosirea efectivă a RouteSelectionPhase.
+        // Dacă serverul răspunde rapid (în special SP), bufferăm payload-ul
+        // RouteSelectionPhase într-o variabilă pendingRouteSelectionPhase și
+        // executăm doRouteSelectionPhase abia după ce video-ul s-a terminat.
+        var launchVideoPlaying = false;
+        var launchVideoTimer = null;
+        var pendingRouteSelectionPhase = null;
+
+        function setPreGameBgVisible(visible){
+            var v = document.getElementById('preGameBgVideo');
+            var o = document.getElementById('preGameBgOverlay');
+            if(!v || !o) return;
+            if(visible){
+                v.classList.remove('hidden');
+                o.classList.remove('hidden');
+                // Reia redarea dacă era pauzată (după întoarcerea din joc).
+                try{ v.play().catch(function(){}); }catch(e){}
+            } else {
+                v.classList.add('hidden');
+                o.classList.add('hidden');
+                try{ v.pause(); }catch(e){}
+            }
+        }
+
+        function playLaunchSequence(){
+            if(launchVideoPlaying) return;
+            var overlay = document.getElementById('launchVideoOverlay');
+            var video   = document.getElementById('launchVideo');
+            if(!overlay || !video){
+                // Fallback: nu avem ce afișa, executăm direct payload-ul pending.
+                flushPendingRouteSelectionPhase();
+                return;
+            }
+            launchVideoPlaying = true;
+            try{ video.pause(); }catch(e){}
+            video.currentTime = 0;
+            video.playbackRate = 2.0;
+            video.muted = true;       // muted permite autoplay în toate browserele
+            overlay.classList.add('is-active');
+            // Failsafe: dacă din orice motiv evenimentul `ended` nu vine în
+            // ≤ 14 secunde, închidem oricum (videoclipul real e mult mai scurt).
+            if(launchVideoTimer){ clearTimeout(launchVideoTimer); }
+            launchVideoTimer = setTimeout(finishLaunchSequence, 14000);
+            var p = video.play();
+            if(p && typeof p.catch === 'function'){
+                p.catch(function(){
+                    // Autoplay blocat → nu blocăm jocul, intrăm direct în RouteSelectionPhase.
+                    finishLaunchSequence();
+                });
+            }
+            video.onended = finishLaunchSequence;
+            video.onerror = finishLaunchSequence;
+        }
+
+        function finishLaunchSequence(){
+            if(!launchVideoPlaying) return;
+            launchVideoPlaying = false;
+            if(launchVideoTimer){ clearTimeout(launchVideoTimer); launchVideoTimer = null; }
+            var overlay = document.getElementById('launchVideoOverlay');
+            var video   = document.getElementById('launchVideo');
+            if(overlay) overlay.classList.remove('is-active');
+            try{ if(video) video.pause(); }catch(e){}
+            flushPendingRouteSelectionPhase();
+        }
+
+        function flushPendingRouteSelectionPhase(){
+            if(pendingRouteSelectionPhase){
+                var d = pendingRouteSelectionPhase;
+                pendingRouteSelectionPhase = null;
+                doRouteSelectionPhase(d);
+            }
+        }
+
         function startGame(mode){
             document.getElementById('missionModal').style.display='none';
             document.getElementById('gameBoard').style.display='grid';
@@ -2346,6 +2743,12 @@
             document.getElementById('gameBoard').style.display='none';
             document.getElementById('missionModal').style.display='flex';
             document.getElementById('mpMenuModal').style.display='none';
+            // Curățăm state-ul launch-ului în caz că am ieșit înainte ca video-ul
+            // să se termine (ex.: navigăm înapoi la meniu din `confirmExitGame`).
+            if(launchVideoPlaying){ finishLaunchSequence(); }
+            pendingRouteSelectionPhase = null;
+            // Re-afișăm video-ul de fundal pentru meniul principal.
+            setPreGameBgVisible(true);
             cancelClaim();
             isMultiplayer = false;
             myIsReady = false;
@@ -2477,7 +2880,7 @@
 
         function enterMultiplayer(){
             if(!isUserAuthenticated){
-                showToast('🔐 Autentifică-te pentru multiplayer.');
+                showToast('Please log in to play multiplayer.');
                 window.location.href = '/Identity/Account/Login?ReturnUrl=' + encodeURIComponent(window.location.pathname + window.location.search);
                 return;
             }
@@ -2496,7 +2899,7 @@
         // 1 om + N AI și ne dă imediat RouteSelectionPhase.
         function enterSingleplayer(){
             if(!isUserAuthenticated){
-                showToast('🔐 Autentifică-te pentru singleplayer (folosește SignalR ca multiplayer).');
+                showToast('Please log in to play singleplayer (uses SignalR like multiplayer).');
                 window.location.href = '/Identity/Account/Login?ReturnUrl=' + encodeURIComponent(window.location.pathname + window.location.search);
                 return;
             }
@@ -2510,7 +2913,7 @@
         }
 
         function spStartWithAi(aiCount){
-            if(aiCount < 1 || aiCount > 4){ showToast('Numărul de adversari trebuie între 1 și 4.'); return; }
+            if(aiCount < 1 || aiCount > 4){ showToast('Number of opponents must be between 1 and 4.'); return; }
             document.getElementById('spMenuModal').style.display = 'none';
             ensureHubConnected().then(function(){
                 return hubConnection.invoke('StartSingleplayerGame', aiCount);
@@ -2548,13 +2951,13 @@
             hubConnection.on('GamePaused', function(d){
                 setActionsEnabled(false);
                 stopTurnTimer();
-                var msg = 'Jucătorul ' + escHtml(d.username || 'Player') + ' s-a deconectat. Se așteaptă reconectarea…';
+                var msg = 'Player ' + escHtml(d.username || 'Player') + ' disconnected. Waiting for reconnect…';
                 document.getElementById('pauseMsg').textContent = msg;
                 document.getElementById('pauseCountdown').textContent = (d.secondsLeft != null ? d.secondsLeft : 60) + 's';
                 document.getElementById('pauseOverlay').style.display = 'flex';
             });
             hubConnection.on('GamePausedTick', function(d){
-                var msg = 'Jucătorul ' + escHtml(d.username || 'Player') + ' s-a deconectat. Se așteaptă reconectarea…';
+                var msg = 'Player ' + escHtml(d.username || 'Player') + ' disconnected. Waiting for reconnect…';
                 document.getElementById('pauseMsg').textContent = msg;
                 document.getElementById('pauseCountdown').textContent = (d.secondsLeft != null ? d.secondsLeft : 0) + 's';
                 document.getElementById('pauseOverlay').style.display = 'flex';
@@ -2569,22 +2972,25 @@
             });
             hubConnection.on('PlayerBecameGhost', function(d){
                 document.getElementById('pauseOverlay').style.display = 'none';
-                showToast('👻 ' + (d && d.username ? d.username : 'Player') + ' is out. Game continues.');
+                showToast((d && d.username ? d.username : 'Player') + ' is out. Game continues.');
             });
             hubConnection.on('Error', function(msg){
                 if(mpAutoLobbyRestore){
                     clearMpReconnectHints();
                     mpAutoLobbyRestore = false;
                 }
-                showToast('⚠️ ' + msg);
+                showToast(msg);
             });
             hubConnection.on('RemovedFromLobby', function(data){
-                var r = (data && data.reason) ? data.reason : 'Ai fost scos din lobby.';
-                showToast('⚠️ ' + r);
+                var r = (data && data.reason) ? data.reason : 'You were removed from the lobby.';
+                showToast(r);
                 document.getElementById('lobbyModal').style.display   = 'none';
                 document.getElementById('gameBoard').style.display     = 'none';
                 document.getElementById('mpMenuModal').style.display  = 'none';
                 document.getElementById('missionModal').style.display  = 'flex';
+                if(launchVideoPlaying){ finishLaunchSequence(); }
+                pendingRouteSelectionPhase = null;
+                setPreGameBgVisible(true);
                 clearMpReconnectHints();
                 myIsReady = false;
                 document.getElementById('hostStartBtn').style.display = 'none';
@@ -2636,14 +3042,17 @@
             console.error(err);
             var msg = (err && err.message) ? String(err.message) : '';
             if(msg.indexOf('401') >= 0 || msg.indexOf('Unauthorized') >= 0){
-                showToast('🔐 Sesiune expirată sau neautentificat. Redirecționare la login…');
+                showToast('Session expired or unauthenticated. Redirecting to login…');
                 window.location.href = '/Identity/Account/Login?ReturnUrl=' + encodeURIComponent(window.location.pathname + window.location.search);
             } else {
-                showToast('❌ Nu mă pot conecta la serverul multiplayer.');
+                showToast('Cannot connect to multiplayer server.');
             }
             document.getElementById('lobbyModal').style.display   = 'none';
             document.getElementById('mpMenuModal').style.display  = 'none';
             document.getElementById('missionModal').style.display = 'flex';
+            if(launchVideoPlaying){ finishLaunchSequence(); }
+            pendingRouteSelectionPhase = null;
+            setPreGameBgVisible(true);
         }
 
         function mpCreateLobby(){
@@ -2656,7 +3065,7 @@
             var raw = document.getElementById('mpFriendsCodeInput').value || '';
             var norm = raw.replace(/[^a-zA-Z0-9]/g,'').toUpperCase();
             if(norm.length < 6){
-                showToast('Introdu un cod de 6 caractere.');
+                showToast('Enter a 6-character code.');
                 return;
             }
             ensureHubConnected().then(function(){
@@ -2680,7 +3089,7 @@
             if(!t) return;
             if(navigator.clipboard && navigator.clipboard.writeText){
                 navigator.clipboard.writeText(t).then(function(){
-                    showToast('📋 Cod copiat!');
+                    showToast('Code copied!');
                 });
             }
         }
@@ -2693,16 +3102,13 @@
 
         function renderReadyButton(){
             var btn  = document.getElementById('readyBtn');
-            var icon = document.getElementById('readyBtnIcon');
             var lbl  = document.getElementById('readyBtnLabel');
-            if(!btn || !icon || !lbl) return;
+            if(!btn || !lbl) return;
             if(myIsReady){
                 btn.classList.add('is-ready');
-                icon.textContent = '🚀';
                 lbl.textContent  = 'Cancel Ready';
             } else {
                 btn.classList.remove('is-ready');
-                icon.textContent = '✅';
                 lbl.textContent  = 'Ready';
             }
         }
@@ -2777,9 +3183,9 @@
             hostBtn.style.display = canHost ? 'inline-flex' : 'none';
 
             var readyCount = data.players.filter(function(p){ return p.isReady; }).length;
-            var pub = data.isPublic ? ' · lobby public' : ' · lobby cu cod';
+            var pub = data.isPublic ? ' · public lobby' : ' · code lobby';
             document.getElementById('lobbyStatus').textContent =
-                readyCount + '/' + data.players.length + ' gata  ·  ' + data.players.length + '/5 jucători' + pub;
+                readyCount + '/' + data.players.length + ' ready  ·  ' + data.players.length + '/5 players' + pub;
         }
 
         function renderLobbyPlayers(players, vipConnectionId){
@@ -2801,7 +3207,7 @@
                         escHtml(p.username) +
                     '</div>' +
                     '<div class="lobby-player-ready-badge' + (p.isReady ? '' : ' waiting') + '">' +
-                        (p.isReady ? '✓ Ready' : 'Aștept…') +
+                        (p.isReady ? 'Ready' : 'Waiting…') +
                     '</div>';
                 list.appendChild(row);
             });
@@ -2837,11 +3243,29 @@
             stopLobbyTimer();
             clearMpReconnectHints();
             document.getElementById('lobbyModal').style.display = 'none';
-            showToast('🚀 Game starting!');
+            // Pornim launch-ul (nava.mp4 la 2x). Modalele de selecție sunt deja
+            // ascunse (lobby / spMenu), iar overlay-ul video acoperă tot ecranul.
+            // RouteSelectionPhase care va veni imediat după va fi bufferat și
+            // procesat când video-ul se termină (în finishLaunchSequence).
+            playLaunchSequence();
         }
 
+        // Wrapper care decide când rulează corpul real al fazei de selecție:
+        // dacă launch-ul (nava.mp4) e încă în desfășurare, bufferăm payload-ul
+        // și-l deblocăm din finishLaunchSequence. Pe reconnect (când video-ul
+        // n-a mai pornit) executăm direct, fără să jucăm clipul din nou.
         function onRouteSelectionPhase(data){
-            // Pornește board-ul
+            if(launchVideoPlaying){
+                pendingRouteSelectionPhase = data;
+                return;
+            }
+            doRouteSelectionPhase(data);
+        }
+
+        function doRouteSelectionPhase(data){
+            // Ascundem video-ul de fundal (nu mai e nevoie de el odată ce intrăm
+            // pe board) și pornim board-ul propriu-zis.
+            setPreGameBgVisible(false);
             document.getElementById('gameBoard').style.display = 'grid';
             gameStarted = true;
             randomizeBankCards();
@@ -2878,36 +3302,30 @@
 
             // Afișează modalul de rute inițiale cu rutele primite de la server
             // La început: primești automat 1 rută lungă (nu se alege).
-            var forcedWrap = document.getElementById('forcedLongRouteWrap');
-            var forcedHost = document.getElementById('forcedLongRouteCard');
-            if(forcedWrap && forcedHost){
-                forcedHost.innerHTML = '';
-                if(data && data.forcedLong){
-                    forcedWrap.style.display = 'block';
-                    myDestinationHand.push(data.forcedLong);
-                    renderMyDestinationHand();
-
-                    // card vizual în modal
-                    var div = document.createElement('div');
-                    div.className = 'dest-card';
-                    div.style.cursor = 'default';
-                    div.innerHTML =
-                        '<img class="route-card-img" src="' + routeImgSrc(data.forcedLong) + '" alt="route"/>' +
-                        '<div class="dest-card-info">' +
-                            '<div class="dest-card-route">✦ ' + escHtml(data.forcedLong.from) + ' → ' + escHtml(data.forcedLong.to) + '</div>' +
-                            '<div class="dest-card-pts">' + data.forcedLong.points + ' pts</div>' +
-                            '<div class="dest-card-type">🌟 Long Route (auto)</div>' +
-                        '</div>';
-                    forcedHost.appendChild(div);
-                } else {
-                    forcedWrap.style.display = 'none';
-                }
-            }
             pendingDestCards = data.routes;
             isInitialDraw    = true;
             routeDrawMinKeep = 1;
             var row = document.getElementById('routeDrawCardsRow');
+            var longSlot = document.getElementById('forcedLongRouteCard');
             row.innerHTML = '';
+            if(longSlot) longSlot.innerHTML = '';
+            if(data && data.forcedLong){
+                myDestinationHand.push(data.forcedLong);
+                renderMyDestinationHand();
+                var divLong = document.createElement('div');
+                divLong.className = 'dest-card dest-card--auto-long';
+                divLong.innerHTML =
+                    '<img class="route-card-img" src="' + routeImgSrc(data.forcedLong) + '" alt="route"/>' +
+                    '<div class="dest-card-info">' +
+                        '<div class="dest-card-route">' + escHtml(data.forcedLong.from) + ' → ' + escHtml(data.forcedLong.to) + '</div>' +
+                        '<div class="dest-card-pts">' + data.forcedLong.points + ' pts</div>' +
+                        '<div class="dest-card-type">Long Route (auto)</div>' +
+                    '</div>';
+                if(longSlot) longSlot.appendChild(divLong);
+                setRouteDrawLongVisible(true);
+            } else {
+                setRouteDrawLongVisible(false);
+            }
             data.routes.forEach(function(c){
                 var div = document.createElement('div');
                 div.className      = 'dest-card';
@@ -2916,11 +3334,11 @@
                 div.innerHTML =
                     '<img class="route-card-img" src="' + routeImgSrc(c) + '" alt="route"/>' +
                     '<div class="dest-card-info">' +
-                        '<div class="dest-card-route">✦ ' + escHtml(c.from) + ' → ' + escHtml(c.to) + '</div>' +
+                        '<div class="dest-card-route">' + escHtml(c.from) + ' → ' + escHtml(c.to) + '</div>' +
                         '<div class="dest-card-pts">' + c.points + ' pts</div>' +
-                        '<div class="dest-card-type">' + (c.type === 'long' ? '🌟 Long Route' : '⭐ Short Route') + '</div>' +
+                        '<div class="dest-card-type">' + (c.type === 'long' ? 'Long Route' : 'Short Route') + '</div>' +
                     '</div>' +
-                    '<div class="dest-card-check">✓</div>';
+                    '<div class="dest-card-check"></div>';
                 row.appendChild(div);
             });
             document.getElementById('routeDrawSubtitle').textContent = 'Select at least 1 route to keep.';
@@ -2961,7 +3379,7 @@
             document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').forEach(function(d){
                 kept.push(d.dataset.cardId);
             });
-            if(kept.length < 1){ showToast('Selectează cel puțin 1 rută!'); return; }
+            if(kept.length < 1){ showToast('Select at least 1 route!'); return; }
 
             initialRoutesAlreadyConfirmed = true;
             initialRouteSelectionActive   = false;
@@ -2978,7 +3396,7 @@
             document.getElementById('routeDrawModal').style.display = 'none';
             pendingDestCards = [];
             renderMyDestinationHand();
-            showToast('🗺️ Rute confirmate! Așteptăm ceilalți jucători...');
+            showToast('Routes confirmed! Waiting for other players...');
         }
 
         // ── Game state sync ─────────────────────────────────────
@@ -3003,16 +3421,16 @@
             }
             var trigger = (data && data.lastRoundTriggerName) ? data.lastRoundTriggerName : '';
             var rem     = (data && typeof data.finalLastRoundTurnsRemaining === 'number') ? data.finalLastRoundTurnsRemaining : null;
-            document.getElementById('lastRoundBarTitle').textContent = 'ULTIMUL TUR';
-            var line1 = 'Ultima rundă: fiecare jucător mai face câte o tură; ' +
-                (trigger ? (escHtml(trigger) + ' este ultimul la acțiune.') : 'cel care a rămas cu ≤2 piese e ultimul la acțiune.');
-            if(sub) sub.innerHTML = line1 + (rem != null && rem > 0 ? ' <span style="opacity:0.85">· ture de final rămase: ' + rem + '</span>' : '');
+            document.getElementById('lastRoundBarTitle').textContent = 'LAST TURN';
+            var line1 = 'Final round: every player takes one more turn; ' +
+                (trigger ? (escHtml(trigger) + ' will be the last to act.') : 'whoever runs out with ≤2 pieces is the last to act.');
+            if(sub) sub.innerHTML = line1 + (rem != null && rem > 0 ? ' <span style="opacity:0.85">· final turns left: ' + rem + '</span>' : '');
             bar.style.display = 'block';
         }
 
         function onLastRound(payload){
-            var msg = (payload && payload.message) ? payload.message : 'Ultimul tur! Gândește-ți cea mai bună mutare.';
-            showTurnIndicator('🔔 ' + escHtml(msg), 5200);
+            var msg = (payload && payload.message) ? payload.message : 'Last turn! Make your best move.';
+                showTurnIndicator(escHtml(msg), 5200);
             setLastRoundBar(true, {
                 lastRoundTriggerName: (payload && payload.triggerUsername) ? payload.triggerUsername : '',
                 finalLastRoundTurnsRemaining: null
@@ -3140,10 +3558,10 @@
             currentTurnPlayerId = String(myPlayerId || '');
             try{ updateScoreTable(); }catch(e){}
             setActionsEnabled(true);
-            var label = '🧑‍🚀 Rândul tău!';
+            var label = 'Your turn!';
             if(data && data.lastRound){
-                if(data.isLastAsTrigger) label = '🔔 Ultimul tău rând! Fă-ți cea mai bună mutare.';
-                else label = 'Ultimul tur — e rândul tău!';
+                if(data.isLastAsTrigger) label = 'Your last turn! Make your best move.';
+                else label = 'Last turn — your turn!';
             }
             showTurnIndicator(label, (data && data.lastRound) ? 3800 : 2200);
             var ts = (data && data.timeSeconds != null) ? data.timeSeconds : 120;
@@ -3163,7 +3581,7 @@
                 stopTurnTimer();
                 // Jucătorul „out" nu mai are tură — păstrăm currentTurnPlayerId așa cum e
                 // (serverul va trimite TurnChanged separat cu noul jucător activ).
-                showTurnIndicator('👾 ' + escHtml(data.currentPlayerName) + ' - out');
+                showTurnIndicator(escHtml(data.currentPlayerName) + ' - out');
                 return;
             }
             isMyTurn = (data.currentPlayerId === myPlayerId);
@@ -3173,10 +3591,10 @@
             try{ updateScoreTable(); }catch(e){}
             setActionsEnabled(isMyTurn);
             if(!isMyTurn){
-                var label = '👾 Rând: ' + escHtml(data.currentPlayerName);
+                var label = 'Turn: ' + escHtml(data.currentPlayerName);
                 if(data && data.lastRound && data.isLastAsTrigger)
-                    label = '🔔 Rând: ' + escHtml(data.currentPlayerName) + ' (ultima acțiune a rundei finale.)';
-                else if(data && data.lastRound) label = '👾 Ultimul tur: ' + escHtml(data.currentPlayerName);
+                    label = 'Turn: ' + escHtml(data.currentPlayerName) + ' (last action of the final round.)';
+                else if(data && data.lastRound) label = 'Last turn: ' + escHtml(data.currentPlayerName);
                 showTurnIndicator(label, (data && data.lastRound) ? 3200 : 2200);
                 var tsec = (data && data.timeSeconds != null) ? data.timeSeconds : 120;
                 startTurnTimer(tsec);
@@ -3273,8 +3691,8 @@
                 var pcs = zone.querySelector('.pieces-counter');
                 var row = zone.querySelector('.cards-row');
                 var rrow = zone.querySelector('.routes-row');
-                if(lbl) lbl.innerHTML = '<span style="color:' + opp.color + '">👾</span> ' + escHtml(opp.username);
-                if(pcs) pcs.textContent = '🚀 ' + opp.pieces + ' piese';
+                if(lbl) lbl.innerHTML = '<span style="color:' + opp.color + ';">●</span> ' + escHtml(opp.username);
+                if(pcs) pcs.textContent = opp.pieces + ' pieces';
                 if(row){
                     var maxVis = 3;
                     var n = Math.max(0, Number(opp.cardCount) || 0);
@@ -3291,7 +3709,7 @@
                         var more = document.createElement('span');
                         more.className = 'opponent-cards-more';
                         more.textContent = '+' + (n - maxVis);
-                        more.title = n + ' carduri în mână';
+                        more.title = n + ' cards in hand';
                         row.appendChild(more);
                     }
                 }
@@ -3314,7 +3732,7 @@
                         var rmore = document.createElement('span');
                         rmore.className = 'opponent-routes-more';
                         rmore.textContent = '+' + (rn - maxRVis);
-                        rmore.title = rn + ' rute de destinație';
+                        rmore.title = rn + ' destination tickets';
                         rrow.appendChild(rmore);
                     }
                 }
@@ -3340,7 +3758,7 @@
                 if(seps[ci]) seps[ci].style.display = '';
                 var nameEl = chip.querySelector('.score-chip-name');
                 var dotEl  = chip.querySelector('.score-dot');
-                if(nameEl) nameEl.textContent = '👾 ' + escHtml(opp.username);
+                if(nameEl) nameEl.textContent = escHtml(opp.username);
                 if(dotEl){ dotEl.style.background = opp.color; dotEl.style.color = opp.color; }
                 playerScores[scoreKeys[ci]] = opp.score;
                 opponentIds[ci] = String(opp.id || '');
@@ -3444,7 +3862,7 @@
         function onOpponentAction(data, isAi){
             if(!data) return;
             var name = (data.username || (isAi ? 'AI' : 'Adversar'));
-            var toastPrefix = isAi ? '🤖 ' : '👾 ';
+            var toastPrefix = '';
             console.log(isAi ? '[AiAction]' : '[OpponentAction]', data);
             var zone = findOpponentZoneByUsername(name);
             switch(data.type){
@@ -3458,7 +3876,7 @@
                             }, delayMs);
                         })(bi * 280);
                     }
-                    showToast(toastPrefix + name + ' a tras ' + n + ' cărți din pachet');
+                    showToast(toastPrefix + name + ' drew ' + n + ' cards from the deck');
                     break;
                 }
                 case 'DrawFaceUp': {
@@ -3467,12 +3885,12 @@
                         ? document.getElementById('bankCard' + data.slot)
                         : null;
                     flyCardToOpponent(bc, card || 'backcard', zone, function(){});
-                    showToast(toastPrefix + name + ' a luat o carte ' + (card || ''));
+                    showToast(toastPrefix + name + ' drew a ' + (card || 'card') + ' card');
                     break;
                 }
                 case 'DrawDestinations': {
                     var nDest = (typeof data.count === 'number' && data.count > 0) ? data.count : 1;
-                    showToast(toastPrefix + name + ' a tras destinații noi (a păstrat ' + nDest + ')');
+                    showToast(toastPrefix + name + ' drew new destinations (kept ' + nDest + ')');
                     break;
                 }
                 case 'ClaimRoute': {
@@ -3486,7 +3904,7 @@
                         });
                     }
                     nextDiscard();
-                    showToast(toastPrefix + name + ' a revendicat o rută (' + used.length + ' segmente)');
+                    showToast(toastPrefix + name + ' claimed a route (' + used.length + ' segments)');
                     // Diagnostic: dacă ruta nu există în catalog, raportăm imediat în consolă.
                     if(data.routeId && !ROUTES.find(function(r){ return r.id === data.routeId; })){
                         console.warn('[OpponentAction] route id NU există în catalogul client:', data.routeId);
@@ -3516,7 +3934,7 @@
                     var idx = 0;
                     function nextBlind(){
                         if(idx >= cards.length){
-                            showToast('🃏 Tras: ' + cards.join(', '));
+                            showToast('Drew: ' + cards.join(', '));
                             return;
                         }
                         var c = cards[idx]; idx++;
@@ -3531,7 +3949,7 @@
                     // Face-up: animația optimistă a fost deja făcută de mpDrawFaceUp(); aici doar count.
                     data.cards.forEach(function(c){ counts[c] = (counts[c] || 0) + 1; });
                     updateHandUI();
-                    showToast('🃏 Tras: ' + data.cards.join(', '));
+                    showToast('Drew: ' + data.cards.join(', '));
                 }
             }
             else if(data.type === 'ClaimRoute' && data.routeId){
@@ -3542,7 +3960,7 @@
                     myPieces -= route.segments.length;
                     var pts = addScore('me', route.segments.length);
                     renderRoutes();
-                    showToast('✓ ' + route.from + ' → ' + route.to + ' revendicată! +' + pts + ' pts');
+                    showToast(route.from + ' → ' + route.to + ' claimed! +' + pts + ' pts');
 
                     // Animație: fiecare carte folosită zboară din mână în pila Used Cards.
                     if(Array.isArray(data.usedCards) && data.usedCards.length){
@@ -3581,12 +3999,7 @@
                 initialRouteAutoConfirmTimeout = null;
             }
             // În tură, arătăm doar cele 3 rute scurte — fără ruta lungă (care e doar în faza inițială).
-            try{
-                var forcedWrap = document.getElementById('forcedLongRouteWrap');
-                var forcedHost = document.getElementById('forcedLongRouteCard');
-                if(forcedWrap) forcedWrap.style.display = 'none';
-                if(forcedHost) forcedHost.innerHTML = '';
-            }catch(e){}
+            setRouteDrawLongVisible(false);
             // Odată ce ai ales să tragi rute ca acțiune de tură, trebuie să duci alegerea
             // până la capăt: butonul de Cancel ar lăsa serverul cu PendingTurnRoutes
             // nerezolvat și ar bloca toate acțiunile viitoare ale jucătorului.
@@ -3595,7 +4008,9 @@
                 if(cb) cb.style.display = 'none';
             }catch(e){}
             var row = document.getElementById('routeDrawCardsRow');
+            var longSlot = document.getElementById('forcedLongRouteCard');
             row.innerHTML = '';
+            if(longSlot) longSlot.innerHTML = '';
             routes.forEach(function(c){
                 var div = document.createElement('div');
                 div.className      = 'dest-card';
@@ -3604,17 +4019,18 @@
                 div.innerHTML =
                     '<img class="route-card-img" src="' + routeImgSrc(c) + '" alt="route"/>' +
                     '<div class="dest-card-info">' +
-                        '<div class="dest-card-route">✦ ' + escHtml(c.from) + ' → ' + escHtml(c.to) + '</div>' +
+                        '<div class="dest-card-route">' + escHtml(c.from) + ' → ' + escHtml(c.to) + '</div>' +
                         '<div class="dest-card-pts">' + c.points + ' pts</div>' +
-                        '<div class="dest-card-type">' + (c.type === 'long' ? '🌟 Long Route' : '⭐ Short Route') + '</div>' +
+                        '<div class="dest-card-type">' + (c.type === 'long' ? 'Long Route' : 'Short Route') + '</div>' +
                     '</div>' +
-                    '<div class="dest-card-check">✓</div>';
+                    '<div class="dest-card-check"></div>';
                 row.appendChild(div);
             });
-            document.getElementById('routeDrawSubtitle').textContent = 'Selectează cel puțin 1 rută de păstrat.';
+            document.getElementById('routeDrawSubtitle').textContent = 'Select at least 1 route to keep.';
             document.getElementById('routeDrawOkBtn').disabled = true;
             document.getElementById('routeDrawOkBtn').onclick  = confirmMPRouteDraw;
             document.getElementById('routeDrawModal').style.display = 'flex';
+            setRouteDrawLongVisible(false);
         }
 
         function confirmMPRouteDraw(){
@@ -3622,7 +4038,7 @@
             document.querySelectorAll('#routeDrawCardsRow .dest-card.selected').forEach(function(d){
                 kept.push(d.dataset.cardId);
             });
-            if(kept.length < 1){ showToast('Selectează cel puțin 1 rută!'); return; }
+            if(kept.length < 1){ showToast('Select at least 1 route!'); return; }
             hubConnection.invoke('ConfirmRoutes', kept);
 
             // Cărțile NEpăstrate zboară spre pila Used Routes; cele păstrate intră în mână.
@@ -3661,10 +4077,10 @@
             if(!body) return;
             var html = '';
             if(list.length === 0){
-                html = '<div style="color:#aaa;">Nu există date de clasament.</div>';
+                html = '<div style="color:#aaa;">No ranking data available.</div>';
             } else {
                 list.forEach(function(p, i){
-                    var medal    = ['🥇','🥈','🥉'][i] || (i+1) + '.';
+                    var medal    = (i+1) + '.';
                     var col      = p.color && /^#[0-9A-Fa-f]{3,8}$/i.test(p.color) ? p.color : '#3fe0ff';
                     var basePts  = (p.basePoints  != null) ? Number(p.basePoints)  : (Number(p.score) || 0);
                     var routePts = (p.routePoints != null) ? Number(p.routePoints) : 0;
@@ -3674,10 +4090,10 @@
 
                     html += '<div style="margin:14px 0;padding:14px 16px;border-radius:12px;background:rgba(63,224,255,0.08);">' +
                         '<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">' +
-                            '<span style="color:' + col + ';font-weight:700;font-size:1.1rem;">' + escHtml(medal + ' ' + (p.username || 'Jucător')) + '</span>' +
+                            '<span style="color:' + col + ';font-weight:700;font-size:1.1rem;">' + escHtml(medal + ' ' + (p.username || 'Player')) + '</span>' +
                             '<span style="color:#ffd66b;white-space:nowrap;font-family:Orbitron,sans-serif;font-size:1.05rem;">' +
-                                '<span style="opacity:0.85;">' + basePts + ' acumulat</span> ' +
-                                '<span style="color:' + routeClr + ';">' + routeStr + ' rute</span>' +
+                                '<span style="opacity:0.85;">' + basePts + ' route pts</span> ' +
+                                '<span style="color:' + routeClr + ';">' + routeStr + ' tickets</span>' +
                                 ' = <b style="font-size:1.2rem;">' + finalPts + ' pts</b>' +
                             '</span>' +
                         '</div>';
@@ -3689,20 +4105,19 @@
                             var pts   = Number(d.points) || 0;
                             var sign  = ok ? ('+' + pts) : ('−' + pts);
                             var clr   = ok ? '#44ff88' : '#ff7777';
-                            var icon  = ok ? '✓' : '✗';
-                            var typeI = (d.type === 'long') ? ' 🌟' : '';
+                            var typeI = (d.type === 'long') ? ' (long)' : '';
                             html += '<div style="display:flex;justify-content:space-between;align-items:center;color:rgba(255,255,255,0.85);">' +
-                                '<span>' + icon + ' ' + escHtml((d.from || '') + ' → ' + (d.to || '')) + typeI + '</span>' +
+                                '<span>' + escHtml((d.from || '') + ' → ' + (d.to || '')) + typeI + '</span>' +
                                 '<span style="color:' + clr + ';font-family:Orbitron,sans-serif;font-weight:600;">' + sign + ' pts</span>' +
                             '</div>';
                             if(!ok){
                                 var fc = Array.isArray(d.fromComponent) ? d.fromComponent : [];
                                 var tc = Array.isArray(d.toComponent)   ? d.toComponent   : [];
-                                var fStr = fc.length ? fc.join(', ') : '— niciun oraș (n-ai rute care îl ating)';
-                                var tStr = tc.length ? tc.join(', ') : '— niciun oraș (n-ai rute care îl ating)';
+                                var fStr = fc.length ? fc.join(', ') : '— no city (you have no routes touching it)';
+                                var tStr = tc.length ? tc.join(', ') : '— no city (you have no routes touching it)';
                                 html += '<div style="margin:2px 0 8px 22px;color:rgba(255,255,255,0.55);font-size:0.85rem;line-height:1.45;">' +
-                                    'Plecând din <b style="color:rgba(255,255,255,0.75);">' + escHtml(d.from || '') + '</b> ai ajuns la: ' + escHtml(fStr) + '<br/>' +
-                                    'Plecând din <b style="color:rgba(255,255,255,0.75);">' + escHtml(d.to   || '') + '</b> ai ajuns la: ' + escHtml(tStr) +
+                                    'Starting from <b style="color:rgba(255,255,255,0.75);">' + escHtml(d.from || '') + '</b> you reached: ' + escHtml(fStr) + '<br/>' +
+                                    'Starting from <b style="color:rgba(255,255,255,0.75);">' + escHtml(d.to   || '') + '</b> you reached: ' + escHtml(tStr) +
                                 '</div>';
                             }
                         });
@@ -3719,12 +4134,12 @@
         // ── MP action wrappers ───────────────────────────────────
 
         function mpDrawFaceUp(idx){
-            if(!isMyTurn){ showToast('Nu e rândul tău!'); return; }
+            if(!isMyTurn){ showToast('Not your turn!'); return; }
             var bc = document.getElementById('bankCard' + idx);
             var cn = (bc && bc.querySelector('img')) ? bc.querySelector('img').src.split('/').pop().replace('.png','') : '';
             // Regulă: dacă deja ai luat o carte colorată în turul ăsta, a doua nu poate fi joker.
             if(cn === 'joker' && myFaceUpDrawsThisTurn >= 1){
-                showToast('🃏 Nu poți lua un joker ca a doua carte. Alege o culoare sau folosește deck-ul.');
+                showToast('You cannot take a joker as your second card. Choose a color or use the deck.');
                 return;
             }
             // Optimist: incrementez ÎNAINTE să se trimită la server, ca să fie corect chiar
@@ -3746,7 +4161,7 @@
         }
 
         function mpDrawBlind(){
-            if(!isMyTurn){ showToast('Nu e rândul tău!'); return; }
+            if(!isMyTurn){ showToast('Not your turn!'); return; }
             mpPendingBlindDrawAnim = 2;
             // Blind draw încheie întotdeauna turul → blocăm imediat acțiunile pe client
             // ca să nu poată spam-clica și să arate „acțiuni infinite" în fereastra dintre
@@ -3757,7 +4172,7 @@
         }
 
         function mpDrawRoutes(){
-            if(!isMyTurn){ showToast('Nu e rândul tău!'); return; }
+            if(!isMyTurn){ showToast('Not your turn!'); return; }
             // DrawRouteCards nu încheie imediat turul (se așteaptă ConfirmRoutes), dar
             // nu mai trebuie să poată face alte acțiuni până când nu confirmă rutele.
             isMyTurn = false;
@@ -3769,7 +4184,7 @@
 
         function onRouteClick(route){
             if(isMultiplayer){
-                if(!isMyTurn){ showToast('Nu e rândul tău!'); return; }
+                if(!isMyTurn){ showToast('Not your turn!'); return; }
                 if(claimedRoutes[route.id] !== undefined){ return; }
                 selectedRoute = route;
                 showConfirmPanel(route);
@@ -3797,7 +4212,7 @@
             if(isMultiplayer){
                 if(useJoker > 0 && !skipJokerDialog){
                     document.getElementById('jokerMsg').textContent =
-                        'Ai nevoie de ' + useJoker + ' Joker(s) în plus față de ' + useColor + ' × ' + color + '. Folosești?';
+                        'You need ' + useJoker + ' Joker(s) in addition to ' + useColor + ' × ' + color + '. Use them?';
                     document.getElementById('jokerDialog').style.display = 'flex';
                     jokerCallback = function(yes){
                         document.getElementById('jokerDialog').style.display = 'none';
@@ -3808,7 +4223,7 @@
                             setActionsEnabled(false);
                             hubConnection.invoke('ClaimRoute', route.id, color, useColor, useJoker).catch(function(){});
                         } else {
-                            showToast('Nu ai suficiente cărți ' + color + ' fără jokers!');
+                            showToast('Not enough ' + color + ' cards without jokers!');
                             cancelClaim();
                         }
                     };
@@ -3872,7 +4287,7 @@
                 if((counts[c] || 0) === 0){ wrap.classList.add('empty'); }
                 else { wrap.classList.remove('empty'); }
             });
-            document.getElementById('myPiecesDisplay').textContent = '🚀 ' + myPieces + ' pieces';
+            document.getElementById('myPiecesDisplay').textContent = myPieces + ' pieces';
         }
 
         function flyCard(srcEl, cardName, onComplete){
@@ -4858,8 +5273,8 @@
         }
 
         var CLAIM_COLOR_LABELS = {
-            white:'alb', blue:'albastru', purple:'mov', magenta:'roz',
-            red:'roșu', orange:'portocaliu', yellow:'galben', green:'verde', gray:'gri'
+            white:'white', blue:'blue', purple:'purple', magenta:'magenta',
+            red:'red', orange:'orange', yellow:'yellow', green:'green', gray:'gray'
         };
 
         function claimPlanLabel(plan){
@@ -4940,12 +5355,12 @@
                 var route = selectedRoute;
                 var n = route ? route.segments.length : 0;
                 if(route && route.color === 'gray'){
-                    infoEl.textContent = 'Rută gri · ' + n + ' segmente · folosești: ' + claimPlanLabel(plan);
+                    infoEl.textContent = 'Gray route · ' + n + ' segments · using: ' + claimPlanLabel(plan);
                 } else if(plan.useJoker > 0){
-                    infoEl.textContent = 'Necesită ' + n + ' × ' + (CLAIM_COLOR_LABELS[plan.color] || plan.color)
-                        + ' (' + plan.useJoker + ' joker' + (plan.useJoker > 1 ? 'i' : '') + ')';
+                    infoEl.textContent = 'Requires ' + n + ' × ' + (CLAIM_COLOR_LABELS[plan.color] || plan.color)
+                        + ' (' + plan.useJoker + ' joker' + (plan.useJoker > 1 ? 's' : '') + ')';
                 } else {
-                    infoEl.textContent = 'Necesită ' + n + ' × ' + (CLAIM_COLOR_LABELS[plan.color] || plan.color);
+                    infoEl.textContent = 'Requires ' + n + ' × ' + (CLAIM_COLOR_LABELS[plan.color] || plan.color);
                 }
                 infoEl.className = 'confirm-info';
             }
@@ -4978,8 +5393,8 @@
 
             if(options.length === 0){
                 infoEl.textContent = isGray
-                    ? 'Nu ai suficiente cărți pentru nicio culoare! Ai nevoie de ' + n + ' cărți.'
-                    : 'Nu ai suficiente cărți! Ai nevoie de ' + n + ' × ' + (CLAIM_COLOR_LABELS[route.color] || route.color) + '.';
+                    ? 'Not enough cards of any color! You need ' + n + ' cards.'
+                    : 'Not enough cards! You need ' + n + ' × ' + (CLAIM_COLOR_LABELS[route.color] || route.color) + '.';
                 infoEl.className = 'confirm-info bad';
                 optionsDiv.style.display = 'none';
                 renderConfirmCardPreviews(cardsDiv, null);
@@ -4990,10 +5405,11 @@
 
             if(options.length > 1){
                 claimChoicesShown = true;
+                var colorName = CLAIM_COLOR_LABELS[route.color] || route.color;
                 var routeLbl = isGray
-                    ? ('Rută gri · ' + n + ' segmente')
-                    : ('Rută ' + (CLAIM_COLOR_LABELS[route.color] || route.color) + ' · ' + n + ' segmente');
-                infoEl.textContent = routeLbl + ' · alege cu ce cărți vrei să plasezi:';
+                    ? ('Gray route · ' + n + ' segments')
+                    : (colorName.charAt(0).toUpperCase() + colorName.slice(1) + ' route · ' + n + ' segments');
+                infoEl.textContent = routeLbl + ' · choose which cards to place:';
                 infoEl.className = 'confirm-info';
                 optionsDiv.style.display = 'flex';
                 var optionButtons = [];
@@ -5023,12 +5439,12 @@
                 optionsDiv.style.display = 'none';
                 cardsDiv.style.display = 'flex';
                 if(isGray){
-                    infoEl.textContent = 'Rută gri · ' + n + ' segmente · folosești: ' + claimPlanLabel(plan);
+                    infoEl.textContent = 'Gray route · ' + n + ' segments · using: ' + claimPlanLabel(plan);
                 } else if(plan.useJoker > 0){
-                    infoEl.textContent = 'Necesită ' + n + ' × ' + (CLAIM_COLOR_LABELS[plan.color] || plan.color)
-                        + ' (' + plan.useJoker + ' joker' + (plan.useJoker > 1 ? 'i' : '') + ')';
+                    infoEl.textContent = 'Requires ' + n + ' × ' + (CLAIM_COLOR_LABELS[plan.color] || plan.color)
+                        + ' (' + plan.useJoker + ' joker' + (plan.useJoker > 1 ? 's' : '') + ')';
                 } else {
-                    infoEl.textContent = 'Necesită ' + n + ' × ' + (CLAIM_COLOR_LABELS[plan.color] || plan.color);
+                    infoEl.textContent = 'Requires ' + n + ' × ' + (CLAIM_COLOR_LABELS[plan.color] || plan.color);
                 }
                 infoEl.className = 'confirm-info';
                 selectClaimPlan(plan, null);
@@ -5067,7 +5483,7 @@
             updateHandUI();
             renderRoutes();
             var pts = addScore('me', route.segments.length);
-            showToast('✓ '+route.from+' → '+route.to+' claimed! +'+pts+' pts ('+myPieces+' pieces left)');
+            showToast(route.from+' → '+route.to+' claimed! +'+pts+' pts ('+myPieces+' pieces left)');
         }
 
         function showToast(msg){
@@ -5086,6 +5502,16 @@
         });
 
         document.addEventListener('DOMContentLoaded', function(){
+            // Launch video → click pe overlay = skip (utilizatorul poate sări
+            // peste animație dacă nu vrea să aștepte). Pornim direct flush-ul
+            // payload-ului bufferat (dacă există) sau curățăm overlay-ul.
+            var lvo = document.getElementById('launchVideoOverlay');
+            if(lvo){
+                lvo.addEventListener('click', function(){
+                    if(launchVideoPlaying) finishLaunchSequence();
+                });
+            }
+
             if(typeof isUserAuthenticated === 'undefined' || !isUserAuthenticated) return;
             var jc, pub, lid;
             try{
