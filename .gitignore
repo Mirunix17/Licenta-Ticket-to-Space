@@ -1,1 +1,17 @@
 .vs
+
+# Local development secrets — niciodată committed
+**/appsettings.Development.json
+**/appsettings.Production.json
+**/appsettings.Local.json
+
+# .NET build artifacts
+**/bin/
+**/obj/
+
+# Visual Studio user files
+*.user
+*.suo
+
+# Benchmark CSV outputs (re-generate locally)
+**/Output/results_*.csv

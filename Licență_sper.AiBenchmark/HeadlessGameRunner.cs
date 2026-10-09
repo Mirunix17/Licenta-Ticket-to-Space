@@ -210,7 +210,7 @@ namespace Licență_sper.AiBenchmark
             {
                 case AiClaimRoute claim:
                     {
-                        var res = _gameService.ClaimRoute(
+                        var (res, _) = _gameService.ClaimRoute(
                             current.ConnectionId, claim.RouteId, claim.Color, claim.UseColor, claim.UseJoker);
                         if (res == null) DoBlindDraw(game, current, acc);
                         else acc.ClaimActions++;
@@ -218,7 +218,7 @@ namespace Licență_sper.AiBenchmark
                     }
                 case AiDrawFaceUp fu:
                     {
-                        var res = _gameService.DrawFaceUpCard(current.ConnectionId, fu.Slot);
+                        var (res, _) = _gameService.DrawFaceUpCard(current.ConnectionId, fu.Slot);
                         if (res == null) { DoBlindDraw(game, current, acc); break; }
                         acc.DrawCardActions++;
                         if (!res.TurnEnded)
@@ -226,7 +226,7 @@ namespace Licență_sper.AiBenchmark
                             int? second = strategy.PickSecondFaceUpSlot(game, current);
                             if (second.HasValue)
                             {
-                                var r2 = _gameService.DrawFaceUpCard(current.ConnectionId, second.Value);
+                                var (r2, _) = _gameService.DrawFaceUpCard(current.ConnectionId, second.Value);
                                 if (r2 == null) DoFallbackBlindMidDraw(game, current);
                             }
                             else
@@ -247,7 +247,7 @@ namespace Licență_sper.AiBenchmark
                         int destAvail = game.RouteDeck.Count + game.RouteDiscard.Count;
                         if (destAvail == 0) { DoBlindDraw(game, current, acc); break; }
 
-                        var res = _gameService.DrawRouteCards(current.ConnectionId);
+                        var (res, _) = _gameService.DrawRouteCards(current.ConnectionId);
                         if (res == null) { DoBlindDraw(game, current, acc); break; }
                         acc.DrawDestinationsActions++;
                         if (res.Routes.Count == 0)
@@ -269,7 +269,7 @@ namespace Licență_sper.AiBenchmark
 
         private void DoBlindDraw(GameState game, GamePlayer current, PlayerMetricsAccumulator acc)
         {
-            var res = _gameService.DrawBlindCards(current.ConnectionId);
+            var (res, _) = _gameService.DrawBlindCards(current.ConnectionId);
             if (res != null) acc.DrawCardActions++;
         }
 

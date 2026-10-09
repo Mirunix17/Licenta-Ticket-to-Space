@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "U/+a3RB2JlA=",
+  "dgSpecHash": "MyUNXGB+nto=",
   "success": true,
   "projectFilePath": "C:\\Users\\mirun\\source\\repos\\Licență_sper\\Licență_sper\\Licență_sper.csproj",
   "expectedPackageFiles": [
@@ -8,7 +8,7 @@
     "C:\\Users\\mirun\\.nuget\\packages\\azure.identity\\1.11.4\\azure.identity.1.11.4.nupkg.sha512",
     "C:\\Users\\mirun\\.nuget\\packages\\bouncycastle.cryptography\\2.6.2\\bouncycastle.cryptography.2.6.2.nupkg.sha512",
     "C:\\Users\\mirun\\.nuget\\packages\\humanizer.core\\2.14.1\\humanizer.core.2.14.1.nupkg.sha512",
-    "C:\\Users\\mirun\\.nuget\\packages\\mailkit\\4.15.0\\mailkit.4.15.0.nupkg.sha512",
+    "C:\\Users\\mirun\\.nuget\\packages\\mailkit\\4.16.0\\mailkit.4.16.0.nupkg.sha512",
     "C:\\Users\\mirun\\.nuget\\packages\\microsoft.aspnetcore.cryptography.internal\\8.0.23\\microsoft.aspnetcore.cryptography.internal.8.0.23.nupkg.sha512",
     "C:\\Users\\mirun\\.nuget\\packages\\microsoft.aspnetcore.cryptography.keyderivation\\8.0.23\\microsoft.aspnetcore.cryptography.keyderivation.8.0.23.nupkg.sha512",
     "C:\\Users\\mirun\\.nuget\\packages\\microsoft.aspnetcore.diagnostics.entityframeworkcore\\8.0.23\\microsoft.aspnetcore.diagnostics.entityframeworkcore.8.0.23.nupkg.sha512",
@@ -56,7 +56,7 @@
     "C:\\Users\\mirun\\.nuget\\packages\\microsoft.netcore.targets\\1.1.0\\microsoft.netcore.targets.1.1.0.nupkg.sha512",
     "C:\\Users\\mirun\\.nuget\\packages\\microsoft.sqlserver.server\\1.0.0\\microsoft.sqlserver.server.1.0.0.nupkg.sha512",
     "C:\\Users\\mirun\\.nuget\\packages\\microsoft.win32.systemevents\\6.0.0\\microsoft.win32.systemevents.6.0.0.nupkg.sha512",
-    "C:\\Users\\mirun\\.nuget\\packages\\mimekit\\4.15.0\\mimekit.4.15.0.nupkg.sha512",
+    "C:\\Users\\mirun\\.nuget\\packages\\mimekit\\4.16.0\\mimekit.4.16.0.nupkg.sha512",
     "C:\\Users\\mirun\\.nuget\\packages\\mono.texttemplating\\2.2.1\\mono.texttemplating.2.2.1.nupkg.sha512",
     "C:\\Users\\mirun\\.nuget\\packages\\system.clientmodel\\1.0.0\\system.clientmodel.1.0.0.nupkg.sha512",
     "C:\\Users\\mirun\\.nuget\\packages\\system.codedom\\4.4.0\\system.codedom.4.4.0.nupkg.sha512",
@@ -94,18 +94,5 @@
     "C:\\Users\\mirun\\.nuget\\packages\\system.threading.tasks.extensions\\4.5.4\\system.threading.tasks.extensions.4.5.4.nupkg.sha512",
     "C:\\Users\\mirun\\.nuget\\packages\\system.windows.extensions\\6.0.0\\system.windows.extensions.6.0.0.nupkg.sha512"
   ],
-  "logs": [
-    {
-      "code": "NU1902",
-      "level": "Warning",
-      "message": "Package 'MailKit' 4.15.0 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-9j88-vvj5-vhgr",
-      "projectPath": "C:\\Users\\mirun\\source\\repos\\Licență_sper\\Licență_sper\\Licență_sper.csproj",
-      "warningLevel": 1,
-      "filePath": "C:\\Users\\mirun\\source\\repos\\Licență_sper\\Licență_sper\\Licență_sper.csproj",
-      "libraryId": "MailKit",
-      "targetGraphs": [
-        "net8.0"
-      ]
-    }
-  ]
+  "logs": []
 }

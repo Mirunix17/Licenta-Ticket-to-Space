@@ -135,6 +135,45 @@ namespace Licență_sper.Models
         public string Image { get; set; } = "";
     }
 
+    // ── Turn phase & rejection codes ───────────────────────────────────────────
+
+    /// <summary>
+    /// Faza curentă a turei pentru jucătorul curent. Folosit de client pentru a (de)activa
+    /// vizual acțiunile disponibile.
+    /// </summary>
+    public enum TurnPhase
+    {
+        NotMyTurn,
+        Free,
+        MustCompleteFaceUpDraw,
+        MustConfirmRoutes
+    }
+
+    /// <summary>
+    /// Motivul respingerii unei acțiuni; mapat în GameHub la mesaj user-friendly în engleză.
+    /// </summary>
+    public enum TurnActionRejection
+    {
+        None,
+        NotYourTurn,
+        GamePaused,
+        PendingRouteSelection,
+        AlreadyTookAction,
+        MustFinishFaceUpDraw,
+        MaxFaceUpDrawsReached,
+        SecondFaceUpCannotBeJoker,
+        InvalidFaceUpSlot,
+        EmptyFaceUpSlot,
+        RouteAlreadyClaimed,
+        NotEnoughColorCards,
+        NotEnoughJokers,
+        InvalidCardCount,
+        InvalidSegmentCount,
+        NotEnoughPieces,
+        UnknownRoute,
+        NoDestinationsLeft
+    }
+
     // ── Action Results ─────────────────────────────────────────────────────────
 
     public class DrawResult

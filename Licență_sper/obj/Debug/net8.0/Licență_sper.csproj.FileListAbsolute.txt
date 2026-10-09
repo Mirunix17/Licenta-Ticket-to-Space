@@ -158,3 +158,4 @@ C:\Users\mirun\source\repos\Licență_sper\Licență_sper\obj\Debug\net8.0\refin
 C:\Users\mirun\source\repos\Licență_sper\Licență_sper\obj\Debug\net8.0\Licență_sper.pdb
 C:\Users\mirun\source\repos\Licență_sper\Licență_sper\obj\Debug\net8.0\Licență_sper.genruntimeconfig.cache
 C:\Users\mirun\source\repos\Licență_sper\Licență_sper\obj\Debug\net8.0\ref\Licență_sper.dll
+C:\Users\mirun\source\repos\Licență_sper\Licență_sper\obj\Debug\net8.0\staticwebassets.upToDateCheck.txt

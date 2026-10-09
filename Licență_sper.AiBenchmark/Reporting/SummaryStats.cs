@@ -96,32 +96,6 @@ namespace Licență_sper.AiBenchmark.Reporting
             }
         }
 
-        public static void PrintSeatBias(string title, List<MatchResult> matches)
-        {
-            Console.WriteLine();
-            Console.WriteLine($"== {title} — Distribu\u021bia c\u00e2\u0219tigurilor pe scaun ==");
-            var bySeat = new Dictionary<int, (int games, int wins)>();
-            foreach (var m in matches.Where(x => !x.Aborted))
-            {
-                foreach (var p in m.Players)
-                {
-                    if (!bySeat.TryGetValue(p.Seat, out var v)) v = (0, 0);
-                    v.games++;
-                    if (p.Won) v.wins++;
-                    bySeat[p.Seat] = v;
-                }
-            }
-            Console.WriteLine("{0,-6} {1,8} {2,8} {3,8}", "Seat", "Games", "Wins", "Win%");
-            Console.WriteLine(new string('-', 40));
-            foreach (var kv in bySeat.OrderBy(k => k.Key))
-            {
-                var (games, wins) = kv.Value;
-                double rate = games > 0 ? (double)wins / games * 100 : 0;
-                Console.WriteLine("{0,-6} {1,8} {2,8} {3,7}%",
-                    kv.Key, games, wins, rate.ToString("F1", CultureInfo.InvariantCulture));
-            }
-        }
-
         private static string Truncate(string s, int n) => s.Length <= n ? s : s.Substring(0, n - 1) + "…";
     }
 }

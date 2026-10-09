@@ -30,12 +30,6 @@ namespace Licență_sper.Controllers
             return View();
         }
 
-        public IActionResult AboutGalaxy()
-        {
-            ViewData["Title"] = "About the Galaxy";
-            return View();
-        }
-
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {

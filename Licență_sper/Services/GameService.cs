@@ -16,6 +16,13 @@ namespace Licență_sper.Services
         /// <summary>ConnectionId vechi (după refresh/disconnect în meci) → lobbyId, până la Resume sau expirare.</summary>
         private readonly Dictionary<string, string> _disconnectToGame = new();
 
+        /// <summary>
+        /// Lobby-uri pentru care există un loop de monitorizare a pauzei (RunPauseLoop) în desfășurare.
+        /// Garantăm un singur loop per joc — orice nouă deconectare în același joc nu pornește un al
+        /// doilea loop (evităm tick-uri concurente care alternează numele jucătorilor offline pe UI).
+        /// </summary>
+        private readonly HashSet<string> _pauseLoopOwners = new();
+
         private static readonly string[] PlayerColors =
             { "#3fe0ff", "#ff4444", "#ffcc00", "#44ff88", "#cc44ff" };
 
@@ -289,7 +296,10 @@ namespace Licență_sper.Services
             {
                 if (!_connToLobby.TryGetValue(connectionId, out var lobbyId)) return null;
                 var lobby = GetLobby(lobbyId);
-                var player = lobby?.Players.FirstOrDefault(p => p.ConnectionId == connectionId);
+                // Dacă jocul a pornit deja, lobby-ul nu mai e consultat — ignorăm SetReady
+                // ca să nu permitem modificarea state-ului lui după CreateGame (defensiv).
+                if (lobby == null || lobby.GameStarted) return null;
+                var player = lobby.Players.FirstOrDefault(p => p.ConnectionId == connectionId);
                 if (player == null) return null;
                 player.IsReady = isReady;
                 return lobby;
@@ -749,6 +759,21 @@ namespace Licență_sper.Services
                     if (trp != null) triggerName = trp.Username;
                 }
 
+                // Faza curentă din perspectiva jucătorului curent (cei care nu sunt la rând
+                // ignoră oricum câmpul; pentru cel curent indică dacă trebuie să-și
+                // finalizeze tragerea face-up sau confirme rutele înainte de orice altă acțiune).
+                var cur = game.CurrentPlayer;
+                string currentTurnPhase = "not_my_turn";
+                if (cur != null && !cur.IsGhost && !cur.IsDisconnected && !game.IsPaused)
+                {
+                    if (game.PendingTurnRoutes.ContainsKey(cur.ConnectionId))
+                        currentTurnPhase = "must_confirm_routes";
+                    else if (cur.CardDrawsThisTurn > 0 && cur.CardDrawsThisTurn < 2)
+                        currentTurnPhase = "must_finish_face_up";
+                    else
+                        currentTurnPhase = "free";
+                }
+
                 return new
                 {
                     players = game.Players.Select(p => new
@@ -766,6 +791,7 @@ namespace Licență_sper.Services
                         kv => new { playerId = kv.Value.PlayerId, color = kv.Value.Color }),
                     faceUpCards = (string?[])game.FaceUpCards.Clone(),
                     currentPlayerId = game.CurrentPlayer?.ConnectionId,
+                    currentTurnPhase,
                     lastRound = game.LastRound,
                     finalLastRoundTurnsRemaining = game.FinalLastRoundTurnsRemaining,
                     lastRoundTriggerName = triggerName,
@@ -897,8 +923,10 @@ namespace Licență_sper.Services
                 _disconnectToGame.Remove(previousConnectionId);
                 _connToGame[newConnectionId] = lobbyId;
 
-                // dacă jocul era pauzat așteptând acest jucător, de-pauzăm
-                if (game.IsPaused && game.PausedPlayerConnectionId == newConnectionId)
+                // De-pauzăm DOAR dacă acest reconnect a curățat ultimul jucător offline din joc.
+                // Dacă mai e altcineva deconectat, jocul rămâne pauzat și pentru cel reconectat —
+                // loop-ul global de pauză (RunPauseLoop) continuă să tick-uie cu noul snapshot.
+                if (game.IsPaused && !game.Players.Any(x => x.IsDisconnected && !x.IsGhost))
                 {
                     game.IsPaused = false;
                     game.PausedPlayerConnectionId = "";
@@ -942,7 +970,7 @@ namespace Licență_sper.Services
                 _disconnectToGame.Remove(oldId);
                 _connToGame[newConnectionId] = lobbyId;
 
-                if (game.IsPaused && game.PausedPlayerConnectionId == newConnectionId)
+                if (game.IsPaused && !game.Players.Any(x => x.IsDisconnected && !x.IsGhost))
                 {
                     game.IsPaused = false;
                     game.PausedPlayerConnectionId = "";
@@ -981,6 +1009,119 @@ namespace Licență_sper.Services
                 _disconnectToGame.Remove(connectionId);
                 return true;
             }
+        }
+
+        // ── Pause-loop helpers (suport multi-disconnect simultan) ─────────────
+
+        public record DisconnectedSnapshot(string ConnectionId, string Username, int SecondsLeft);
+
+        /// <summary>
+        /// Listă snapshot a tuturor jucătorilor offline (IsDisconnected) dintr-un joc, cu secunde rămase
+        /// până la expirarea fiecăruia. Goală dacă nu mai e nimeni offline (loop-ul poate de-pauza).
+        /// </summary>
+        public List<DisconnectedSnapshot> GetDisconnectedSnapshot(string lobbyId)
+        {
+            lock (_lock)
+            {
+                if (!_games.TryGetValue(lobbyId, out var game)) return new();
+                var now = DateTime.UtcNow;
+                return game.Players
+                    .Where(p => p.IsDisconnected && !p.IsGhost)
+                    .Select(p =>
+                    {
+                        var deadline = p.DisconnectDeadlineUtc ?? now;
+                        var secondsLeft = Math.Max(0, (int)Math.Ceiling((deadline - now).TotalSeconds));
+                        return new DisconnectedSnapshot(p.ConnectionId, p.Username, secondsLeft);
+                    })
+                    .ToList();
+            }
+        }
+
+        /// <summary>
+        /// Pentru fiecare jucător offline cu deadline expirat: îl marchează ghost și-l elimină din
+        /// `_disconnectToGame`. Întoarce username-urile celor făcuți ghost ACUM (pentru broadcast).
+        /// </summary>
+        public List<string> ExpireOverdueDisconnects(string lobbyId)
+        {
+            var became = new List<string>();
+            lock (_lock)
+            {
+                if (!_games.TryGetValue(lobbyId, out var game)) return became;
+                var now = DateTime.UtcNow;
+                foreach (var p in game.Players)
+                {
+                    if (!p.IsDisconnected || p.IsGhost) continue;
+                    if (!p.DisconnectDeadlineUtc.HasValue) continue;
+                    if (now < p.DisconnectDeadlineUtc.Value) continue;
+
+                    var oldConn = p.ConnectionId;
+                    p.IsDisconnected = false;
+                    p.IsGhost = true;
+                    p.DisconnectedAtUtc = null;
+                    p.DisconnectDeadlineUtc = null;
+                    _disconnectToGame.Remove(oldConn);
+                    became.Add(p.Username);
+                }
+            }
+            return became;
+        }
+
+        /// <summary>
+        /// True dacă mai există vreun jucător offline (IsDisconnected, non-ghost) în joc.
+        /// </summary>
+        public bool HasAnyDisconnectedPlayer(string lobbyId)
+        {
+            lock (_lock)
+            {
+                if (!_games.TryGetValue(lobbyId, out var game)) return false;
+                return game.Players.Any(p => p.IsDisconnected && !p.IsGhost);
+            }
+        }
+
+        /// <summary>
+        /// Setează `IsPaused = false` și curăță câmpurile de pauză dacă nu mai e niciun jucător offline.
+        /// Întoarce true dacă pauza a fost efectiv eliminată acum (pentru a decide broadcast-ul `GameResumed`).
+        /// </summary>
+        public bool ClearPauseIfNoDisconnects(string lobbyId)
+        {
+            lock (_lock)
+            {
+                if (!_games.TryGetValue(lobbyId, out var game)) return false;
+                if (!game.IsPaused) return false;
+                if (game.Players.Any(p => p.IsDisconnected && !p.IsGhost)) return false;
+                game.IsPaused = false;
+                game.PausedPlayerConnectionId = "";
+                game.PausedPlayerName = "";
+                game.PauseEndsAtUtc = null;
+                game.TurnStartUtc = DateTime.UtcNow;
+                return true;
+            }
+        }
+
+        /// <summary>Număr de umani încă activi (nu ghost, nu deconectat). Folosit pentru a decide
+        /// dacă jocul mai are sens să continue când toți cad simultan.</summary>
+        public int GetActiveHumanCount(string lobbyId)
+        {
+            lock (_lock)
+            {
+                if (!_games.TryGetValue(lobbyId, out var game)) return 0;
+                return game.Players.Count(p => !p.IsAi && !p.IsGhost && !p.IsDisconnected);
+            }
+        }
+
+        /// <summary>
+        /// Pretinde dreptul de a rula loop-ul de monitorizare a pauzei pentru un anumit lobby.
+        /// Întoarce true doar dacă apelantul este primul (deci trebuie să pornească loop-ul).
+        /// Apelurile ulterioare în timpul rulării întorc false — așa rămâne UN SINGUR loop / joc.
+        /// </summary>
+        public bool TryClaimPauseLoop(string lobbyId)
+        {
+            lock (_lock) { return _pauseLoopOwners.Add(lobbyId); }
+        }
+
+        public void ReleasePauseLoop(string lobbyId)
+        {
+            lock (_lock) { _pauseLoopOwners.Remove(lobbyId); }
         }
 
         private static void RemapConnection(GameState game, string oldId, string newId)
@@ -1046,6 +1187,10 @@ namespace Licență_sper.Services
                 if (!game.PendingInitialRoutes.TryGetValue(connectionId, out var offered)) return (null, false);
                 if (keptIds == null || keptIds.Count < 1) return (null, false);
 
+                // Anti-cheat: respinge ID-uri care nu erau în setul oferit (vezi nota din ConfirmRoutes).
+                var offeredIds = new HashSet<string>(offered.Select(c => c.Id), StringComparer.Ordinal);
+                if (keptIds.Any(id => !offeredIds.Contains(id))) return (null, false);
+
                 var player = game.Players.First(p => p.ConnectionId == connectionId);
                 foreach (var card in offered)
                 {
@@ -1089,24 +1234,24 @@ namespace Licență_sper.Services
             }
         }
 
-        public DrawResult? DrawFaceUpCard(string connectionId, int slotIndex)
+        public (DrawResult? result, TurnActionRejection reason) DrawFaceUpCard(string connectionId, int slotIndex)
         {
             lock (_lock)
             {
-                var (game, player) = ValidateTurn(connectionId);
-                if (game == null || player == null) return null;
-                if (HasPendingRouteChoice(game, connectionId)) return null;
-                if (HasCommittedActionThisTurn(player)) return null;
-                if (player.CardDrawsThisTurn >= 2) return null;
-                if (slotIndex < 0 || slotIndex > 4) return null;
+                var (game, player, turnReason) = ValidateTurn(connectionId);
+                if (game == null || player == null) return (null, turnReason);
+                if (HasPendingRouteChoice(game, connectionId)) return (null, TurnActionRejection.PendingRouteSelection);
+                if (HasCommittedActionThisTurn(player)) return (null, TurnActionRejection.AlreadyTookAction);
+                if (player.CardDrawsThisTurn >= 2) return (null, TurnActionRejection.MaxFaceUpDrawsReached);
+                if (slotIndex < 0 || slotIndex > 4) return (null, TurnActionRejection.InvalidFaceUpSlot);
 
                 ReshuffleCardDiscardIntoDrawPileIfNeeded(game);
                 var card = game.FaceUpCards[slotIndex];
-                if (string.IsNullOrEmpty(card)) return null;
+                if (string.IsNullOrEmpty(card)) return (null, TurnActionRejection.EmptyFaceUpSlot);
 
                 // Regulă: dacă deja ai luat o carte colorată, a doua nu poate fi joker face-up.
                 // (joker face-up = 2 cărți consumă acțiunea, deci se ia doar ca primă tragere)
-                if (player.CardDrawsThisTurn >= 1 && card == "joker") return null;
+                if (player.CardDrawsThisTurn >= 1 && card == "joker") return (null, TurnActionRejection.SecondFaceUpCannotBeJoker);
 
                 player.Hand.Add(card);
                 player.CardDrawsThisTurn++;
@@ -1125,18 +1270,19 @@ namespace Licență_sper.Services
                 bool turnEnded = card == "joker" || player.CardDrawsThisTurn >= 2;
                 if (turnEnded) player.CardDrawsThisTurn = 0;
 
-                return new DrawResult { Game = game, DrawnCards = new() { card }, TurnEnded = turnEnded };
+                return (new DrawResult { Game = game, DrawnCards = new() { card }, TurnEnded = turnEnded }, TurnActionRejection.None);
             }
         }
 
-        public DrawResult? DrawBlindCards(string connectionId)
+        public (DrawResult? result, TurnActionRejection reason) DrawBlindCards(string connectionId)
         {
             lock (_lock)
             {
-                var (game, player) = ValidateTurn(connectionId);
-                if (game == null || player == null) return null;
-                if (HasPendingRouteChoice(game, connectionId)) return null;
-                if (player.HasTakenTurnAction || player.CardDrawsThisTurn > 0) return null;
+                var (game, player, turnReason) = ValidateTurn(connectionId);
+                if (game == null || player == null) return (null, turnReason);
+                if (HasPendingRouteChoice(game, connectionId)) return (null, TurnActionRejection.PendingRouteSelection);
+                if (player.CardDrawsThisTurn > 0) return (null, TurnActionRejection.MustFinishFaceUpDraw);
+                if (player.HasTakenTurnAction) return (null, TurnActionRejection.AlreadyTookAction);
                 player.HasTakenTurnAction = true;
 
                 var drawn = new List<string>();
@@ -1153,31 +1299,32 @@ namespace Licență_sper.Services
                 TopUpEmptyFaceUpSlots(game);
 
                 player.CardDrawsThisTurn = 0;
-                return new DrawResult { Game = game, DrawnCards = drawn, TurnEnded = true };
+                return (new DrawResult { Game = game, DrawnCards = drawn, TurnEnded = true }, TurnActionRejection.None);
             }
         }
 
-        public ClaimResult? ClaimRoute(string connectionId, string routeId, string color, int useColor, int useJoker)
+        public (ClaimResult? result, TurnActionRejection reason) ClaimRoute(string connectionId, string routeId, string color, int useColor, int useJoker)
         {
             lock (_lock)
             {
-                var (game, player) = ValidateTurn(connectionId);
-                if (game == null || player == null) return null;
-                if (HasPendingRouteChoice(game, connectionId)) return null;
-                if (player.HasTakenTurnAction || player.CardDrawsThisTurn > 0) return null;
-                if (game.ClaimedRoutes.ContainsKey(routeId)) return null;
+                var (game, player, turnReason) = ValidateTurn(connectionId);
+                if (game == null || player == null) return (null, turnReason);
+                if (HasPendingRouteChoice(game, connectionId)) return (null, TurnActionRejection.PendingRouteSelection);
+                if (player.CardDrawsThisTurn > 0) return (null, TurnActionRejection.MustFinishFaceUpDraw);
+                if (player.HasTakenTurnAction) return (null, TurnActionRejection.AlreadyTookAction);
+                if (game.ClaimedRoutes.ContainsKey(routeId)) return (null, TurnActionRejection.RouteAlreadyClaimed);
 
-                if (player.Hand.Count(c => c == color) < useColor) return null;
-                if (player.Hand.Count(c => c == "joker") < useJoker) return null;
+                if (player.Hand.Count(c => c == color) < useColor) return (null, TurnActionRejection.NotEnoughColorCards);
+                if (player.Hand.Count(c => c == "joker") < useJoker) return (null, TurnActionRejection.NotEnoughJokers);
 
                 int segments = GetRouteSegments(routeId);
                 // fallback: dacă serverul nu cunoaște ruta (RouteSegs incomplet), folosește suma trimisă de client,
                 // dar cu limită rezonabilă, ca să nu poată cere 99 segmente.
                 if (segments <= 0)
                     segments = useColor + useJoker;
-                if (segments < 1 || segments > 8) return null;
-                if (useColor + useJoker != segments) return null;
-                if (player.Pieces < segments) return null;
+                if (segments < 1 || segments > 8) return (null, TurnActionRejection.InvalidSegmentCount);
+                if (useColor + useJoker != segments) return (null, TurnActionRejection.InvalidCardCount);
+                if (player.Pieces < segments) return (null, TurnActionRejection.NotEnoughPieces);
 
                 // Cărțile folosite NU dispar — merg în pila de discard, ca atunci când deck-ul
                 // se golește să le putem reameșeca (12 din fiecare culoare, 14 jokeri, mereu păstrate).
@@ -1219,37 +1366,47 @@ namespace Licență_sper.Services
 
                 player.CardDrawsThisTurn = 0;
                 player.HasTakenTurnAction = true;
-                return new ClaimResult
+                return (new ClaimResult
                 {
                     Game = game,
                     BeganLastRound = beganLast,
                     LastRoundTriggerUsername = beganLast ? player.Username : null,
                     UsedCards = usedCards
-                };
+                }, TurnActionRejection.None);
             }
         }
 
-        public RouteDrawResult? DrawRouteCards(string connectionId)
+        public (RouteDrawResult? result, TurnActionRejection reason) DrawRouteCards(string connectionId)
         {
             lock (_lock)
             {
-                var (game, player) = ValidateTurn(connectionId);
-                if (game == null || player == null) return null;
-                if (HasPendingRouteChoice(game, connectionId)) return null;
-                if (player.HasTakenTurnAction || player.CardDrawsThisTurn > 0) return null;
-                player.HasTakenTurnAction = true;
+                var (game, player, turnReason) = ValidateTurn(connectionId);
+                if (game == null || player == null) return (null, turnReason);
+                if (HasPendingRouteChoice(game, connectionId)) return (null, TurnActionRejection.PendingRouteSelection);
+                if (player.CardDrawsThisTurn > 0) return (null, TurnActionRejection.MustFinishFaceUpDraw);
+                if (player.HasTakenTurnAction) return (null, TurnActionRejection.AlreadyTookAction);
 
+                // Reshuffle Discard → Deck dacă mai sunt necesare cărți.
                 if (game.RouteDeck.Count < 3)
                 {
                     game.RouteDeck.AddRange(game.RouteDiscard.OrderBy(_ => Guid.NewGuid()));
                     game.RouteDiscard.Clear();
                 }
 
+                // Edge-case: dacă AMBELE colecții sunt goale (toate destinațiile distribuite),
+                // NU consumăm acțiunea — jucătorul ar rămâne stuck în starea "must confirm" cu 0
+                // rute de ales. Returnăm o respingere clară și păstrăm HasTakenTurnAction=false
+                // ca jucătorul să poată alege o altă acțiune.
+                if (game.RouteDeck.Count == 0)
+                    return (null, TurnActionRejection.NoDestinationsLeft);
+
+                player.HasTakenTurnAction = true;
+
                 var drawn = game.RouteDeck.Take(3).ToList();
                 game.RouteDeck.RemoveRange(0, Math.Min(3, game.RouteDeck.Count));
                 game.PendingTurnRoutes[connectionId] = drawn;
 
-                return new RouteDrawResult { Game = game, Routes = drawn };
+                return (new RouteDrawResult { Game = game, Routes = drawn }, TurnActionRejection.None);
             }
         }
 
@@ -1263,6 +1420,13 @@ namespace Licență_sper.Services
 
                 var player = game.Players.FirstOrDefault(p => p.ConnectionId == connectionId);
                 if (player == null) return null;
+
+                // Anti-cheat: clientul nu poate cere să păstreze ID-uri care nu erau în setul oferit.
+                // Înainte de fix, ID-urile inventate erau ignorate silent (foreach iterează doar peste
+                // `offered`), dar generam o desincronizare între ce credea clientul că păstrează și
+                // ce primea efectiv serverul. Respingem clar ca un protocol error.
+                var offeredIds = new HashSet<string>(offered.Select(c => c.Id), StringComparer.Ordinal);
+                if (keptIds.Any(id => !offeredIds.Contains(id))) return null;
 
                 foreach (var card in offered)
                 {
@@ -1290,15 +1454,38 @@ namespace Licență_sper.Services
             }
         }
 
-        private (GameState? game, GamePlayer? player) ValidateTurn(string connectionId)
+        private (GameState? game, GamePlayer? player, TurnActionRejection reason) ValidateTurn(string connectionId)
         {
             var game = GetGameByConnection(connectionId);
             var player = game?.CurrentPlayer;
-            if (game == null || player == null) return (null, null);
-            if (game.IsPaused) return (null, null);
-            if (player.ConnectionId != connectionId) return (null, null);
-            if (player.IsGhost || player.IsDisconnected) return (null, null);
-            return (game, player);
+            if (game == null || player == null) return (null, null, TurnActionRejection.NotYourTurn);
+            if (game.IsPaused) return (null, null, TurnActionRejection.GamePaused);
+            if (player.ConnectionId != connectionId) return (null, null, TurnActionRejection.NotYourTurn);
+            if (player.IsGhost || player.IsDisconnected) return (null, null, TurnActionRejection.NotYourTurn);
+            return (game, player, TurnActionRejection.None);
+        }
+
+        /// <summary>
+        /// Determină faza curentă a turei pentru un anumit jucător. Folosit de hub pentru a trimite
+        /// clientului starea exactă (acțiuni disponibile / blocate). Nu modifică starea.
+        /// </summary>
+        public TurnPhase GetTurnPhase(string connectionId)
+        {
+            lock (_lock)
+            {
+                var game = GetGameByConnection(connectionId);
+                if (game == null) return TurnPhase.NotMyTurn;
+                if (game.IsPaused) return TurnPhase.NotMyTurn;
+
+                var current = game.CurrentPlayer;
+                if (current == null || current.ConnectionId != connectionId) return TurnPhase.NotMyTurn;
+                if (current.IsGhost || current.IsDisconnected) return TurnPhase.NotMyTurn;
+
+                if (game.PendingTurnRoutes.ContainsKey(connectionId)) return TurnPhase.MustConfirmRoutes;
+                if (current.CardDrawsThisTurn > 0 && current.CardDrawsThisTurn < 2) return TurnPhase.MustCompleteFaceUpDraw;
+
+                return TurnPhase.Free;
+            }
         }
 
         private static bool HasPendingRouteChoice(GameState game, string connectionId) =>
@@ -1391,10 +1578,15 @@ namespace Licență_sper.Services
         private sealed class DSU
         {
             private readonly Dictionary<string, string> _parent = new();
+            private readonly Dictionary<string, int> _rank = new();
 
             public void EnsureNode(string x)
             {
-                if (!_parent.ContainsKey(x)) _parent[x] = x;
+                if (!_parent.ContainsKey(x))
+                {
+                    _parent[x] = x;
+                    _rank[x] = 0;
+                }
             }
 
             public string Find(string x)
@@ -1417,7 +1609,25 @@ namespace Licență_sper.Services
             {
                 var ra = Find(a);
                 var rb = Find(b);
-                if (ra != rb) _parent[ra] = rb;
+                if (ra == rb) return;
+
+                // Union by rank: arborele cu înălțime mai mică se atașează la cel cu
+                // înălțime mai mare. Doar la ranks egale înălțimea totală crește cu 1.
+                // Împreună cu path compression din Find, dă complexitatea amortizată
+                // O(α(n)) unde α e funcția inversă Ackermann (practic constantă).
+                if (_rank[ra] < _rank[rb])
+                {
+                    _parent[ra] = rb;
+                }
+                else if (_rank[ra] > _rank[rb])
+                {
+                    _parent[rb] = ra;
+                }
+                else
+                {
+                    _parent[rb] = ra;
+                    _rank[ra]++;
+                }
             }
 
             public bool Connected(string a, string b) =>

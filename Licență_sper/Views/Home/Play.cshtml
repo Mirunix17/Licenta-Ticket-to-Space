@@ -7,7 +7,7 @@
      re-afișat la exitGame. Întreg overlay-ul are pointer-events: none ca să nu
      intercepteze click-urile pe carduri/butoane. -->
 <video id="preGameBgVideo" autoplay muted loop playsinline preload="auto">
-    <source src="~/images/video1.mp4" type="video/mp4" />
+    <source src="~/images/video2.mp4" type="video/mp4" />
 </video>
 <div id="preGameBgOverlay"></div>
 
@@ -1734,10 +1734,10 @@
         min-height: 0;
         box-sizing: border-box;
         border-radius: 14px;
-        border: 2px solid rgba(255,255,255,0.12);
-        background: rgba(255,255,255,0.04);
+        /* Cardul exterior NU mai are border — conturul cyan apare DOAR pe imagine. */
+        border: none;
+        background: transparent;
         cursor: pointer;
-        transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
         overflow: hidden;
         position: relative;
         display: flex;
@@ -1754,27 +1754,34 @@
             object-position: center;
             background: #05071a;
             display: block;
+            /* Border-ul stă pe IMAGINE (nu pe cardul exterior) — astfel conturul cyan
+               se desenează fix în jurul hărții, nu în jurul întregului card. */
+            box-sizing: border-box;
+            border: 2px solid rgba(255,255,255,0.12);
+            border-radius: 10px;
+            transition: border-color 0.2s, box-shadow 0.2s;
         }
 
-        .route-draw-card .dest-card:hover {
+        .route-draw-card .dest-card:hover img.route-card-img {
             border-color: rgba(63,224,255,0.6);
-            box-shadow: 0 8px 24px rgba(63,224,255,0.2);
+            box-shadow: 0 0 18px rgba(63,224,255,0.25);
         }
 
-        .route-draw-card .dest-card.selected {
+        .route-draw-card .dest-card.selected img.route-card-img {
             border-color: #3fe0ff;
-            background: rgba(63,224,255,0.1);
-            box-shadow: 0 0 20px rgba(63,224,255,0.4);
+            box-shadow: 0 0 22px rgba(63,224,255,0.55);
         }
 
     .route-draw-card .dest-card.dest-card--auto-long {
         cursor: default;
-        border-color: rgba(255,214,107,0.5);
-        background: rgba(255,214,107,0.06);
-        box-shadow: 0 0 14px rgba(255,214,107,0.12);
     }
 
-        .route-draw-card .dest-card.dest-card--auto-long:hover {
+        .route-draw-card .dest-card.dest-card--auto-long img.route-card-img {
+            border-color: rgba(255,214,107,0.5);
+            box-shadow: 0 0 14px rgba(255,214,107,0.12);
+        }
+
+        .route-draw-card .dest-card.dest-card--auto-long:hover img.route-card-img {
             border-color: rgba(255,214,107,0.65);
             box-shadow: 0 0 18px rgba(255,214,107,0.2);
         }
@@ -2948,19 +2955,46 @@
             hubConnection.on('OpponentAction',     function(d){ onOpponentAction(d, false); });
             hubConnection.on('LastRound',         onLastRound);
             hubConnection.on('GameOver',           onGameOver);
+            // Helper: construiește mesajul de pauză din payload. Server-ul trimite atât
+            // câmpurile noi (`players: [{username, secondsLeft}, …]`) — lista completă a
+            // jucătorilor offline — cât și câmpurile vechi (`username`, `secondsLeft`)
+            // pentru clienții care nu cunosc lista. Dacă lista lipsește, cădem pe vechi.
+            function renderPauseOverlay(d){
+                var msgEl  = document.getElementById('pauseMsg');
+                var cntEl  = document.getElementById('pauseCountdown');
+                var list   = (d && Array.isArray(d.players)) ? d.players : null;
+                if(list && list.length > 0){
+                    if(list.length === 1){
+                        msgEl.innerHTML = 'Player <b>' + escHtml(list[0].username || 'Player') +
+                            '</b> disconnected. Waiting for reconnect…';
+                        cntEl.textContent = (list[0].secondsLeft != null ? list[0].secondsLeft : 0) + 's';
+                    } else {
+                        // 2+ offline — afișăm pe câte un rând username + countdown propriu.
+                        var rows = list.map(function(p){
+                            return '<div style="margin-top:4px;"><b>' + escHtml(p.username || 'Player') +
+                                '</b> <span style="color:#3fe0ff;">' +
+                                (p.secondsLeft != null ? p.secondsLeft : 0) + 's</span></div>';
+                        }).join('');
+                        msgEl.innerHTML = list.length + ' players disconnected. Waiting for reconnect…' + rows;
+                        // Ascundem countdown-ul mare global — fiecare jucător are propriul countdown în rând.
+                        cntEl.textContent = '';
+                    }
+                } else {
+                    // Fallback (client vechi sau payload incomplet).
+                    msgEl.innerHTML = 'Player <b>' + escHtml((d && d.username) || 'Player') +
+                        '</b> disconnected. Waiting for reconnect…';
+                    cntEl.textContent = ((d && d.secondsLeft != null) ? d.secondsLeft : 0) + 's';
+                }
+                document.getElementById('pauseOverlay').style.display = 'flex';
+            }
+
             hubConnection.on('GamePaused', function(d){
                 setActionsEnabled(false);
                 stopTurnTimer();
-                var msg = 'Player ' + escHtml(d.username || 'Player') + ' disconnected. Waiting for reconnect…';
-                document.getElementById('pauseMsg').textContent = msg;
-                document.getElementById('pauseCountdown').textContent = (d.secondsLeft != null ? d.secondsLeft : 60) + 's';
-                document.getElementById('pauseOverlay').style.display = 'flex';
+                renderPauseOverlay(d);
             });
             hubConnection.on('GamePausedTick', function(d){
-                var msg = 'Player ' + escHtml(d.username || 'Player') + ' disconnected. Waiting for reconnect…';
-                document.getElementById('pauseMsg').textContent = msg;
-                document.getElementById('pauseCountdown').textContent = (d.secondsLeft != null ? d.secondsLeft : 0) + 's';
-                document.getElementById('pauseOverlay').style.display = 'flex';
+                renderPauseOverlay(d);
             });
             hubConnection.on('GameResumed', function(){
                 document.getElementById('pauseOverlay').style.display = 'none';
@@ -3510,6 +3544,13 @@
                 try{ pOv = document.getElementById('pauseOverlay'); }catch(e0){}
                 var paused = pOv && pOv.style.display === 'flex';
                 isMyTurn = (data.currentPlayerId === myPlayerId);
+                // Sincronizează faza curentă (acțiuni permise pentru mine) cu serverul.
+                // Serverul calculează faza pentru jucătorul curent; dacă nu sunt eu, e implicit 'not_my_turn'.
+                if(isMyTurn && data.currentTurnPhase){
+                    currentTurnPhase = String(data.currentTurnPhase);
+                } else {
+                    currentTurnPhase = 'not_my_turn';
+                }
                 try{
                     if(!paused && document.getElementById('gameBoard').style.display !== 'none')
                         setActionsEnabled(isMyTurn);
@@ -3554,6 +3595,8 @@
         function onYourTurn(data){
             isMyTurn = true;
             myFaceUpDrawsThisTurn = 0;
+            // Începutul turei mele: toate acțiunile permise (faza 'free' până când fac prima mișcare).
+            currentTurnPhase = 'free';
             // Acum jucătorul ACTIV sunt eu — actualizăm highlight-ul „rândul curent".
             currentTurnPlayerId = String(myPlayerId || '');
             try{ updateScoreTable(); }catch(e){}
@@ -3586,6 +3629,9 @@
             }
             isMyTurn = (data.currentPlayerId === myPlayerId);
             myFaceUpDrawsThisTurn = 0;
+            // Resetăm faza: dacă acum e rândul meu, începem clean ca 'free';
+            // dacă nu, marcăm 'not_my_turn' (toate butoanele blocate).
+            currentTurnPhase = isMyTurn ? 'free' : 'not_my_turn';
             // Sincronizează highlight-ul cu jucătorul al cărui rând este conform serverului.
             currentTurnPlayerId = String(data.currentPlayerId || '');
             try{ updateScoreTable(); }catch(e){}
@@ -3650,19 +3696,45 @@
             if(turnTimerInterval){ clearInterval(turnTimerInterval); turnTimerInterval = null; }
         }
 
-        function setActionsEnabled(enabled){
-            ['cardDeckDraw','routeDeckDraw'].forEach(function(id){
-                var el = document.getElementById(id);
-                if(!el) return;
-                if(enabled) el.classList.remove('action-blocked');
-                else        el.classList.add('action-blocked');
-            });
+        // Aplică selectiv vizibilitatea/clickability acțiunilor în funcție de faza turei.
+        // 'free'                → toate acțiunile permise
+        // 'must_finish_face_up' → DOAR bank-cards (face-up) permise; blind/routes/claim blocate
+        // 'must_confirm_routes' → totul blocat (modalul de confirmare e activ)
+        // 'not_my_turn'/'none'  → totul blocat
+        function applyAvailability(phase){
+            var faceUpAllowed = (phase === 'free' || phase === 'must_finish_face_up');
+            var blindAllowed  = (phase === 'free');
+            var routesAllowed = (phase === 'free');
+            var claimAllowed  = (phase === 'free');
+
+            var blindBtn = document.getElementById('cardDeckDraw');
+            if(blindBtn){
+                if(blindAllowed) blindBtn.classList.remove('action-blocked');
+                else             blindBtn.classList.add('action-blocked');
+            }
+            var routesBtn = document.getElementById('routeDeckDraw');
+            if(routesBtn){
+                if(routesAllowed) routesBtn.classList.remove('action-blocked');
+                else              routesBtn.classList.add('action-blocked');
+            }
             document.querySelectorAll('.bank-card').forEach(function(el){
-                if(enabled) el.classList.remove('action-blocked');
-                else        el.classList.add('action-blocked');
+                if(faceUpAllowed) el.classList.remove('action-blocked');
+                else              el.classList.add('action-blocked');
             });
+            // Harta rămâne MEREU interactivă pe hover (pointerEvents='auto'), astfel încât
+            // utilizatorul să poată vedea continuu ce rute sunt disponibile pentru el chiar
+            // și când e rândul altui adversar. Click-ul efectiv de revendicare este filtrat
+            // în handleCanvasClick / onRouteClick — dacă nu e faza 'free', primește toast
+            // contextual în loc să fie blocat silent.
             var canvas = document.getElementById('mapCanvas');
-            if(canvas) canvas.style.pointerEvents = enabled ? 'auto' : 'none';
+            if(canvas) canvas.style.pointerEvents = 'auto';
+        }
+
+        // Compat-wrapper: codul existent apelează setActionsEnabled(bool). Dacă enabled=false
+        // blocăm tot; dacă enabled=true aplicăm faza curentă (free / must_finish_face_up etc.).
+        function setActionsEnabled(enabled){
+            if(!enabled){ applyAvailability('not_my_turn'); return; }
+            applyAvailability(currentTurnPhase || 'free');
         }
 
         // ── Opponents display ────────────────────────────────────
@@ -3772,6 +3844,11 @@
         // Câte cărți face-up am tras în turul curent (max 2). Folosit pentru a respecta
         // regula: după o carte colorată, a doua nu poate fi joker face-up.
         var myFaceUpDrawsThisTurn = 0;
+        // Faza curentă a turei mele (sincronizată cu serverul prin GameState.currentTurnPhase).
+        // Valori: 'free' (toate acțiunile permise), 'must_finish_face_up' (am tras 1 față-sus,
+        // trebuie să trag a 2-a și nicio altă acțiune nu e permisă), 'must_confirm_routes'
+        // (am tras destinații, trebuie să le confirm), 'not_my_turn' (sau 'none').
+        var currentTurnPhase = 'not_my_turn';
 
         // ── Helpers pentru animațiile AI ─────────────────────────
         function findOpponentZoneByUsername(name){
@@ -4135,11 +4212,17 @@
 
         function mpDrawFaceUp(idx){
             if(!isMyTurn){ showToast('Not your turn!'); return; }
+            // Faza 'must_confirm_routes' nu se atinge aici fiindcă bank-cards sunt vizual blocate,
+            // dar ca defensivă suplimentară:
+            if(currentTurnPhase === 'must_confirm_routes'){
+                showToast('You must confirm the destination cards you drew before doing anything else.');
+                return;
+            }
             var bc = document.getElementById('bankCard' + idx);
             var cn = (bc && bc.querySelector('img')) ? bc.querySelector('img').src.split('/').pop().replace('.png','') : '';
             // Regulă: dacă deja ai luat o carte colorată în turul ăsta, a doua nu poate fi joker.
             if(cn === 'joker' && myFaceUpDrawsThisTurn >= 1){
-                showToast('You cannot take a joker as your second card. Choose a color or use the deck.');
+                showToast('You cannot take a joker as your second face-up card. Choose a colored card instead.');
                 return;
             }
             // Optimist: incrementez ÎNAINTE să se trimită la server, ca să fie corect chiar
@@ -4149,7 +4232,13 @@
             // Dacă turul continuă (1ª tragere non-joker), GameState-ul ce vine de la server
             // va re-activa acțiunile pentru mine; dacă se termină, TurnChanged-ul colegului
             // va lăsa butoanele dezactivate aici și activate la el.
-            if(willEndTurn){ isMyTurn = false; }
+            if(willEndTurn){ isMyTurn = false; currentTurnPhase = 'not_my_turn'; }
+            else {
+                // Tragerea continuă: după prima carte colorată trec optimist în faza
+                // 'must_finish_face_up' ca să dezactivez vizual blind/routes/claim înainte
+                // ca serverul să trimită GameState-ul cu noua fază.
+                currentTurnPhase = 'must_finish_face_up';
+            }
             setActionsEnabled(false);
             hubConnection.invoke('DrawFaceUpCard', idx).catch(function(){
                 // Eșec la invocare → re-activează ca să nu rămână blocat dacă mai e rândul.
@@ -4162,20 +4251,39 @@
 
         function mpDrawBlind(){
             if(!isMyTurn){ showToast('Not your turn!'); return; }
+            // Mesaj contextual: dacă ești la mijlocul unei trageri face-up, nu poți trage orb.
+            if(currentTurnPhase === 'must_finish_face_up'){
+                showToast('You already drew a face-up card. You must draw one more card (face-up or none) — no other action is allowed.');
+                return;
+            }
+            if(currentTurnPhase === 'must_confirm_routes'){
+                showToast('You must confirm the destination cards you drew before doing anything else.');
+                return;
+            }
             mpPendingBlindDrawAnim = 2;
             // Blind draw încheie întotdeauna turul → blocăm imediat acțiunile pe client
             // ca să nu poată spam-clica și să arate „acțiuni infinite" în fereastra dintre
             // invocare și TurnChanged pentru următorul jucător.
             isMyTurn = false;
+            currentTurnPhase = 'not_my_turn';
             setActionsEnabled(false);
             hubConnection.invoke('DrawBlindCards').catch(function(){});
         }
 
         function mpDrawRoutes(){
             if(!isMyTurn){ showToast('Not your turn!'); return; }
+            if(currentTurnPhase === 'must_finish_face_up'){
+                showToast('You already drew a face-up card. You must draw one more card — no other action is allowed.');
+                return;
+            }
+            if(currentTurnPhase === 'must_confirm_routes'){
+                showToast('You must confirm the destination cards you drew before doing anything else.');
+                return;
+            }
             // DrawRouteCards nu încheie imediat turul (se așteaptă ConfirmRoutes), dar
             // nu mai trebuie să poată face alte acțiuni până când nu confirmă rutele.
             isMyTurn = false;
+            currentTurnPhase = 'must_confirm_routes';
             setActionsEnabled(false);
             hubConnection.invoke('DrawRouteCards').catch(function(){});
         }
@@ -4185,6 +4293,14 @@
         function onRouteClick(route){
             if(isMultiplayer){
                 if(!isMyTurn){ showToast('Not your turn!'); return; }
+                if(currentTurnPhase === 'must_finish_face_up'){
+                    showToast('You already drew a face-up card. You must draw one more card — no other action is allowed.');
+                    return;
+                }
+                if(currentTurnPhase === 'must_confirm_routes'){
+                    showToast('You must confirm the destination cards you drew before doing anything else.');
+                    return;
+                }
                 if(claimedRoutes[route.id] !== undefined){ return; }
                 selectedRoute = route;
                 showConfirmPanel(route);
@@ -4220,6 +4336,7 @@
                             cancelClaim();
                             // ClaimRoute încheie turul → blocăm acțiunile pe client imediat.
                             isMyTurn = false;
+                            currentTurnPhase = 'not_my_turn';
                             setActionsEnabled(false);
                             hubConnection.invoke('ClaimRoute', route.id, color, useColor, useJoker).catch(function(){});
                         } else {
@@ -5257,12 +5374,44 @@
             return null;
         }
 
-        function handleCanvasClick(e, canvas){ var route = routeAtPoint(canvas, e.clientX, e.clientY); if(route) onRouteClick(route); }
+        // Util: pot acționa pe rute ACUM (clamare reală pe server)?
+        function canClaimNow(){
+            if(!isMultiplayer) return true; // singleplayer: comportament vechi
+            if(!isMyTurn) return false;
+            return currentTurnPhase === 'free';
+        }
+
+        function handleCanvasClick(e, canvas){
+            var route = routeAtPoint(canvas, e.clientX, e.clientY);
+            if(!route) return;
+            // În multiplayer, dacă nu sunt în faza 'free' (rândul altcuiva sau am de
+            // terminat o tragere face-up / confirm rute), nu permitem click-ul de claim;
+            // afișăm însă un toast contextual + cursor 'not-allowed', dar hover-ul rămâne
+            // funcțional pentru a putea inspecta în continuare ce rute sunt disponibile.
+            if(isMultiplayer){
+                if(!isMyTurn){ showToast("Not your turn — you can still hover routes to plan ahead."); return; }
+                if(currentTurnPhase === 'must_finish_face_up'){
+                    showToast('You already drew a face-up card. You must draw one more card — no other action is allowed.');
+                    return;
+                }
+                if(currentTurnPhase === 'must_confirm_routes'){
+                    showToast('You must confirm the destination cards you drew before doing anything else.');
+                    return;
+                }
+            }
+            onRouteClick(route);
+        }
         function handleCanvasHover(e, canvas){
             var route = routeAtPoint(canvas, e.clientX, e.clientY);
             var newId = route ? route.id : null;
             if(newId !== hoveredRoute){
                 hoveredRoute = newId;
+                // Cursor (vizual identic cu cel din timpul turei mele, indiferent dacă
+                // pot acționa acum sau nu — utilizatorul vede „aș putea revendica această
+                // rută" chiar dacă e rândul altcuiva):
+                //   - nu e o rută sub mouse  → 'default'
+                //   - îmi permit cărțile      → 'pointer'  (chiar dacă click-ul va fi ignorat)
+                //   - nu am cărțile           → 'not-allowed'
                 canvas.style.cursor = route ? (canAfford(route) ? 'pointer' : 'not-allowed') : 'default';
                 renderRoutes();
             }

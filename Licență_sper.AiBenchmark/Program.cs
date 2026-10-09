@@ -64,6 +64,10 @@ Console.WriteLine($"Output: {outputDir}");
 Console.WriteLine();
 
 // ── 3) Strategii (factori instanțiate per matchup pentru determinism) ─────────
+// Doar cele 3 strategii prezente în documentație (Anexa „Cadrul de evaluare empirică"):
+//   • Heuristic — referință absolută (wrapper peste AiPlayerService din producție)
+//   • Random    — baseline minim (selecție uniformă din acțiunile legale)
+//   • Greedy    — baseline rezonabil (revendică mereu cea mai lungă rută posibilă)
 
 var seedRng = new Random(42);
 
@@ -71,17 +75,8 @@ IAiStrategy Heuristic(int seat) => new HeuristicAiStrategy(aiService, "Heuristic
 IAiStrategy Random(int seat) => new RandomAiStrategy(new Random(seedRng.Next()), routes, "Random");
 IAiStrategy Greedy(int seat) => new GreedyAiStrategy(routes, "Greedy");
 
-// Ablații (DELUXE) — vom adăuga implementări concrete mai jos
-IAiStrategy NoDestPlanning(int seat) => new TunableHeuristicAiStrategy(routes, "Heuristic_NoDestPlan", TunableHeuristicAiStrategy.Preset.NoDestinationPlanning);
-IAiStrategy NoEndgame(int seat) => new TunableHeuristicAiStrategy(routes, "Heuristic_NoEndgame", TunableHeuristicAiStrategy.Preset.NoEndgameBonus);
-IAiStrategy NoJokerCost(int seat) => new TunableHeuristicAiStrategy(routes, "Heuristic_NoJokerCost", TunableHeuristicAiStrategy.Preset.NoJokerCost);
-
-// Variante „îmbunătățite" candidate
-IAiStrategy Tuned(int seat) => new TunableHeuristicAiStrategy(routes, "Heuristic_Tuned", TunableHeuristicAiStrategy.Preset.Tuned);
-IAiStrategy Aggressive(int seat) => new TunableHeuristicAiStrategy(routes, "Heuristic_Aggressive", TunableHeuristicAiStrategy.Preset.AggressiveDestinations);
-IAiStrategy Defensive(int seat) => new DefensiveHeuristicAiStrategy(aiService, routes, "Heuristic_Defensive");
-
 // ── 4) Configurații ───────────────────────────────────────────────────────────
+// Cele 5 scenarii din documentație: head-to-head + asimetrice + mixt.
 
 var configs = new List<BenchmarkConfig>();
 
@@ -96,37 +91,11 @@ void Add(string name, string desc, params Func<int, IAiStrategy>[] factories)
     });
 }
 
-// RECOMANDAT: 6 configurații standard
-Add("self-2H", "Self-play 2 jucători", Heuristic, Heuristic);
-Add("self-3H", "Self-play 3 jucători", Heuristic, Heuristic, Heuristic);
-Add("self-4H", "Self-play 4 jucători", Heuristic, Heuristic, Heuristic, Heuristic);
-Add("self-5H", "Self-play 5 jucători", Heuristic, Heuristic, Heuristic, Heuristic, Heuristic);
-
 Add("1H-vs-1R", "Heuristic head-to-head Random", Heuristic, Random);
 Add("1H-vs-1G", "Heuristic head-to-head Greedy", Heuristic, Greedy);
-
 Add("1H-vs-3R", "1 Heuristic vs 3 Random (4 player)", Heuristic, Random, Random, Random);
 Add("1H-vs-3G", "1 Heuristic vs 3 Greedy (4 player)", Heuristic, Greedy, Greedy, Greedy);
 Add("2H-vs-2G", "2 Heuristic + 2 Greedy (4 player)", Heuristic, Heuristic, Greedy, Greedy);
-
-Add("control-4R", "Control: 4 Random (baseline absolut)", Random, Random, Random, Random);
-Add("control-4G", "Control: 4 Greedy (baseline rezonabil)", Greedy, Greedy, Greedy, Greedy);
-
-// DELUXE: ablații
-Add("ablation-NoDestPlan", "Heuristic vs Heuristic[fără planificare destinații]",
-    Heuristic, NoDestPlanning, Heuristic, NoDestPlanning);
-Add("ablation-NoEndgame", "Heuristic vs Heuristic[fără bonus endgame]",
-    Heuristic, NoEndgame, Heuristic, NoEndgame);
-Add("ablation-NoJokerCost", "Heuristic vs Heuristic[fără cost joker]",
-    Heuristic, NoJokerCost, Heuristic, NoJokerCost);
-
-// DELUXE: variante candidate
-Add("improved-Tuned", "Heuristic vs Heuristic[ponderi reglate]",
-    Heuristic, Tuned, Heuristic, Tuned);
-Add("improved-Aggressive", "Heuristic vs Heuristic[trage destinații mai agresiv]",
-    Heuristic, Aggressive, Heuristic, Aggressive);
-Add("improved-Defensive", "Heuristic vs Heuristic[blochează adversari]",
-    Heuristic, Defensive, Heuristic, Defensive);
 
 // Filtru scenariu (opțional)
 if (!string.IsNullOrEmpty(scenarioFilter))
@@ -208,13 +177,6 @@ Console.WriteLine($"CSV salvat: {csvPath}");
 
 var globalStats = SummaryStats.Aggregate(allMatches);
 SummaryStats.Print("GLOBAL", globalStats);
-
-// Pentru self-play, afișează și bias-ul pozițional
-foreach (var cfg in configs.Where(c => c.Name.StartsWith("self-")))
-{
-    if (allByConfig.TryGetValue(cfg.Name, out var local))
-        SummaryStats.PrintSeatBias(cfg.Name, local);
-}
 
 return 0;
 

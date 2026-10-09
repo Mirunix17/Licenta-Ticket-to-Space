@@ -89,6 +89,7 @@ namespace Licență_sper.Hubs
                     await BroadcastGameState(resumed);
                     await SendHandStateToCaller(resumed, Context.ConnectionId);
                     await SendDestinationsToCaller(resumed, Context.ConnectionId);
+                    await SendPendingTurnRoutesToCallerIfAny(resumed, Context.ConnectionId);
                     await SendTurnStateToCaller(resumed);
                     ResumeCurrentPlayerTurn(resumed);
                     return;
@@ -146,6 +147,7 @@ namespace Licență_sper.Hubs
                     await BroadcastGameState(resumed);
                     await SendHandStateToCaller(resumed, Context.ConnectionId);
                     await SendDestinationsToCaller(resumed, Context.ConnectionId);
+                    await SendPendingTurnRoutesToCallerIfAny(resumed, Context.ConnectionId);
                     await SendTurnStateToCaller(resumed);
                     ResumeCurrentPlayerTurn(resumed);
                     return;
@@ -347,11 +349,11 @@ namespace Licență_sper.Hubs
         public async Task DrawFaceUpCard(int slotIndex)
         {
             Console.WriteLine($"[MP] DrawFaceUpCard from conn={Context.ConnectionId} slot={slotIndex}");
-            var result = _game.DrawFaceUpCard(Context.ConnectionId, slotIndex);
+            var (result, reason) = _game.DrawFaceUpCard(Context.ConnectionId, slotIndex);
             if (result == null)
             {
-                Console.WriteLine($"[MP] DrawFaceUpCard REJECTED for conn={Context.ConnectionId} (not your turn / committed / pending route choice / >=2 draws / invalid slot)");
-                await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return;
+                Console.WriteLine($"[MP] DrawFaceUpCard REJECTED for conn={Context.ConnectionId} reason={reason}");
+                await Clients.Caller.SendAsync("Error", RejectionToMessage(reason)); return;
             }
 
             Console.WriteLine($"[MP] DrawFaceUpCard OK conn={Context.ConnectionId} card={string.Join(",", result.DrawnCards)} turnEnded={result.TurnEnded} currentIdx={result.Game.CurrentPlayerIndex}");
@@ -385,11 +387,11 @@ namespace Licență_sper.Hubs
         public async Task DrawBlindCards()
         {
             Console.WriteLine($"[MP] DrawBlindCards from conn={Context.ConnectionId}");
-            var result = _game.DrawBlindCards(Context.ConnectionId);
+            var (result, reason) = _game.DrawBlindCards(Context.ConnectionId);
             if (result == null)
             {
-                Console.WriteLine($"[MP] DrawBlindCards REJECTED for conn={Context.ConnectionId}");
-                await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return;
+                Console.WriteLine($"[MP] DrawBlindCards REJECTED for conn={Context.ConnectionId} reason={reason}");
+                await Clients.Caller.SendAsync("Error", RejectionToMessage(reason)); return;
             }
 
             Console.WriteLine($"[MP] DrawBlindCards OK; current idx={result.Game.CurrentPlayerIndex}, currentConn={result.Game.CurrentPlayer?.ConnectionId}, players={result.Game.Players.Count}");
@@ -419,8 +421,8 @@ namespace Licență_sper.Hubs
         public async Task ClaimRoute(string routeId, string color, int useColor, int useJoker)
         {
             Console.WriteLine($"[MP] ClaimRoute from conn={Context.ConnectionId} route={routeId}");
-            var result = _game.ClaimRoute(Context.ConnectionId, routeId, color, useColor, useJoker);
-            if (result == null) { Console.WriteLine($"[MP] ClaimRoute REJECTED for conn={Context.ConnectionId}"); await Clients.Caller.SendAsync("Error", "Nu poți revendica această rută."); return; }
+            var (result, reason) = _game.ClaimRoute(Context.ConnectionId, routeId, color, useColor, useJoker);
+            if (result == null) { Console.WriteLine($"[MP] ClaimRoute REJECTED for conn={Context.ConnectionId} reason={reason}"); await Clients.Caller.SendAsync("Error", RejectionToMessage(reason)); return; }
 
             await Clients.Caller.SendAsync("ActionResult", new { type = "ClaimRoute", routeId, color, usedCards = result.UsedCards });
 
@@ -467,8 +469,8 @@ namespace Licență_sper.Hubs
         public async Task DrawRouteCards()
         {
             Console.WriteLine($"[MP] DrawRouteCards from conn={Context.ConnectionId}");
-            var result = _game.DrawRouteCards(Context.ConnectionId);
-            if (result == null) { Console.WriteLine($"[MP] DrawRouteCards REJECTED for conn={Context.ConnectionId}"); await Clients.Caller.SendAsync("Error", "Nu e rândul tău."); return; }
+            var (result, reason) = _game.DrawRouteCards(Context.ConnectionId);
+            if (result == null) { Console.WriteLine($"[MP] DrawRouteCards REJECTED for conn={Context.ConnectionId} reason={reason}"); await Clients.Caller.SendAsync("Error", RejectionToMessage(reason)); return; }
 
             Console.WriteLine($"[MP] DrawRouteCards OK conn={Context.ConnectionId} routes={result.Routes.Count}");
 
@@ -487,7 +489,7 @@ namespace Licență_sper.Hubs
             Console.WriteLine($"[MP] ConfirmRoutes from conn={Context.ConnectionId} kept={(keptRouteIds == null ? 0 : keptRouteIds.Count)}");
             if (keptRouteIds == null || keptRouteIds.Count < 1)
             {
-                await Clients.Caller.SendAsync("Error", "Trebuie să păstrezi minim 1 rută.");
+                await Clients.Caller.SendAsync("Error", "You must keep at least 1 destination card.");
                 return;
             }
             var game = _game.ConfirmRoutes(Context.ConnectionId, keptRouteIds);
@@ -520,6 +522,7 @@ namespace Licență_sper.Hubs
             await BroadcastGameState(game);
             await SendHandStateToCaller(game, Context.ConnectionId);
             await SendDestinationsToCaller(game, Context.ConnectionId);
+            await SendPendingTurnRoutesToCallerIfAny(game, Context.ConnectionId);
             await SendTurnStateToCaller(game);
             ResumeCurrentPlayerTurn(game);
             return true;
@@ -549,12 +552,18 @@ namespace Licență_sper.Hubs
             var (game, player) = _game.SuspendOnDisconnect(Context.ConnectionId, grace);
             if (game != null && player != null)
             {
+                // Trimitem un GamePaused cu LISTA tuturor jucătorilor offline (poate fi >1 dacă
+                // mai mulți au pierdut conexiunea simultan). Câmpurile `username`/`secondsLeft`
+                // sunt păstrate ca fallback pentru clienții vechi.
+                var snap = _game.GetDisconnectedSnapshot(game.LobbyId);
                 await _hubContext.Clients.Group(game.LobbyId).SendAsync("GamePaused", new
                 {
+                    players = snap.Select(s => new { username = s.Username, secondsLeft = s.SecondsLeft }),
                     username = player.Username,
                     secondsLeft = grace
                 });
-                _ = RunDisconnectGraceCountdown(game.LobbyId, player.ConnectionId);
+                // Loop unic per joc — apelurile ulterioare din alte deconectări sunt no-op.
+                _ = RunPauseLoop(game.LobbyId);
             }
             else
             {
@@ -587,6 +596,35 @@ namespace Licență_sper.Hubs
                 vipConnectionId = lobby.VipConnectionId
             });
         }
+
+        /// <summary>
+        /// Mapează un cod de respingere (din GameService) la un mesaj user-friendly
+        /// în engleză (toată aplicația este în engleză). Folosit pentru evenimentul
+        /// "Error" trimis clientului care a încercat o acțiune ilegală — în loc de
+        /// mesajul generic "Not your turn", clientul primește o explicație clară
+        /// despre ce trebuie să facă în schimb.
+        /// </summary>
+        private static string RejectionToMessage(TurnActionRejection reason) => reason switch
+        {
+            TurnActionRejection.NotYourTurn               => "It's not your turn.",
+            TurnActionRejection.GamePaused                => "The game is paused — wait for the other player to reconnect.",
+            TurnActionRejection.PendingRouteSelection     => "You must confirm the destination cards you drew before doing anything else.",
+            TurnActionRejection.AlreadyTookAction         => "You have already taken your action this turn.",
+            TurnActionRejection.MustFinishFaceUpDraw      => "You already drew a face-up card. You must draw one more card (face-up or from the deck) — no other action is allowed.",
+            TurnActionRejection.MaxFaceUpDrawsReached     => "You have already drawn 2 face-up cards this turn.",
+            TurnActionRejection.SecondFaceUpCannotBeJoker => "You cannot take a joker as your second face-up card. Choose a colored card instead.",
+            TurnActionRejection.InvalidFaceUpSlot         => "Invalid face-up slot.",
+            TurnActionRejection.EmptyFaceUpSlot           => "That face-up slot is empty.",
+            TurnActionRejection.RouteAlreadyClaimed       => "This route has already been claimed.",
+            TurnActionRejection.NotEnoughColorCards       => "You don't have enough cards of that color.",
+            TurnActionRejection.NotEnoughJokers           => "You don't have enough joker cards.",
+            TurnActionRejection.InvalidCardCount          => "The number of cards used does not match the route length.",
+            TurnActionRejection.InvalidSegmentCount       => "Invalid route length.",
+            TurnActionRejection.NotEnoughPieces           => "You don't have enough pieces left to claim this route.",
+            TurnActionRejection.UnknownRoute              => "Unknown route.",
+            TurnActionRejection.NoDestinationsLeft        => "There are no destination cards left in the deck. Choose another action.",
+            _                                             => "Action not allowed."
+        };
 
         private async Task BroadcastGameState(GameState game)
         {
@@ -632,6 +670,32 @@ namespace Licență_sper.Hubs
                     points = c.Points,
                     type = c.Type,
                     image = c.Image
+                })
+            });
+        }
+
+        /// <summary>
+        /// Apelat în path-urile de Resume: dacă jucătorul s-a deconectat în mijlocul unei
+        /// acțiuni DrawRouteCards (a tras 3 rute, dar NU a confirmat încă), retrimite acele
+        /// rute astfel încât clientul să poată redeschide modalul de selecție. Fără asta,
+        /// `currentTurnPhase === 'must_confirm_routes'` blochează vizual toate acțiunile,
+        /// iar utilizatorul nu mai are de unde să confirme — jocul „pare blocat".
+        /// </summary>
+        private async Task SendPendingTurnRoutesToCallerIfAny(GameState game, string connectionId)
+        {
+            if (!game.PendingTurnRoutes.TryGetValue(connectionId, out var pending)) return;
+            if (pending == null || pending.Count == 0) return;
+            await _hubContext.Clients.Client(connectionId).SendAsync("ActionResult", new
+            {
+                type = "DrawRoutes",
+                routes = pending.Select(r => new
+                {
+                    id = r.Id,
+                    from = r.From,
+                    to = r.To,
+                    points = r.Points,
+                    type = r.Type,
+                    image = r.Image
                 })
             });
         }
@@ -757,6 +821,14 @@ namespace Licență_sper.Hubs
 
                 if (cur.IsGhost)
                 {
+                    // În LastRound, contorul FinalLastRoundTurnsRemaining a fost setat la
+                    // numărul de jucători non-ghost la momentul declanșării. Dacă cineva a
+                    // devenit ghost între timp, NotifyCurrentPlayer nu se cheamă pentru el
+                    // (sare aici cu `continue`) — deci contorul nu se mai decrementează.
+                    // Compensăm aici ca să nu rămână o tură fantomă la finalul jocului.
+                    if (game.LastRound && game.FinalLastRoundTurnsRemaining > 0)
+                        game.FinalLastRoundTurnsRemaining--;
+
                     await _hubContext.Clients.Group(game.LobbyId).SendAsync("TurnChanged", new
                     {
                         currentPlayerId = cur.ConnectionId,
@@ -770,7 +842,21 @@ namespace Licență_sper.Hubs
 
                 if (cur.IsDisconnected)
                 {
-                    // în mod normal jocul ar fi pauzat; fallback: tratează ca ghost după expirare
+                    // În mod normal aici jocul ar fi pauzat (RunPauseLoop monitorizează).
+                    // Fallback: dacă deadline-ul individual a expirat, fă-l ghost ACUM și
+                    // anunță explicit ceilalți jucători (înainte se sărea silent → în UI
+                    // jucătorul apărea „normal" deși nu mai juca niciodată).
+                    if (cur.DisconnectDeadlineUtc.HasValue && DateTime.UtcNow >= cur.DisconnectDeadlineUtc.Value)
+                    {
+                        if (_game.MakeGhostIfStillDisconnected(game.LobbyId, cur.ConnectionId))
+                        {
+                            await _hubContext.Clients.Group(game.LobbyId)
+                                .SendAsync("PlayerBecameGhost", new { username = cur.Username });
+                            // Acum e ghost — același compensare ca pentru ghost-ul tradițional.
+                            if (game.LastRound && game.FinalLastRoundTurnsRemaining > 0)
+                                game.FinalLastRoundTurnsRemaining--;
+                        }
+                    }
                     continue;
                 }
 
@@ -990,7 +1076,7 @@ namespace Licență_sper.Hubs
         private async Task ExecuteAiClaim(GameState game, GamePlayer ai, AiClaimRoute c)
         {
             Console.WriteLine($"[SP] AI {ai.Username} încearcă ClaimRoute route={c.RouteId} color={c.Color} useColor={c.UseColor} useJoker={c.UseJoker} hand=[{string.Join(",", ai.Hand)}]");
-            var result = _game.ClaimRoute(ai.ConnectionId, c.RouteId, c.Color, c.UseColor, c.UseJoker);
+            var (result, _) = _game.ClaimRoute(ai.ConnectionId, c.RouteId, c.Color, c.UseColor, c.UseJoker);
             if (result == null)
             {
                 Console.WriteLine($"[SP] AI {ai.Username} ClaimRoute REJECTED de server — încerc draw blind.");
@@ -1037,7 +1123,7 @@ namespace Licență_sper.Hubs
 
         private async Task ExecuteAiDrawBlind(GameState game, GamePlayer ai)
         {
-            var result = _game.DrawBlindCards(ai.ConnectionId);
+            var (result, _) = _game.DrawBlindCards(ai.ConnectionId);
             if (result == null)
             {
                 Console.WriteLine($"[SP] AI {ai.Username} DrawBlind REJECTED — forțez AdvanceTurn.");
@@ -1066,7 +1152,7 @@ namespace Licență_sper.Hubs
         private async Task ExecuteAiDrawFaceUp(GameState game, GamePlayer ai, int slot, int expectedNonce)
         {
             // PRIMA tragere
-            var result = _game.DrawFaceUpCard(ai.ConnectionId, slot);
+            var (result, _) = _game.DrawFaceUpCard(ai.ConnectionId, slot);
             if (result == null)
             {
                 Console.WriteLine($"[SP] AI {ai.Username} 1st DrawFaceUp slot={slot} REJECTED — fallback draw blind.");
@@ -1119,7 +1205,7 @@ namespace Licență_sper.Hubs
                 return;
             }
 
-            var res2 = _game.DrawFaceUpCard(ai.ConnectionId, slot2.Value);
+            var (res2, _) = _game.DrawFaceUpCard(ai.ConnectionId, slot2.Value);
             if (res2 == null)
             {
                 Console.WriteLine($"[SP] AI {ai.Username} 2nd DrawFaceUp slot={slot2} REJECTED — AdvanceTurn fallback.");
@@ -1148,7 +1234,7 @@ namespace Licență_sper.Hubs
         private async Task ExecuteAiDrawDestinations(GameState game, GamePlayer ai)
         {
             Console.WriteLine($"[SP] AI {ai.Username} trage destinații noi");
-            var drawResult = _game.DrawRouteCards(ai.ConnectionId);
+            var (drawResult, _) = _game.DrawRouteCards(ai.ConnectionId);
             if (drawResult == null)
             {
                 Console.WriteLine($"[SP] AI {ai.Username} DrawRouteCards REJECTED — fallback blind.");
@@ -1246,52 +1332,80 @@ namespace Licență_sper.Hubs
                 await AdvanceTurn(game);
         }
 
-        private async Task RunDisconnectGraceCountdown(string lobbyId, string pausedPlayerConnectionId)
+        /// <summary>
+        /// Loop unic per joc care monitorizează TOATE deconectările active. La fiecare secundă:
+        ///   1) Marchează ghost pe oricine i-a expirat deadline-ul individual (poate fi mai mulți).
+        ///   2) Broadcast `PlayerBecameGhost` pentru fiecare.
+        ///   3) Trimite `GamePausedTick` cu lista LIVE de offline players (`{username, secondsLeft}`).
+        ///   4) Dacă mai există umani activi: continuă; altfel încheie jocul (EndGame face cleanup).
+        ///   5) Dacă lista de offline e goală: clear pause + broadcast `GameResumed` + continuă jocul.
+        /// Idempotent prin `TryClaimPauseLoop` — alți triggeri nu pornesc un al doilea loop.
+        /// </summary>
+        private async Task RunPauseLoop(string lobbyId)
         {
-            while (true)
+            if (!_game.TryClaimPauseLoop(lobbyId)) return; // un alt task rulează deja
+            try
             {
-                await Task.Delay(1000);
-                var game = _game.GetGameByLobby(lobbyId);
-                if (game == null) return;
-                if (!game.IsPaused) return;
-                if (!string.Equals(game.PausedPlayerConnectionId, pausedPlayerConnectionId, StringComparison.Ordinal))
-                    return;
-
-                var ends = game.PauseEndsAtUtc ?? DateTime.UtcNow;
-                var left = (int)Math.Ceiling((ends - DateTime.UtcNow).TotalSeconds);
-                left = Math.Max(0, left);
-
-                await _hubContext.Clients.Group(lobbyId).SendAsync("GamePausedTick", new
+                while (true)
                 {
-                    username = game.PausedPlayerName,
-                    secondsLeft = left
-                });
+                    await Task.Delay(1000);
+                    var game = _game.GetGameByLobby(lobbyId);
+                    if (game == null) return;
 
-                if (left <= 0)
-                {
-                    // expirare: devine ghost și jocul continuă
-                    _game.MakeGhostIfStillDisconnected(lobbyId, pausedPlayerConnectionId);
-                    game.IsPaused = false;
-                    game.PausedPlayerConnectionId = "";
-                    game.PausedPlayerName = "";
-                    game.PauseEndsAtUtc = null;
-                    game.TurnStartUtc = DateTime.UtcNow;
-
-                    await _hubContext.Clients.Group(lobbyId).SendAsync("PlayerBecameGhost", new { username = game.Players.FirstOrDefault(p => p.ConnectionId == pausedPlayerConnectionId)?.Username ?? "Player" });
-                    await BroadcastGameState(game);
-
-                    // dacă era rândul ghost-ului, trecem; altfel reluăm rândul curent cu secunde rămase
-                    if (game.CurrentPlayer?.IsGhost == true)
-                        await AdvanceTurn(game);
-                    else
+                    // 1) Expiră deadline-urile individuale → ghost
+                    var becameGhost = _game.ExpireOverdueDisconnects(lobbyId);
+                    foreach (var uname in becameGhost)
                     {
-                        await NotifyCurrentPlayer(game);
-                        // NotifyCurrentPlayer pornește singur RunAiTurn dacă e AI.
-                        if (game.CurrentPlayer is { IsAi: false })
-                            _ = RunTurnTimeout(game, game.CurrentPlayer.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
+                        await _hubContext.Clients.Group(lobbyId)
+                            .SendAsync("PlayerBecameGhost", new { username = uname });
                     }
-                    return;
+
+                    // 2) Verifică dacă mai există umani capabili să continue jocul.
+                    //    Toți offline + niciun reconnect → nu are sens să țin jocul în memorie.
+                    if (_game.GetActiveHumanCount(lobbyId) == 0 && !_game.HasAnyDisconnectedPlayer(lobbyId))
+                    {
+                        Console.WriteLine($"[MP] RunPauseLoop: no active humans + no pending reconnects in lobby {lobbyId} → EndGame.");
+                        await EndGame(game);
+                        return;
+                    }
+
+                    var snap = _game.GetDisconnectedSnapshot(lobbyId);
+
+                    // 3) Nimeni offline → de-pauză și reluare joc.
+                    if (snap.Count == 0)
+                    {
+                        if (_game.ClearPauseIfNoDisconnects(lobbyId))
+                        {
+                            await _hubContext.Clients.Group(lobbyId).SendAsync("GameResumed");
+                            await BroadcastGameState(game);
+
+                            // dacă acel ghost expirat era jucătorul curent → trecem la următorul;
+                            // altfel reluăm cu rândul intact.
+                            if (game.CurrentPlayer?.IsGhost == true)
+                            {
+                                await AdvanceTurn(game);
+                            }
+                            else if (game.CurrentPlayer is { IsAi: false, IsDisconnected: false, IsGhost: false })
+                            {
+                                await NotifyCurrentPlayer(game);
+                                _ = RunTurnTimeout(game, game.CurrentPlayer.ConnectionId, game.TurnNonce, game.TurnSecondsLeft);
+                            }
+                        }
+                        return;
+                    }
+
+                    // 4) Tick cu lista LIVE — toți clienții văd numele + countdown-ul fiecărui offline.
+                    await _hubContext.Clients.Group(lobbyId).SendAsync("GamePausedTick", new
+                    {
+                        players = snap.Select(s => new { username = s.Username, secondsLeft = s.SecondsLeft }),
+                        username = snap[0].Username,
+                        secondsLeft = snap[0].SecondsLeft
+                    });
                 }
+            }
+            finally
+            {
+                _game.ReleasePauseLoop(lobbyId);
             }
         }
     }

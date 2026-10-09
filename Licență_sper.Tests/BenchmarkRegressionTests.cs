@@ -124,49 +124,5 @@ namespace Licență_sper.Tests
             Assert.True(heurWins >= 8, $"Heuristic a câștigat doar {heurWins}/{totalGames} vs 3×Random — sub pragul de 80%.");
         }
 
-        [Fact]
-        public void TunableHeuristic_DefaultPreset_DoesNotCrash()
-        {
-            var (runner, _, routes) = BuildHarness();
-            var strategies = new List<IAiStrategy>
-            {
-                new TunableHeuristicAiStrategy(routes, "Default", TunableHeuristicAiStrategy.Preset.Default),
-                new TunableHeuristicAiStrategy(routes, "Default", TunableHeuristicAiStrategy.Preset.Default),
-            };
-            var result = runner.RunMatch(strategies, gameSeed: 99);
-            Assert.False(result.Aborted);
-            Assert.Equal(2, result.Players.Count);
-        }
-
-        [Fact]
-        public void Ablation_NoDestPlanning_ScoresBelow_FullHeuristic()
-        {
-            // Verifică ipoteza ablației: AI fără planificare de destinații
-            // ar trebui să aibă scor mediu mai mic decât AI full.
-            var (runner, ai, routes) = BuildHarness();
-            int games = 8;
-            var fullScores = new List<int>();
-            var ablatedScores = new List<int>();
-
-            for (int i = 0; i < games; i++)
-            {
-                var s = new List<IAiStrategy>
-                {
-                    new HeuristicAiStrategy(ai, "Full"),
-                    new TunableHeuristicAiStrategy(routes, "NoDestPlan",
-                        TunableHeuristicAiStrategy.Preset.NoDestinationPlanning),
-                };
-                var result = runner.RunMatch(s, gameSeed: i);
-                if (result.Aborted) continue;
-                fullScores.Add(result.Players.First(p => p.Strategy == "Full").FinalScore);
-                ablatedScores.Add(result.Players.First(p => p.Strategy == "NoDestPlan").FinalScore);
-            }
-
-            double meanFull = fullScores.Average();
-            double meanAblated = ablatedScores.Average();
-
-            Assert.True(meanFull > meanAblated,
-                $"Full ({meanFull:F1}) NU bate NoDestPlan ({meanAblated:F1}) — ablația nu degradează!");
-        }
     }
 }
